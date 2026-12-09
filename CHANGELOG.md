@@ -7,6 +7,10 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ## [Unreleased]
 
+### Changed
+
+- The implementations list names ckeletin-py and does not claim a conformance report for it. Feedback issues may use `feedback/python`.
+
 ## [0.14.0] - 2026-11-22
 
 ### Changed

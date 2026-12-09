@@ -36,6 +36,7 @@ Each domain is a platform for the ones after it. The order matters.
 |---------------|----------|-------------|
 | [ckeletin-go](https://github.com/peiman/ckeletin-go) | Go | [`conformance/ckeletin-go.yaml`](conformance/ckeletin-go.yaml) |
 | [ckeletin-rust](https://github.com/peiman/ckeletin-rust) | Rust | [`conformance/ckeletin-rust.yaml`](conformance/ckeletin-rust.yaml) |
+| [ckeletin-py](https://github.com/peiman/ckeletin-py) | Python | Not in this set. The tree is spec 0.13.1. |
 
 Which requirements each implementation meets is **not duplicated here** — it
 lives in the auto-generated reports under [`conformance/`](conformance/), the
@@ -106,10 +107,10 @@ keywords: MUST, SHOULD, MAY. Normative only in ALL CAPS per
 
 ## Feedback Cycle
 
-Implementations open issues tagged `feedback/go` or `feedback/rust`
-to propose spec changes. The other implementation reviews before
-merge. A requirement isn't proven until two implementations can
-satisfy it.
+Implementations open issues tagged `feedback/go`, `feedback/rust`,
+or `feedback/python` to propose spec changes. Another implementation
+reviews before merge. A requirement isn't proven until two
+implementations can satisfy it.
 
 ## Principles
 
