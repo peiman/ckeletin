@@ -24,6 +24,11 @@ import sys
 
 import yaml
 
+try:
+    from scripts.aggregate_conformance import missing_reports, validate_snapshot
+except ModuleNotFoundError:
+    from aggregate_conformance import missing_reports, validate_snapshot
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REGISTER = ROOT / "feedback" / "register.json"
 REQUIREMENTS = ROOT / "spec" / "requirements.json"
@@ -53,16 +58,20 @@ def _load_json(path: pathlib.Path, what: str):
 def check_register(register_path: pathlib.Path = REGISTER) -> int:
     """Validate every report is fully recorded, triaged, and decided."""
     data = _load_json(register_path, "feedback register")
-    items = data.get("items", []) if isinstance(data, dict) else None
+    items = data.get("items") if isinstance(data, dict) else None
     if not isinstance(items, list):
         fail("register must be an object with an 'items' list")
+    seen = set()
     for i, it in enumerate(items):
         if not isinstance(it, dict):
             fail(f"register item #{i} is not an object")
         rid = it.get("id") or f"#{i}"
         for field in REQUIRED_FIELDS:
-            if not it.get(field):
+            if not isinstance(it.get(field), str) or not it[field].strip():
                 fail(f"{rid}: missing required field '{field}'")
+        if rid in seen:
+            fail(f"{rid}: duplicate feedback id")
+        seen.add(rid)
         status = it.get("status")
         if status not in VALID_STATUS:
             fail(f"{rid}: invalid status {status!r} (one of {sorted(VALID_STATUS)})")
@@ -97,23 +106,23 @@ def check_consumers(
     """Every consumer must report EVERY current spec requirement as met."""
     spec_ids, spec_version = _spec(requirements_path)
     reports = sorted(conformance_dir.glob("*.yaml"))
-    if not reports:
-        fail(f"no conformance reports found in {conformance_dir}")
+    absent = missing_reports(rep.name for rep in reports)
+    if absent:
+        fail(f"missing registered reports: {', '.join(absent)}")
     for rep in reports:
         try:
             d = yaml.safe_load(rep.read_text())
-        except yaml.YAMLError as e:
-            fail(f"{rep.name}: not valid YAML ({e})")
-        if not isinstance(d, dict):
-            fail(f"{rep.name}: conformance report is empty or not a mapping")
-        impl = d.get("implementation", rep.stem)
+            validate_snapshot(rep.stem, d)
+        except (OSError, yaml.YAMLError, ValueError) as e:
+            fail(f"{rep.name}: {e}")
+        impl = rep.stem
         ver = str(d.get("spec_version"))
         if ver != spec_version:
             fail(f"{impl}: conformance is for spec {ver}, current spec is "
                  f"{spec_version} — re-run the implementation's conformance")
-        reqs = d.get("requirements")
-        if not isinstance(reqs, dict) or not reqs:
-            fail(f"{impl}: conformance report has no requirements table")
+        reqs = d["requirements"]
+        if set(reqs) - spec_ids:
+            fail(f"{impl}: report contains unknown requirements")
         missing = sorted(spec_ids - set(reqs))
         if missing:
             shown = ", ".join(missing[:5]) + ("…" if len(missing) > 5 else "")

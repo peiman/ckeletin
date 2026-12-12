@@ -1,5 +1,6 @@
 """Ckeletin spec validation — enforces the spec's own rules."""
 
+import hashlib
 import json
 import os
 import re
@@ -7,8 +8,10 @@ import sys
 import yaml
 
 try:  # `python scripts/validate_spec.py` puts scripts/ on sys.path; pytest puts repo root.
+    from scripts.aggregate_conformance import missing_reports, validate_snapshot
     from scripts.schema import enum_values, load_schema, required_fields
 except ImportError:
+    from aggregate_conformance import missing_reports, validate_snapshot
     from schema import enum_values, load_schema, required_fields
 
 # The schema is the single source of truth for enums and required-field sets.
@@ -102,6 +105,18 @@ def validate_id_uniqueness(id_list):
     return errors
 
 
+def _requirements(directory):
+    for fname in sorted(os.listdir(directory)):
+        if not fname.endswith(".yaml") or fname.startswith("_"):
+            continue
+        data = load_spec_file(os.path.join(directory, fname))
+        if data is not None:
+            domain = data.get("domain", {}).get("name", "")
+            for req in data.get("requirements", []):
+                if "id" in req:
+                    yield domain, req
+
+
 def collect_all_requirements(directory):
     """Collect full requirement metadata from spec files.
 
@@ -109,28 +124,18 @@ def collect_all_requirements(directory):
     verification, domain, since, and optionally modified.
     """
     requirements = []
-    for fname in sorted(os.listdir(directory)):
-        if not fname.endswith(".yaml") or fname.startswith("_"):
-            continue
-        path = os.path.join(directory, fname)
-        data = load_spec_file(path)
-        if data is None:
-            continue
-        domain_name = data.get("domain", {}).get("name", "")
-        for req in data.get("requirements", []):
-            if "id" not in req:
-                continue
-            entry = {
-                "id": req["id"],
-                "title": req.get("title", ""),
-                "level": req.get("level", ""),
-                "verification": req.get("verification", ""),
-                "domain": domain_name,
-                "since": req.get("since", ""),
-            }
-            if "modified" in req:
-                entry["modified"] = req["modified"]
-            requirements.append(entry)
+    for domain_name, req in _requirements(directory):
+        entry = {
+            "id": req["id"],
+            "title": req.get("title", ""),
+            "level": req.get("level", ""),
+            "verification": req.get("verification", ""),
+            "domain": domain_name,
+            "since": req.get("since", ""),
+        }
+        if "modified" in req:
+            entry["modified"] = req["modified"]
+        requirements.append(entry)
     requirements.sort(key=lambda r: r["id"])
     return requirements
 
@@ -162,8 +167,13 @@ def generate_requirements_data(spec_dir):
     requirements = collect_all_requirements(spec_dir)
     spec_version = _derive_spec_version(requirements)
 
+    # Include the full rule text (including notes) without making the compact
+    # manifest depend on YAML comments, key order or presentation.
+    rules = sorted(_requirements(spec_dir), key=lambda pair: pair[1]["id"])
+    content = json.dumps(rules, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return {
         "spec_version": spec_version,
+        "content_sha256": hashlib.sha256(content).hexdigest(),
         "requirements": requirements,
     }
 
@@ -359,13 +369,15 @@ def collect_conformance_warnings(conformance_dir):
     for fname in conformance_files:
         path = os.path.join(conformance_dir, fname)
         data = load_spec_file(path)
-        if data is None:
+        if not isinstance(data, dict):
             continue
         impl_name = data.get("implementation", fname)
         reqs = data.get("requirements", {})
         if not isinstance(reqs, dict):
             continue
         for req_id, entry in reqs.items():
+            if not isinstance(entry, dict):
+                continue
             status = entry.get("status", "")
             if status == "deferred":
                 warnings.append(f"{impl_name}: {req_id} is deferred")
@@ -427,11 +439,15 @@ def validate_all(spec_dir, conformance_dir):
         if f.endswith(".yaml")
     )
 
+    for absent in missing_reports(conformance_files):
+        all_errors.append(f"missing registered report: {absent}")
     for fname in conformance_files:
         path = os.path.join(conformance_dir, fname)
         data = load_spec_file(path)
-        if data is None:
-            all_errors.append(f"{fname}: failed to parse YAML")
+        try:
+            validate_snapshot(os.path.splitext(fname)[0], data)
+        except ValueError as exc:
+            all_errors.append(str(exc))
             continue
 
         all_errors.extend(validate_conformance_header(data, fname))

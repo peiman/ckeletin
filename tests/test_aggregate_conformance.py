@@ -377,3 +377,27 @@ class TestRunCheck:
             "ckeletin-go": "unchanged",
             "ckeletin-rust": "drifted",
         }
+
+
+@pytest.mark.parametrize("defect", ["identity", "blank", "missing-check", "malformed-check", "empty"])
+def test_invalid_publication_never_replaces_snapshot(tmp_path, defect):
+    report = _sample_report()
+    src = tmp_path / "report.json"
+    registry = {"ckeletin-go": str(src)}
+    entry = report["requirements"]["CKSPEC-ARCH-001"]
+    if defect == "identity":
+        report["implementation"] = "ckeletin-rust"
+    elif defect == "blank":
+        entry["evidence"] = "   "
+    elif defect == "empty":
+        report["requirements"] = {}
+    else:
+        entry.update(checks=[" "] if defect == "missing-check" else "test", violation_tests=[])
+    src.write_text(json.dumps(report))
+    snapshot = tmp_path / "ckeletin-go.yaml"
+    snapshot.write_text("last known good")
+    assert aggregate(str(tmp_path), "2026-06-04", registry=registry) == ([], ["ckeletin-go"])
+    assert snapshot.read_text() == "last known good"
+    assert check_drift(str(tmp_path), registry=registry) == {"ckeletin-go": "malformed"}
+    snapshot.unlink()
+    assert check_drift(str(tmp_path), registry=registry) == {"ckeletin-go": "malformed"}
