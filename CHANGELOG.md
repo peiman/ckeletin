@@ -7,7 +7,14 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ## [Unreleased]
 
+### Added
+
+- A common CLI acceptance suite checks local Go, Rust and Python builds, including audit data and failed output.
+
 ### Changed
+
+- The manifest includes a digest of the complete requirements, including descriptions and notes. The requirements and spec version are unchanged.
+- The spec and feedback checks require each registered report, matching identities and evidence for met requirements. A malformed publication leaves the previous snapshot intact. Feedback requires an explicit list with unique IDs.
 
 - The implementations list names ckeletin-py and does not claim a conformance report for it. Feedback issues may use `feedback/python`.
 

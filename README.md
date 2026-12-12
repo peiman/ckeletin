@@ -53,7 +53,7 @@ one will).
 Requires [Task](https://taskfile.dev/installation/) and Python 3.
 
 ```bash
-task check       # validate spec + conformance
+task check       # validate the spec, reports, and feedback register
 task test        # run test suite
 ```
 
@@ -65,7 +65,23 @@ Without Task:
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python scripts/validate_spec.py
+.venv/bin/python scripts/check_feedback.py
+.venv/bin/python -m pytest tests/
 ```
+
+### Check the three CLIs together
+
+Use local Go and Rust builds and a Python environment with the Python project's dependencies installed. From this checkout run the following command with paths to those builds.
+
+```bash
+CKELETIN_GO=/path/to/ckeletin-go/bin/ckeletin-go \
+CKELETIN_RUST=/path/to/ckeletin-rust/target/debug/ckeletin-rust \
+CKELETIN_PYTHON=/path/to/ckeletin-py/.venv/bin/python \
+CKELETIN_PY_SOURCE=/path/to/ckeletin-py \
+.venv/bin/python -m pytest -q acceptance/family_cli.py
+```
+
+The suite runs each CLI in a temporary project and inspects its catalog, build identity, output selection, errors and audit records. It also checks a failed stdout write. This is a separate acceptance run. Python remains a candidate and the registered conformance reports cover Go and Rust.
 
 ## Changelog Management
 
