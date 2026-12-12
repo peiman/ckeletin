@@ -39,15 +39,17 @@ def _requirements(tmp_path, version="0.8.0", ids=SPEC_IDS):
     return p
 
 
-def _conformance(tmp_path, name="impl-a", spec_version="0.8.0",
+def _conformance(tmp_path, name="ckeletin-go", spec_version="0.8.0",
                  statuses=None, raw=None):
     d = tmp_path / "conformance"
     d.mkdir(exist_ok=True)
+    if name == "ckeletin-go":
+        _conformance(tmp_path, name="ckeletin-rust")
     if raw is not None:
         (d / f"{name}.yaml").write_text(raw)
         return d
     statuses = statuses or {i: "met" for i in SPEC_IDS}
-    body = "".join(f"  {r}: {{status: {s}}}\n" for r, s in statuses.items())
+    body = "".join(f"  {r}: {{status: {s}, evidence: checked, tests: [run]}}\n" for r, s in statuses.items())
     (d / f"{name}.yaml").write_text(
         f"implementation: {name}\nspec_version: {spec_version}\nrequirements:\n{body}")
     return d
@@ -134,7 +136,7 @@ def test_version_drift_fails(tmp_path):
 
 def test_missing_requirements_key_false_pass_is_caught(tmp_path):
     # THE blocker: a report with no requirements table must FAIL, not read green
-    conf = _conformance(tmp_path, raw="implementation: x\nspec_version: 0.8.0\n")
+    conf = _conformance(tmp_path, raw="implementation: ckeletin-go\nspec_version: 0.8.0\n")
     with pytest.raises(SystemExit):
         cf.check_consumers(conf, _requirements(tmp_path))
 
@@ -151,7 +153,7 @@ def test_scalar_requirement_value_fails_cleanly(tmp_path):
     # mapping) must FAIL cleanly, not crash with a traceback
     conf = _conformance(
         tmp_path,
-        raw="implementation: x\nspec_version: 0.8.0\nrequirements:\n  CKSPEC-A: met\n  CKSPEC-B: met\n",
+        raw="implementation: ckeletin-go\nspec_version: 0.8.0\nrequirements:\n  CKSPEC-A: met\n  CKSPEC-B: met\n",
     )
     with pytest.raises(SystemExit):
         cf.check_consumers(conf, _requirements(tmp_path))
@@ -185,3 +187,13 @@ def test_main_fails_on_broken_consumer(tmp_path):
     conf = _conformance(tmp_path, statuses={"CKSPEC-A": "unmet", "CKSPEC-B": "met"})
     with pytest.raises(SystemExit):
         cf.main(_register(tmp_path, []), conf, _requirements(tmp_path))
+
+
+def test_register_requires_items(tmp_path):
+    with pytest.raises(SystemExit):
+        cf.check_register(_register(tmp_path, None, raw="{}"))
+
+
+def test_duplicate_report_id(tmp_path):
+    with pytest.raises(SystemExit):
+        cf.check_register(_register(tmp_path, [_item(), _item()]))

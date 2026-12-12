@@ -19,6 +19,7 @@ tasks:
     deps: [setup]
     cmds:
       - '{{.PYTHON}} scripts/validate_spec.py'
+      - '{{.PYTHON}} scripts/check_feedback.py'
 
   generate:requirements:
     desc: Generate spec/requirements.json from spec YAML files

@@ -44,6 +44,38 @@ DRIFT_STATUSES = ("unchanged", "drifted", "new", "malformed", "unreachable")
 NEEDS_REFRESH = ("drifted", "new")
 
 
+def missing_reports(filenames):
+    """Registered publishers are mandatory. Hand-authored reports are still allowed."""
+    return sorted({f"{impl}.yaml" for impl in PUBLISHED_REPORTS} - set(filenames))
+
+
+def _text(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def validate_snapshot(impl, data):
+    """Apply the same identity and proof checks to fetched and committed reports."""
+    if not isinstance(data, dict) or data.get("implementation") != impl:
+        raise ValueError(f"{impl}.yaml: implementation must be {impl!r}")
+    rows = data.get("requirements")
+    if not isinstance(rows, dict) or not rows:
+        raise ValueError(f"{impl}: expected a nonempty requirements table")
+    for rid, row in rows.items():
+        if not isinstance(row, dict):
+            raise ValueError(f"{impl} {rid}: expected a mapping")
+        if row.get("status") != "met":
+            continue
+        if not _text(row.get("evidence")):
+            raise ValueError(f"{impl} {rid}: met requires nonempty evidence")
+        for key in ("tests", "violation_tests"):
+            anchors = row.get(key, [])
+            if not isinstance(anchors, list) or not all(map(_text, anchors)):
+                raise ValueError(f"{impl} {rid}: invalid {key}")
+        if not (row.get("tests") or row.get("violation_tests")
+                or _text(row.get("violation_evidence"))):
+            raise ValueError(f"{impl} {rid}: met requires a test or violation evidence")
+
+
 def fetch_report(source, timeout=10):
     """Fetch and parse a published conformance report (JSON).
 
@@ -73,9 +105,9 @@ def report_to_conformance(report, report_date):
         if entry.get("enforcement_level"):
             out["enforcement_level"] = entry["enforcement_level"]
         if entry.get("checks"):
-            out["tests"] = list(entry["checks"])
+            out["tests"] = entry["checks"]
         if entry.get("violation_tests"):
-            out["violation_tests"] = list(entry["violation_tests"])
+            out["violation_tests"] = entry["violation_tests"]
         violation_evidence = (entry.get("violation_evidence") or "").strip()
         if violation_evidence:
             out["violation_evidence"] = violation_evidence
@@ -149,6 +181,7 @@ def aggregate(conformance_dir, report_date, only_impl=None, registry=None):
         try:
             report = fetch_report(source)
             data = report_to_conformance(report, report_date)
+            validate_snapshot(impl, data)
             out_path = os.path.join(conformance_dir, f"{impl}.yaml")
             write_conformance_file(out_path, data)
         except (
@@ -213,17 +246,19 @@ def check_drift(conformance_dir, registry=None):
         except (urllib.error.URLError, OSError, ValueError):
             results[impl] = "unreachable"
             continue
-        if not os.path.exists(out_path):
-            results[impl] = "new"
-            continue
-        committed = _read_committed(out_path)  # None if unreadable / non-conformant
+        exists = os.path.exists(out_path)
+        committed = _read_committed(out_path) if exists else None
         # Transform the FETCHED report; a failure here is a malformed report, not
         # a local or reachability problem.
         try:
             committed_date = committed.get("report_date", "") if committed else ""
             fresh = report_to_conformance(report, committed_date)
-        except (KeyError, TypeError, AttributeError):
+            validate_snapshot(impl, fresh)
+        except (KeyError, TypeError, AttributeError, ValueError):
             results[impl] = "malformed"
+            continue
+        if not exists:
+            results[impl] = "new"
             continue
         # Drift when the data differs, or the committed file was unreadable /
         # non-conformant (committed is None → regenerate to self-heal).
