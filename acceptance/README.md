@@ -1,0 +1,83 @@
+# Consumer acceptance
+
+A real `demo` application starts in a disposable repository. Each adapter calls
+the public initializer and updater for its language. The same Python assertions
+exercise the resulting program as a process. They never import the application.
+
+| Consumer | Initial source | Upgrade exercised |
+| --- | --- | --- |
+| Go | `framework-v0.2.21` | Install the pinned Go framework, then run the shared cases |
+| Go, same version | `framework-v0.2.22` | Verify safe refusal of a different framework with the same version |
+| Rust | Pinned source | Run the shared cases and the updater's full `just check` |
+| Rust, migration | Application tag `v0.3.0` with framework `0.2.28` | Reproduce an incompatible upgrade, restore the application, migrate it and upgrade |
+| Python | Pinned source, candidate implementation | Scaffold the app, install its dependencies, run its first check and shared cases |
+
+## Running the tests
+
+Use a Unix environment with Git, curl, rsync, Python 3.14 and the language tools
+for the selected cases. The workflow pins Go 1.26.12, Task 3.51.1, goimports 0.45.0,
+Rust 1.96.0
+(with Clippy, rustfmt and llvm-tools-preview), just 1.52.0 and cargo-deny 0.19.8.
+The generated applications install dependencies and Rust runs its complete
+project checks in multiple clean builds. Allow time and disk space for these.
+
+```sh
+task test:consumers
+task test:consumers -- -k go
+task test:consumers -- -k rust
+task test:consumers -- -k python
+```
+
+The [source pins](consumer/sources.json) are full GitHub commit IDs. The runner
+fetches the corresponding source archives. Set `CKELETIN_ARCHIVES` to a trusted
+local directory to reuse files named `<commit>.tar.gz`. The runner checks each
+archive's commit label and root directory. Set `CKELETIN_PYTHON` to choose the
+interpreter that creates the generated Python application's environment.
+
+To evaluate a candidate, update its `next` pin in a branch and run the matching
+cases. Review version-specific assertions if the framework version changes.
+The [workflow](../.github/workflows/consumer-acceptance.yml) runs on changes to
+the suite or its pins and supports manual runs. It does not follow moving
+branches or automatically test every implementation pull request.
+
+## What must survive
+
+The demo saves customer `123`, lists it from a new process and exposes
+`customer validate` and `invoice validate`. The catalog and envelopes must
+identify both full paths. An invalid ID must return one error envelope on
+stdout, leave stderr empty and exit with code 42. A project default selects
+JSON without a flag.
+
+The runner adds staged and unstaged versions of one file and an untracked
+draft. It compares HEAD, index entries, file contents, modes and symlink targets
+through dry run, compatibility check, refused updates, installation, replay and
+failure recovery. It excludes Git internals, Cargo build output and the Python
+virtual environment. A successful update may change only the adapter's listed
+paths. The test checks the actual commit for unrelated changes, including files
+already staged. The Python consumer explicitly commits the reviewed update.
+
+The local upstream creates two synthetic versions. `0.9.1` adds a marker.
+`0.9.2` deliberately fails to compile. They exist only in the temporary
+repositories. Rust must restore the previous framework and lockfile. Python
+must reject the candidate during its compatibility check. Go leaves the failed
+update for inspection. The test checks the failure report and restores only
+the managed paths in the disposable repository. Every adapter must then run the
+same customer checks again.
+
+## Released consumers
+
+The released Go 0.2.22 updater treats a different tree at the same version as a
+local modification. This test preserves the refusal and the application files.
+It never requests that local changes be discarded.
+
+The Rust v0.3.0 application constructs catalog and logging structs whose fields
+changed. The old updater reports a rollback but can regenerate `Cargo.lock`.
+The [migration test](released.py) verifies the framework rollback, restores
+the saved lockfile when needed, and builds the old application with `--locked`.
+It then explicitly updates the application's struct initializers, CI temp
+prefix, workflow checks and checksum file before retrying. These changes are
+specific to the stock demo. Review your own application code and CI policies
+when adapting the example.
+
+These are consumer tests. They do not issue releases, change specification
+requirements or register an implementation as conformant.

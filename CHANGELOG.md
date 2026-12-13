@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- A [consumer acceptance suite](acceptance/README.md) runs generated Go, Rust and Python applications through framework upgrades and recovery. It checks project defaults, nested commands, saved data and unrelated work in the index.
+
 - A common CLI acceptance suite checks local Go, Rust and Python builds, including audit data and failed output.
 
 ### Changed

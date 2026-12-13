@@ -83,6 +83,13 @@ CKELETIN_PY_SOURCE=/path/to/ckeletin-py \
 
 The suite runs each CLI in a temporary project and inspects its catalog, build identity, output selection, errors and audit records. It also checks a failed stdout write. This is a separate acceptance run. Python remains a candidate and the registered conformance reports cover Go and Rust.
 
+### Test generated applications
+
+Run `task test:consumers` for the [consumer lifecycle suite](acceptance/README.md).
+It scaffolds a demo in each language, checks nested commands and saved data,
+then exercises successful, repeated and broken framework updates. To run one
+language, use `task test:consumers -- -k go`, `-k rust` or `-k python`.
+
 ## Changelog Management
 
 Uses [changie](https://github.com/peiman/changie) for changelog

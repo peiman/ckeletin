@@ -1,0 +1,38 @@
+"""Go's public scaffold and updater commands."""
+
+import shutil
+
+from .project import FIXTURES, run
+
+framework = ".ckeletin"
+
+
+def init(source):
+    run(source, "task", "init", "name=demo", "module=example.org/demo")
+
+
+def build(project):
+    binary = project.parent / "demo-cli"
+    run(project, "go", "build", "-o", binary, ".")
+    return [binary]
+
+
+def customize(project):
+    shutil.copytree(FIXTURES / "go", project, dirs_exist_ok=True)
+    path = project / "internal/projectdefaults/ckeletin-project.toml"
+    path.write_text('[defaults]\n"app.output_format" = "json"\n')
+
+
+def update(project, source, mode):
+    tasks = {"apply": "", "preview": ":check-compatibility", "dry": ":dry-run"}
+    return run(
+        project, "task", "--silent", "ckeletin:update" + tasks[mode], "version=main", check=False
+    )
+
+
+managed = (framework, "go.mod", "go.sum", ".go-arch-lint.yml")
+lock = "go.mod"
+
+
+def break_build(tree):
+    (tree / "pkg/config/lifecycle.go").write_text("package config\nvar _ = missingDemoSymbol\n")
