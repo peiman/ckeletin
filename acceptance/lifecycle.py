@@ -105,14 +105,39 @@ def upgrade_go_release(project, upstream, work, incoming=None):
     print(f"released Go updater {installed} to candidate passed", flush=True)
 
 
+def check_release_baseline(project, upstream, adapter):
+    """An intervening commit must neither hide a local edit nor implicate a clean tree."""
+    marker = "lifecycle.txt"
+    for repo in (upstream, project):
+        (repo / adapter.framework / marker).write_text("development\n")
+        commit(repo, "Change framework without bumping VERSION")
+    install_candidate(upstream, adapter, "0.9.1")
+
+    # The committed edit happens to match upstream development exactly.
+    edited = snapshot(project)
+    result = adapter.update(project, upstream, "apply")
+    check_result(result, False)
+    assert_preserved(project, edited)
+    if adapter is python_cli:
+        error = json.loads(result.stdout)["error"]
+        assert error["code"] == "update_stopped"
+        assert "committed local framework difference" in error["message"]
+    else:
+        report = update_result(result)
+        assert report["reason"] == "local_difference" and report["discarded"] is False
+    (project / adapter.framework / marker).unlink()
+    commit(project, "Restore the installed release")
+    print("committed edit matching upstream development protected", flush=True)
+
+
 def exercise_updates(project, upstream, adapter):
+    check_release_baseline(project, upstream, adapter)
     # The worktree intentionally disagrees with the staged copy of the same file.
     note = project / "notes.txt"
     note.write_text("staged\n")
     git(project, "add", "notes.txt")
     note.write_text("still drafting\n")
     (project / "draft.txt").write_text("untracked\n")
-    install_candidate(upstream, adapter, "0.9.1")
     before = snapshot(project)
     for mode in ("dry", "preview"):
         check_result(adapter.update(project, upstream, mode), True)
@@ -133,10 +158,12 @@ def exercise_updates(project, upstream, adapter):
     result = adapter.update(project, upstream, "apply")
     check_result(result, True)
     if adapter is python_cli:
-        assert json.loads(result.stdout)["data"]["kept"] is True
+        data = json.loads(result.stdout)["data"]
+        assert data["kept"] is True and data["discarded"] is False
     else:
         status = update_result(result)
         assert status["status"] == "updated" and status["committed"] is True
+        assert status["discarded"] is False
     assert_preserved(project, owned, adapter.managed, same_head=adapter is python_cli)
     if adapter is python_cli:
         # Python hands the reviewed changes to the owner to commit.
@@ -241,9 +268,19 @@ def test_go_older(tmp_path, revision):
     upgrade_go_release(project, upstream, tmp_path)
 
 
+def check_go_replay(project, upstream):
+    stable = snapshot(project)
+    result = golang.update(project, upstream, "apply")
+    check_result(result, True)
+    report = update_result(result)
+    assert report["status"] == "up_to_date" and report["committed"] is False
+    assert_preserved(project, stable)
+
+
 def test_go_fresh_candidate(tmp_path):
-    # A release updater imports the framework alone. Test candidate application files too.
-    prepare(tmp_path, "go", golang, "next")
+    # First replay on a fresh project can change modes that later replays leave alone.
+    project, upstream = prepare(tmp_path, "go", golang, "next")
+    check_go_replay(project, upstream)
 
 
 @pytest.mark.parametrize(
@@ -301,11 +338,7 @@ def test_go_patch_candidate(tmp_path):
         assert version.read_text().strip() == proposed
         assert git(candidate, "tag", "--points-at", "HEAD") == f"framework-v{proposed}"
     upgrade_go_release(project, upstream, tmp_path, candidate / ".ckeletin")
-    stable = snapshot(project)
-    result = golang.update(project, upstream, "apply")
-    check_result(result, True)
-    assert update_result(result)["status"] == "up_to_date"
-    assert_preserved(project, stable)
+    check_go_replay(project, upstream)
 
 
 def test_python_release_candidate(tmp_path):

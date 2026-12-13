@@ -8,7 +8,7 @@ exercise the resulting program as a process. They never import the application.
 | --- | --- | --- |
 | Go, direct update | `framework-v0.2.20`, `framework-v0.2.21`, `framework-v0.2.22` | Install the candidate in a two-revision fixture. Exercise the full lifecycle from 0.2.21 and build a fresh candidate separately |
 | Go, release history | The same three tags plus each last same-version revision | Verify the old updater stops, then test an explicitly reviewed migration in a pristine demo and replay the update |
-| Go, current release | `framework-v0.2.23` in `v0.14.0` | Verify same-version refusal, install a prepared patch and replay it |
+| Go, current release | `framework-v0.2.23` in `v0.14.0` | Verify same-version refusal, install candidate 0.2.24 and replay it. Check the first replay on a fresh candidate separately |
 | Rust | `v0.4.0` with framework `0.2.42` and candidate | Verify the imported revision and tree, replay the update and run the shared cases with the updater's full `just check` |
 | Rust, migration | Application tag `v0.3.0` with framework `0.2.28` | Reproduce an incompatible upgrade, restore the application, migrate it and upgrade |
 | Rust, compatibility | Application tag `v0.2.0`, ioguard and Muster | Compile the locked workspace, migrate the application explicitly and compile with the candidate. Tag `v0.1.0` predates the framework |
@@ -24,8 +24,17 @@ action accepts `suite: native` to run only this journey for the submitted head.
 Its default remains the full Linux suite.
 
 Linux also exercises each updater, including preview, failure, replay and
-interruption. For Go, the suite retains the safe same-version refusal and runs
-the patch command in a disposable repository with no remotes. The consumer on
+interruption. To check [CKSPEC-UPD-002](../spec/07-framework-updates.yaml),
+the suite commits the same framework edit in a consumer and upstream before
+upstream bumps the version. An update must protect that committed local edit.
+After the demo restores the original framework, the same update must succeed
+without discarding changes. This checks both ways a mistaken baseline can fail.
+
+For [CKSPEC-UPD-005](../spec/07-framework-updates.yaml), the first update of
+a fresh Go project against its own source must leave HEAD, the index, file
+contents and permissions unchanged. Checking only the second run can miss a
+one-time migration. The suite also retains the safe same-version refusal and
+runs the patch command in a disposable repository with no remotes. The consumer on
 0.2.23 must accept the prepared framework and leave the project intact on replay.
 When the two framework trees are identical, the fixture adds one changelog
 entry to the disposable copy. A changed framework has to supply its own notes.
@@ -106,7 +115,10 @@ virtual environment. A successful update may change only the adapter's listed
 paths. The test checks the actual commit for unrelated changes, including files
 already staged. The Python consumer explicitly commits the reviewed update.
 
-The temporary upstream creates three synthetic versions. `0.9.1` adds a marker.
+The temporary upstream creates three synthetic versions. Before `0.9.1`, both
+repositories commit a development marker. `0.9.1` replaces it upstream. Only
+when the consumer restores the original framework may the update install the
+new marker.
 During `0.9.2` the test stops the updater after framework replacement and before
 the commit or import record. It verifies all unrelated work before restoring
 only the affected framework from the previous commit (Go and Rust) or the
