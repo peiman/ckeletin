@@ -6,7 +6,8 @@ exercise the resulting program as a process. They never import the application.
 
 | Consumer | Initial source | Upgrade exercised |
 | --- | --- | --- |
-| Go | `framework-v0.2.20`, `framework-v0.2.21`, `framework-v0.2.22` | Install the candidate. Exercise the full lifecycle from 0.2.21 and build a fresh candidate separately |
+| Go, direct update | `framework-v0.2.20`, `framework-v0.2.21`, `framework-v0.2.22` | Install the candidate in a two-revision fixture. Exercise the full lifecycle from 0.2.21 and build a fresh candidate separately |
+| Go, release history | The same three tags plus each last same-version revision | Verify the old updater stops, then test an explicitly reviewed migration in a pristine demo and replay the update |
 | Go, current release | `framework-v0.2.23` in `v0.14.0` | Verify same-version refusal, install a prepared patch and replay it |
 | Rust | `v0.4.0` with framework `0.2.42` and candidate | Verify the imported revision and tree, replay the update and run the shared cases with the updater's full `just check` |
 | Rust, migration | Application tag `v0.3.0` with framework `0.2.28` | Reproduce an incompatible upgrade, restore the application, migrate it and upgrade |
@@ -120,9 +121,24 @@ same customer checks again.
 
 ## Released consumers
 
-The released Go 0.2.23 updater treats a different tree at the same version as a
-local modification. This test preserves the refusal and the application files.
-It never requests that local changes be discarded.
+The Go same-version test preserves the refusal and the application files.
+The direct update tests isolate whether a candidate builds against an old app.
+They omit the intervening upstream commits, which matter to the old updater.
+
+In public history, Go frameworks 0.2.20 through 0.2.22 each changed after
+their tag but before the next version bump. The old updater compares against
+the last upstream commit carrying the installed version. Even a fresh scaffold
+from the tag can therefore stop with `local_difference`. The history tests
+insert those commits using the `before_021`, `before_022` and `before_023` pins.
+They require both compatibility and apply to stop without changing the app.
+
+Only the disposable history demos opt into replacement. The test verifies
+the entire framework tree against the initialization commit and checks that
+the working tree and index are clean. It then verifies the migration, the
+saved customer and a second update without an override. A clean working
+tree alone cannot rule out committed changes. For an existing application,
+read the [v0.14.0 migration notes](https://github.com/peiman/ckeletin-go/releases/tag/v0.14.0)
+before deciding whether to replace the framework.
 
 The Rust v0.3.0 application constructs catalog and logging structs whose fields
 changed. The old updater reports a rollback but can regenerate `Cargo.lock`.
