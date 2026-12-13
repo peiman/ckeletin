@@ -137,7 +137,7 @@ def render(doc):
                                            *links, escape(release).replace("|", "&#124;")]) + " |")
         cells = "".join(f"<td>{badge(s)}</td>" for s in statuses)
         rows.append(f'<tr><th><a href="{commit}">{label}<small>{item["pin"][:10]}</small></a></th>'
-                    f'<td><a href="{commit}/conformance-report.json" class="{report["status"]}">'
+                    f'<td><a href="{source}/blob/{item["pin"]}/conformance-report.json" class="{report["status"]}">'
                     f'{escape(text)}</a></td>{cells}<td><a href="{source}/releases">'
                     f'{escape(release)}</a></td></tr>')
     evidence = []
@@ -148,16 +148,19 @@ def render(doc):
         summary.append(f'- {description} · [{check["status"]}]({check["url"]})')
     downstream = []
     for name in ("ioguard", "muster"):
-        pin = doc["sources"][name]["start"]
-        url = f"https://github.com/peiman/{name}/tree/{pin}"
         label = "Muster" if name == "muster" else name
-        downstream.append(f'<a href="{url}">{label} {pin[:10]}</a>')
-        summary.append(f'- [{label} baseline {pin[:10]}]({url})')
+        links = []
+        for stage in ("start", "adoption"):
+            pin = doc["sources"][name][stage]
+            url = f"https://github.com/peiman/{name}/tree/{pin}"
+            links.append(f'<a href="{url}">{pin[:9]}</a>')
+            summary.append(f'- [{label} {stage} {pin[:9]}]({url})')
+        downstream.append(f'<li>{label}<span>{links[0]} → {links[1]}</span></li>')
     note = "Native demos cover first use. Linux runs the update and recovery tests. Rehearsals publish nothing."
-    summary += ["", note, "The downstream check uses historical source pins. See the family-health artifact for HTML and JSON."]
+    summary += ["", note, "The downstream job checks historical migrations and adopted application behavior. Download the family-health artifact for HTML and JSON."]
     template = (ROOT / "scripts/family_health.html").read_text()
     page = template.replace("@rows@", "".join(rows)).replace("@paths@", "".join(evidence))
-    page = page.replace("@downstream@", " · ".join(downstream)).replace("@note@", note)
+    page = page.replace("@downstream@", "".join(downstream)).replace("@note@", note)
     page = page.replace("@run@", run).replace("@stamp@", escape(doc["as_of"]))
     page = page.replace("@title@", heading).replace("@version@", escape(doc["spec"]))
     return page, "\n".join(summary) + "\n"

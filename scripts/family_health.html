@@ -20,7 +20,7 @@ th,td{padding:16px 13px}thead{background:#e8eff3}tbody tr,li+li{border-top:1px s
 .grid{display:grid;grid-template-columns:1.45fr 1fr;gap:18px}.grid section{padding:24px}
 ul{list-style:none;padding:0;margin:0}li{padding:9px 0;font-size:15px}
 footer{padding:22px 0;color:#526979;font-size:13px}footer a{margin-left:12px}
-@media(max-width:850px){.grid{display:block}main{padding:12px 0}td,th{padding:12px}.grid section{padding:17px}}
+@media(max-width:850px){.grid{display:block}main{padding:12px 0}td,th{padding:12px}tbody th{position:sticky;left:0;background:white;box-shadow:1px 0 #e6ebee}.grid section{padding:17px}}
 </style>
 <main>
 <header><strong>Ckeletin / Family health</strong><a href="@run@">View workflow run ↗</a></header>
@@ -34,9 +34,9 @@ footer{padding:22px 0;color:#526979;font-size:13px}footer a{margin-left:12px}
 </section>
 <div class="grid">
 <section><h2>Upgrade paths</h2><ul>@paths@</ul></section>
-<section><h2>Downstream baselines</h2>
-<p>@downstream@</p>
-<p>The Rust compatibility job checks locked builds before and after the migration on these historical revisions.</p>
+<section><h2>Downstream applications</h2>
+<ul>@downstream@</ul>
+<p>Each row links the baseline and the adoption. The job builds historical migrations, verifies the imported files and exercises the adopted CLI.</p>
 <p>Each result links to its evidence. Unknown means this run attempt supplied no unique result. A skipped job counts as unverified.</p>
 </section>
 </div>

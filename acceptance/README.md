@@ -32,10 +32,12 @@ The Rust 0.3.0 application needs an explicit catalog and CI migration. The old
 updater regenerates its lockfile on failure, so the rehearsal restores the
 saved file before checking the rollback.
 
-The downstream compatibility job builds historical ioguard and Muster sources
-before and after migration. An actual adoption also needs each application's
-own gate and output contract. Muster needs string errors for existing callers.
-A build alone cannot verify that contract.
+The downstream job builds historical ioguard and Muster sources before and
+after migration. It also checks each pinned adoption separately. The import
+record and the vendored framework must match the pinned Rust revision.
+Locked builds must still accept ordinary input in ioguard and return both the
+Muster catalog and a JSON string error for missing configuration. The pins
+identify tested source trees. They carry no assertion about release or merge.
 
 The Monday, manual and relevant pull request runs write HTML, JSON and a job
 summary. Each link identifies the tested source or job. The report checks

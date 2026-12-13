@@ -57,6 +57,8 @@ def test_report_preserves_unknowns_and_escapes_text(tmp_path):
     html = (tmp_path / "index.html").read_text()
     assert "<img" not in html and "&lt;img" in html
     assert "ioguard" in html and "Muster" in html and "Windows" in html
-    assert "workhorse" not in html.lower()
+    for name in ("ioguard", "muster"):
+        for stage in ("start", "adoption"):
+            assert doc["sources"][name][stage] in html
     assert "0/9" in html and "unknown" in html
     assert "unknown" in (tmp_path / "summary.md").read_text()
