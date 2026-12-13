@@ -9,6 +9,9 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Go, Rust and Python consumer tests now protect a committed edit that matches an unreleased upstream revision. After restoring the installed framework, the same project must upgrade without discarding changes.
+- A fresh Go consumer must preserve its files and permissions on its first same-revision update, including `.go-arch-lint.yml`.
+
 - Go migration tests reproduce the intervening revisions that cause clean applications on frameworks 0.2.20 through 0.2.22 to stop with `local_difference`. They verify the refusal separately from a reviewed migration and replay.
 
 - The shared suite builds a customized consumer on Linux, macOS and Windows. A weekly report separates native checks, Linux update tests, conformance at the tested revisions and published releases.
