@@ -1,9 +1,11 @@
 """Go's public scaffold and updater commands."""
 
+import os
 import shutil
 
 from .project import FIXTURES, run
 
+WINDOWS = os.name == "nt"
 framework = ".ckeletin"
 
 
@@ -12,7 +14,7 @@ def init(source):
 
 
 def build(project):
-    binary = project.parent / "demo-cli"
+    binary = project.parent / ("demo-cli.exe" if WINDOWS else "demo-cli")
     run(project, "go", "build", "-o", binary, ".")
     return [binary]
 

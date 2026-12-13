@@ -1,9 +1,11 @@
 """Rust application scaffolding and framework commands."""
 
+import os
 import shutil
 
 from .project import FIXTURES, replace, run
 
+WINDOWS = os.name == "nt"
 framework = ".ckeletin"
 version_manifests = ("crate/Cargo.toml", "catalog-clap/Cargo.toml")
 managed = (framework, "Cargo.lock", ".ckeletin-imported")
@@ -16,7 +18,7 @@ def init(project):
 
 def build(project):
     run(project, "cargo", "build", "--locked", "-p", "cli")
-    return [project / "target/debug/demo"]
+    return [project / "target/debug" / ("demo.exe" if WINDOWS else "demo")]
 
 
 def customize(project):

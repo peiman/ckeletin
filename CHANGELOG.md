@@ -9,6 +9,9 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- The shared suite builds a customized consumer on Linux, macOS and Windows. A weekly report separates native checks, Linux update tests, conformance at the tested revisions and published releases.
+- Disposable repositories exercise a Go framework patch from 0.2.22 and Python's first release gate. The tests publish nothing.
+
 - Spec 0.15.0 adds [CKSPEC-TEST-005](spec/03-testing.yaml). Every proposed framework revision must pass consumer acceptance, including the latest released upgrade path when available.
 - [CKSPEC-UPD-005](spec/07-framework-updates.yaml) protects staged, unstaged and untracked work. It requires replay without changes and recovery after failed or interrupted replacement.
 - A [consumer acceptance suite](acceptance/README.md) runs generated Go, Rust and Python applications through framework upgrades and recovery. It checks project defaults, nested commands, saved data and unrelated work in the index.

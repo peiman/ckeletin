@@ -44,6 +44,11 @@ spec collects them in [conformance/](conformance/) and checks every
 requirement against each report. Python uses a previous source commit as its
 upgrade baseline while its first release is pending.
 
+The [consumer workflow](https://github.com/peiman/ckeletin/actions/workflows/consumer-acceptance.yml)
+reports family health for each run. Its summary links the tested revisions and
+jobs. Download the `family-health` artifact for HTML and JSON. See the
+[qualification guide](acceptance/README.md) for what each result covers.
+
 ## Validation
 
 Requires [Task](https://taskfile.dev/installation/) and Python 3.

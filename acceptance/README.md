@@ -13,6 +13,37 @@ exercise the resulting program as a process. They never import the application.
 | Rust, compatibility | Application tag `v0.2.0`, ioguard and Muster | Compile the locked workspace, migrate the application explicitly and compile with the candidate. Tag `v0.1.0` predates the framework |
 | Python | Previous source and candidate | Upgrade the previous application. Scaffold a fresh one and run the first check and shared cases |
 
+## Qualification and family health
+
+The native matrix initializes and builds each current source on Linux, macOS and
+Windows. It adds the same demo commands and checks persistence, the catalog,
+defaults, flag overrides, JSON errors and exit 42. Run it with
+`python -m pytest -sv acceptance/platforms.py`. The shared implementation
+action accepts `suite: native` to run only this journey for the submitted head.
+Its default remains the full Linux suite.
+
+Linux also exercises each updater, including preview, failure, replay and
+interruption. For Go, the suite retains the safe same-version refusal and runs
+the patch command in a disposable repository with no remotes. The consumer on
+0.2.22 must accept the prepared framework and leave the project intact on replay.
+Python's reference release gate must affirm conformance. Initializing from a
+local version tag must record the exact revision. Neither case publishes a tag.
+The Rust 0.3.0 application needs an explicit catalog and CI migration. The old
+updater regenerates its lockfile on failure, so the rehearsal restores the
+saved file before checking the rollback.
+
+The downstream compatibility job builds historical ioguard and Muster sources
+before and after migration. An actual adoption also needs each application's
+own gate and output contract. Muster needs string errors for existing callers.
+A build alone cannot verify that contract.
+
+The Monday, manual and relevant pull request runs write HTML, JSON and a job
+summary. Each link identifies the tested source or job. The report checks
+the conformance publication at each pinned revision against the current
+manifest. Release labels are read separately from GitHub. Results from other
+attempts, missing jobs and ambiguous matches stay unknown. Run the entire
+workflow again for a complete new attempt.
+
 ## Running the tests
 
 Use a Unix environment with Git, curl, rsync, Python 3.14 and the language tools
