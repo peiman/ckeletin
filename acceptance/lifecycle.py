@@ -13,6 +13,7 @@ from .consumer.project import (
     check_result,
     cli,
     commit,
+    files,
     git,
     install_candidate,
     run,
@@ -222,13 +223,10 @@ def test_consumer(tmp_path, language, adapter):
 
 
 def test_go_same_version(tmp_path):
-    """The released .22 updater cannot attribute differences at the same version."""
+    """A changed tree without a version bump must never overwrite a release."""
     project, upstream = prepare(tmp_path, "go", golang, "latest")
-    incoming = unpack(tmp_path, "go", "next") / ".ckeletin"
-    if (incoming / "VERSION").read_bytes() != (project / ".ckeletin/VERSION").read_bytes():
-        upgrade_go_release(project, upstream, tmp_path, incoming)
-        return
-    publish_go_candidate(tmp_path, upstream, incoming)
+    (upstream / ".ckeletin/lifecycle.txt").write_text("same version, different tree\n")
+    commit(upstream, "Change framework without bumping its version")
     before = snapshot(project)
     result = golang.update(project, upstream, "apply")
     check_result(result, False)
@@ -237,8 +235,9 @@ def test_go_same_version(tmp_path):
     check_demo(project, golang.build(project))
 
 
-def test_go_older(tmp_path):
-    project, upstream = prepare(tmp_path, "go", golang, "older")
+@pytest.mark.parametrize("revision", ["older", "previous"])
+def test_go_older(tmp_path, revision):
+    project, upstream = prepare(tmp_path, "go", golang, revision)
     upgrade_go_release(project, upstream, tmp_path)
 
 
@@ -247,24 +246,50 @@ def test_go_fresh_candidate(tmp_path):
     prepare(tmp_path, "go", golang, "next")
 
 
-def test_python_previous_source(tmp_path):
-    project, upstream = prepare(tmp_path, "py", python_cli, "start")
-    tree = upstream / "framework"
+@pytest.mark.parametrize(
+    "language,adapter,revision",
+    [
+        pytest.param("py", python_cli, "start", id="python-previous-source"),
+        pytest.param("py", python_cli, "latest", id="python-release"),
+        pytest.param("rust", rust, "latest", id="rust-release"),
+    ],
+)
+def test_recorded_upgrade(tmp_path, language, adapter, revision):
+    """The exact candidate must be imported even if the version is unchanged."""
+    project, upstream = prepare(tmp_path, language, adapter, revision)
+    tree = upstream / adapter.framework
     shutil.rmtree(tree)
-    shutil.copytree(unpack(tmp_path, "py", "next") / "framework", tree)
-    git(upstream, "add", "framework")
-    git(upstream, "commit", "--allow-empty", "-qm", "Python candidate")
-    before = snapshot(project, python_cli.managed)
-    check_result(python_cli.update(project, upstream, "apply"), True)
-    assert_preserved(project, before, python_cli.managed)
-    assert (project / python_cli.lock).read_text().strip() == git(upstream, "rev-parse", "HEAD")
-    check_demo(project, python_cli.build(project))
+    shutil.copytree(unpack(tmp_path, language, "next") / adapter.framework, tree)
+    git(upstream, "add", "--", adapter.framework)
+    git(upstream, "commit", "--allow-empty", "-qm", "Candidate framework")
+    before = snapshot(project, adapter.managed)
+    check_result(adapter.update(project, upstream, "apply"), True)
+    if adapter is python_cli:
+        assert_preserved(project, before, adapter.managed)
+        commit(project, "Accept Python update")
+    assert_preserved(project, before, adapter.managed, same_head=False)
+    assert (project / ".ckeletin-imported").read_text().strip() == git(upstream, "rev-parse", "HEAD")
+    ref = f"HEAD:{adapter.framework}"
+    assert git(project, "rev-parse", ref) == git(upstream, "rev-parse", ref)
+    stable = snapshot(project)
+    check_result(adapter.update(project, upstream, "apply"), True)
+    assert_preserved(project, stable)
+    check_demo(project, adapter.build(project))
+
+
+def prepare_go_patch(baseline, candidate):
+    """Only an identical release needs a synthetic change for the patch task."""
+    if files(baseline) == files(candidate):
+        log = candidate / "CHANGELOG.md"
+        heading = "## [Unreleased]"
+        log.write_text(log.read_text().replace(heading, heading + "\n\n- Exercise a patch update.", 1))
 
 
 def test_go_patch_candidate(tmp_path):
     """The real patch command may only commit and tag a disposable copy."""
     project, upstream = prepare(tmp_path, "go", golang, "latest")
     candidate = unpack(tmp_path, "go", "next")
+    prepare_go_patch(upstream / ".ckeletin", candidate / ".ckeletin")
     seed(candidate)
     assert not git(candidate, "remote")
     installed = (project / ".ckeletin/VERSION").read_text().strip()
@@ -283,7 +308,7 @@ def test_go_patch_candidate(tmp_path):
     assert_preserved(project, stable)
 
 
-def test_python_first_release_candidate(tmp_path):
+def test_python_release_candidate(tmp_path):
     """Prove both the reference gate and the recorded revision of a new app."""
     source = unpack(tmp_path, "py", "next")
     sha = seed(source)

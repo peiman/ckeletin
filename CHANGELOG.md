@@ -10,7 +10,7 @@ Versioning: [Semantic Versioning](https://semver.org/)
 ### Added
 
 - The shared suite builds a customized consumer on Linux, macOS and Windows. A weekly report separates native checks, Linux update tests, conformance at the tested revisions and published releases.
-- Disposable repositories exercise a Go framework patch from 0.2.22 and Python's first release gate. The tests publish nothing.
+- The shared suite exercises upgrades from Go framework v0.2.23, Rust v0.4.0 and Python v0.1.0. Disposable repositories rehearse a Go patch and the Python release gate without publishing tags.
 - Public ioguard and Muster adoption checks compare the recorded Rust framework with the actual vendored tree and verify each CLI’s output.
 
 - Spec 0.15.0 adds [CKSPEC-TEST-005](spec/03-testing.yaml). Every proposed framework revision must pass consumer acceptance, including the latest released upgrade path when available.
@@ -24,7 +24,7 @@ Versioning: [Semantic Versioning](https://semver.org/)
 - The manifest includes a digest of the complete requirements, including descriptions and notes. The digest changes even when only the wording changes.
 - The spec and feedback checks require each registered report, matching identities and evidence for met requirements. A malformed publication leaves the previous snapshot intact. Feedback requires an explicit list with unique IDs.
 
-- Python joins Go and Rust as a reference implementation. The spec checks its published conformance report on every refresh. Its upgrade baseline is a source revision pending a first release.
+- Python joins Go and Rust as a reference implementation. The spec checks its published conformance report on every refresh. Its earlier source revision remains an upgrade case.
 
 ## [0.14.0] - 2026-11-22
 

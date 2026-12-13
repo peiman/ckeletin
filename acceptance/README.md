@@ -6,12 +6,12 @@ exercise the resulting program as a process. They never import the application.
 
 | Consumer | Initial source | Upgrade exercised |
 | --- | --- | --- |
-| Go | `framework-v0.2.20`, `framework-v0.2.21` | Install the candidate. Exercise the full lifecycle from 0.2.21 and build a fresh candidate separately |
-| Go, same version | `framework-v0.2.22` | Verify safe refusal of a different framework with the same version |
-| Rust | Pinned source | Run the shared cases and the updater's full `just check` |
+| Go | `framework-v0.2.20`, `framework-v0.2.21`, `framework-v0.2.22` | Install the candidate. Exercise the full lifecycle from 0.2.21 and build a fresh candidate separately |
+| Go, current release | `framework-v0.2.23` in `v0.14.0` | Verify same-version refusal, install a prepared patch and replay it |
+| Rust | `v0.4.0` with framework `0.2.42` and candidate | Verify the imported revision and tree, replay the update and run the shared cases with the updater's full `just check` |
 | Rust, migration | Application tag `v0.3.0` with framework `0.2.28` | Reproduce an incompatible upgrade, restore the application, migrate it and upgrade |
 | Rust, compatibility | Application tag `v0.2.0`, ioguard and Muster | Compile the locked workspace, migrate the application explicitly and compile with the candidate. Tag `v0.1.0` predates the framework |
-| Python | Previous source and candidate | Upgrade the previous application. Scaffold a fresh one and run the first check and shared cases |
+| Python | `v0.1.0`, earlier source and candidate | Verify the imported revision and tree, replay the update and run the first check and shared cases on a fresh application |
 
 ## Qualification and family health
 
@@ -25,7 +25,9 @@ Its default remains the full Linux suite.
 Linux also exercises each updater, including preview, failure, replay and
 interruption. For Go, the suite retains the safe same-version refusal and runs
 the patch command in a disposable repository with no remotes. The consumer on
-0.2.22 must accept the prepared framework and leave the project intact on replay.
+0.2.23 must accept the prepared framework and leave the project intact on replay.
+When the two framework trees are identical, the fixture adds one changelog
+entry to the disposable copy. A changed framework has to supply its own notes.
 Python's reference release gate must affirm conformance. Initializing from a
 local version tag must record the exact revision. Neither case publishes a tag.
 The Rust 0.3.0 application needs an explicit catalog and CI migration. The old
@@ -69,8 +71,11 @@ archive's commit label and root directory. Set `CKELETIN_PYTHON` to choose the
 interpreter that creates the generated Python application's environment.
 
 The [spec workflow](../.github/workflows/consumer-acceptance.yml) runs the pinned
-matrix when the suite or the relevant requirements change. Advance each `next`
-pin after qualifying an implementation. Keep the older pins as migration cases.
+matrix when the suite or the relevant requirements change. Advance `latest`
+to the commit of a published release and `next` to the qualified candidate.
+The two can coincide. The Rust and Python fixtures then import a distinct
+local commit of the same tree and verify both the tree and recorded revision.
+Keep the older pins as migration cases.
 
 For implementation PRs the [composite action](../.github/actions/consumer/action.yml)
 archives the exact checked-out head. The runner rejects a different commit and
@@ -115,7 +120,7 @@ same customer checks again.
 
 ## Released consumers
 
-The released Go 0.2.22 updater treats a different tree at the same version as a
+The released Go 0.2.23 updater treats a different tree at the same version as a
 local modification. This test preserves the refusal and the application files.
 It never requests that local changes be discarded.
 

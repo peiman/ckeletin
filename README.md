@@ -41,8 +41,11 @@ Each domain is a platform for the ones after it. The order matters.
 
 All three reference implementations publish machine-readable reports. The
 spec collects them in [conformance/](conformance/) and checks every
-requirement against each report. Python uses a previous source commit as its
-upgrade baseline while its first release is pending.
+requirement against each report. The shared suite tests upgrades from
+[Go framework v0.2.23](https://github.com/peiman/ckeletin-go/tree/framework-v0.2.23),
+[Rust v0.4.0](https://github.com/peiman/ckeletin-rust/releases/tag/v0.4.0) and
+[Python v0.1.0](https://github.com/peiman/ckeletin-py/releases/tag/v0.1.0).
+Earlier releases remain in the [migration tests](acceptance/README.md).
 
 The [consumer workflow](https://github.com/peiman/ckeletin/actions/workflows/consumer-acceptance.yml)
 reports family health for each run. Its summary links the tested revisions and

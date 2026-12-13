@@ -17,8 +17,8 @@ PLATFORMS = {"ubuntu": "Linux", "macos": "macOS", "windows": "Windows"}
 RUNS = "https://github.com/peiman/ckeletin/actions/runs"
 CASES = {
     "go": "Go upgrade and patch rehearsal",
-    "rust": "Rust update and recovery",
-    "python": "Python upgrade and first release rehearsal",
+    "rust": "Rust released upgrade and recovery",
+    "python": "Python released upgrade and release rehearsal",
     "rust-migration": "Rust application migration",
     "rust-downstream": "Rust downstream compatibility",
 }
