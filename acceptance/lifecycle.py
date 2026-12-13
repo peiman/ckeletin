@@ -326,3 +326,53 @@ def test_python_release_candidate(tmp_path):
     python_cli.init(source, project)
     assert (project / python_cli.lock).read_text().strip() == sha
     assert cli(project, python_cli.build(project), "--output", "json", "catalog")["data"]["name"] == "demo"
+
+
+@pytest.mark.parametrize(
+    "release,intervening",
+    [("older", "before_021"), ("start", "before_022"), ("previous", "before_023")],
+)
+def test_go_tagged_history(tmp_path, release, intervening):
+    """The old updater compares with the last commit carrying the installed version."""
+    project, upstream = prepare(tmp_path, "go", golang, release, project_tests=False)
+    installed = (project / ".ckeletin/VERSION").read_text().strip()
+    intermediate = unpack(tmp_path, "go", intervening) / ".ckeletin"
+    assert (intermediate / "VERSION").read_text().strip() == installed
+    publish_go_candidate(tmp_path, upstream, intermediate)
+    incoming = unpack(tmp_path, "go", "latest") / ".ckeletin"
+    publish_go_candidate(tmp_path, upstream, incoming)
+    version = (incoming / "VERSION").read_text().strip()
+    tag = f"framework-v{version}"
+    git(upstream, "tag", "-a", tag, "-m", tag)
+
+    def update(suffix="", *options):
+        return run(project, "task", "--silent", "ckeletin:update" + suffix,
+                   "version=" + tag, *options, check=False)
+
+    stable = snapshot(project)
+    check_result(update(":dry-run"), True)
+    assert_preserved(project, stable)
+    for suffix in (":check-compatibility", ""):
+        result = update(suffix)
+        check_result(result, False)
+        report = update_result(result)
+        assert report["reason"] == "local_difference" and report["discarded"] is False
+        assert_preserved(project, stable)
+
+    # Only authorize the one-off replacement in our pristine disposable demo.
+    # HEAD^ is the scaffold, before we added the customer and invoice commands.
+    assert not git(project, "status", "--porcelain")
+    assert git(project, "rev-parse", "HEAD:.ckeletin") == git(project, "rev-parse", "HEAD^:.ckeletin")
+    owned = snapshot(project, golang.managed)
+    result = update("", "discard_local=1")
+    check_result(result, True)
+    report = update_result(result)
+    assert report["status"] == "updated" and report["discarded"] is True
+    assert (report["from"], report["to"]) == (installed, version)
+    assert_preserved(project, owned, golang.managed, same_head=False)
+    stable = snapshot(project)
+    replay = update()
+    check_result(replay, True)
+    assert update_result(replay)["status"] == "up_to_date"
+    assert_preserved(project, stable)
+    check_demo(project, golang.build(project))

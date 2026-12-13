@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Go migration tests reproduce the intervening revisions that cause clean applications on frameworks 0.2.20 through 0.2.22 to stop with `local_difference`. They verify the refusal separately from a reviewed migration and replay.
+
 - The shared suite builds a customized consumer on Linux, macOS and Windows. A weekly report separates native checks, Linux update tests, conformance at the tested revisions and published releases.
 - The shared suite exercises upgrades from Go framework v0.2.23, Rust v0.4.0 and Python v0.1.0. Disposable repositories rehearse a Go patch and the Python release gate without publishing tags.
 - Public ioguard and Muster adoption checks compare the recorded Rust framework with the actual vendored tree and verify each CLI’s output.

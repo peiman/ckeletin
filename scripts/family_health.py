@@ -16,7 +16,7 @@ LANGUAGES = {"go": "Go", "rust": "Rust", "py": "Python"}
 PLATFORMS = {"ubuntu": "Linux", "macos": "macOS", "windows": "Windows"}
 RUNS = "https://github.com/peiman/ckeletin/actions/runs"
 CASES = {
-    "go": "Go upgrade and patch rehearsal",
+    "go": "Go upgrade, historical migration and patch rehearsal",
     "rust": "Rust released upgrade and recovery",
     "python": "Python released upgrade and release rehearsal",
     "rust-migration": "Rust application migration",
