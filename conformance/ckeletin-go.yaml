@@ -6,8 +6,8 @@
 # 'task generate:conformance' to refresh.
 
 implementation: ckeletin-go
-spec_version: 0.14.0
-report_date: '2026-11-23'
+spec_version: 0.15.0
+report_date: '2026-12-13'
 requirements:
   CKSPEC-AGENT-001:
     status: met
@@ -553,6 +553,17 @@ requirements:
     violation_evidence: Whether a commit atomically pairs a test with its implementation is
       a review judgment over commit contents, not a mechanically decidable property. Mandated
       by AGENTS.md and enforced at review.
+  CKSPEC-TEST-005:
+    status: met
+    evidence: The Consumer acceptance PR job passes the checked-out head to the pinned shared
+      suite. It initializes a fresh application and exercises previously released updaters,
+      nested commands, project defaults and failure recovery.
+    enforcement_level: test
+    tests:
+    - go test -count=1 -run '^TestConsumerAcceptancePR$' ./test/conformance
+    violation_evidence: test/conformance/consumer_test.go TestConsumerAcceptancePR rejects
+      a missing runner, a floating runner reference or the wrong checkout. The shared suite
+      rejects a mismatched commit and a broken update.
   CKSPEC-UPD-001:
     status: met
     evidence: task check runs .ckeletin/scripts/check-framework-updates.sh as a non-fatal
@@ -638,3 +649,15 @@ requirements:
       TestProjectDefaultsFileOutsideFramework requires the file to live outside .ckeletin/.
       TestRootAppliesEmbeddedDefaultsBeforeConfigFile requires the apply call to sit after
       SetDefaults and before viper.ReadInConfig.
+  CKSPEC-UPD-005:
+    status: met
+    evidence: The updater restricts its commit to managed paths. Failed validation leaves
+      the candidate for inspection and blocks a blind retry. The PR suite verifies the restored
+      index and running application after an interrupted checkout and after failed validation.
+    enforcement_level: test
+    tests:
+    - go test -count=1 -timeout 180s -run 'TestFrameworkLocalDiff_(CommitOnlyFramework|FailedValidationNeverCommits|UncommittedStops)$'
+      ./test/integration
+    violation_evidence: test/integration/framework_local_diff_test.go TestFrameworkLocalDiff_CommitOnlyFramework
+      stages unrelated work. TestFrameworkLocalDiff_FailedValidationNeverCommits requires
+      HEAD to remain unchanged on failure.

@@ -153,3 +153,40 @@ requirements:
       The mechanism is the implementation's. The requirement is the
       outcome: the project can change a framework default without editing
       the framework tree, and the next update does not remove that change.
+
+  - id: CKSPEC-UPD-005
+    title: Preserve consumer work and make updates recoverable
+    level: MUST
+    since: v0.15.0
+    verification: automated
+    description: >
+      The updater MUST restrict replacement and any commit to the framework
+      and its documented supporting files. Before overwriting a supporting
+      file it MUST stop if the file has uncommitted changes. Unrelated
+      work MUST survive every outcome, including separate staged and
+      working copies of the same file and untracked application data.
+
+      After a successful update has been accepted, applying the identical
+      revision again to an unchanged installation MUST succeed without
+      another commit or any change to the installed files or staging area.
+      Equality of displayed version numbers alone does not establish that
+      two revisions are identical.
+
+      Failed validation MUST NOT commit the candidate or report success.
+      After a failed or interrupted replacement, the previous runnable
+      application MUST be recoverable, including the previous dependency
+      resolution and import record when present. Recovery MAY be automatic
+      or an explicit documented procedure limited to update-owned changes.
+      A claimed rollback MUST restore the previous state. A subsequent
+      update MUST NOT silently overwrite unresolved local changes.
+    rationale: >
+      A developer can be editing an application while its framework moves.
+      A commit of the developer's staged work, a regenerated lockfile on
+      rollback or an ambiguous retry can lose that work or change what runs.
+      This follows Truth-Seeking (Principle 1) and Separation of Concerns
+      (Principle 8).
+    notes: >
+      Acceptance may include an explicit owner commit. Supporting files can
+      include a dependency manifest, lockfile or revision record. A process
+      that was terminated cannot be expected to emit a result. Verify the
+      state on disk and run the previous application after recovery.

@@ -9,16 +9,18 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Spec 0.15.0 adds [CKSPEC-TEST-005](spec/03-testing.yaml). Every proposed framework revision must pass consumer acceptance, including the latest released upgrade path when available.
+- [CKSPEC-UPD-005](spec/07-framework-updates.yaml) protects staged, unstaged and untracked work. It requires replay without changes and recovery after failed or interrupted replacement.
 - A [consumer acceptance suite](acceptance/README.md) runs generated Go, Rust and Python applications through framework upgrades and recovery. It checks project defaults, nested commands, saved data and unrelated work in the index.
 
 - A common CLI acceptance suite checks local Go, Rust and Python builds, including audit data and failed output.
 
 ### Changed
 
-- The manifest includes a digest of the complete requirements, including descriptions and notes. The requirements and spec version are unchanged.
+- The manifest includes a digest of the complete requirements, including descriptions and notes. The digest changes even when only the wording changes.
 - The spec and feedback checks require each registered report, matching identities and evidence for met requirements. A malformed publication leaves the previous snapshot intact. Feedback requires an explicit list with unique IDs.
 
-- The implementations list names ckeletin-py and does not claim a conformance report for it. Feedback issues may use `feedback/python`.
+- Python joins Go and Rust as a reference implementation. The spec checks its published conformance report on every refresh. Its upgrade baseline is a source revision pending a first release.
 
 ## [0.14.0] - 2026-11-22
 

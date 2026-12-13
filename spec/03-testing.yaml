@@ -92,3 +92,36 @@ requirements:
       increment is shippable. Atomic commits enable reliable git
       bisect, meaningful code review per commit, and preservation of
       the TDD narrative through normal merges.
+
+  - id: CKSPEC-TEST-005
+    title: Exercise the candidate in a generated application
+    level: MUST
+    since: v0.15.0
+    verification: automated
+    description: >
+      Before merging a framework change, an implementation MUST exercise
+      the proposed revision in a disposable application created through
+      its public initializer. A failing consumer check MUST block acceptance.
+      The check MUST identify the exact revision under test. A passing run
+      against an older reference revision cannot stand in for the candidate.
+
+      The check MUST exercise application-owned behavior, saved data and a
+      project default before and after an update. It MUST verify a read-only
+      preview, a successful update, replay, rejection of a broken candidate
+      and recovery after interruption. It MUST verify that unrelated work
+      survives. Implementations with released updaters MUST also exercise
+      the most recent released upgrade path. An incompatible path MUST be
+      identified separately from a successful upgrade.
+    rationale: >
+      Unit tests of a scaffold cannot show whether an existing application
+      will survive an update. Platforms, Not Features (Principle 5) calls
+      for common observable guarantees across implementations. The
+      Feedback Cycle (Principle 10) brings failures in real applications
+      back into the standard.
+    notes: >
+      A shared suite may drive native tools through language-specific
+      adapters. A reproducible source revision can serve as the baseline
+      before the first release. Older releases, migrated applications and
+      real downstream projects extend the evidence. A project that uses a
+      scaffold does not inherit the implementation's obligation to qualify
+      the scaffold itself.

@@ -6,9 +6,10 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/consumer-acceptance.yml'
-      - 'acceptance/consumer/**'
-      - 'acceptance/lifecycle.py'
-      - 'acceptance/released.py'
+      - '.github/actions/consumer/**'
+      - 'acceptance/**'
+      - 'spec/03-testing.yaml'
+      - 'spec/07-framework-updates.yaml'
       - 'tests/test_consumer_*.py'
       - 'requirements.txt'
 
@@ -33,6 +34,9 @@ jobs:
             select: rust
           - case: rust-migration
             suite: acceptance/released.py
+            select: rust
+          - case: rust-downstream
+            suite: acceptance/downstream.py
             select: rust
     runs-on: ubuntu-latest
     timeout-minutes: 60

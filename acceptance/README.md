@@ -6,11 +6,12 @@ exercise the resulting program as a process. They never import the application.
 
 | Consumer | Initial source | Upgrade exercised |
 | --- | --- | --- |
-| Go | `framework-v0.2.21` | Install the pinned Go framework, then run the shared cases |
+| Go | `framework-v0.2.20`, `framework-v0.2.21` | Install the candidate. Exercise the full lifecycle from 0.2.21 and build a fresh candidate separately |
 | Go, same version | `framework-v0.2.22` | Verify safe refusal of a different framework with the same version |
 | Rust | Pinned source | Run the shared cases and the updater's full `just check` |
 | Rust, migration | Application tag `v0.3.0` with framework `0.2.28` | Reproduce an incompatible upgrade, restore the application, migrate it and upgrade |
-| Python | Pinned source, candidate implementation | Scaffold the app, install its dependencies, run its first check and shared cases |
+| Rust, compatibility | Application tag `v0.2.0`, ioguard and Muster | Compile the locked workspace, migrate the application explicitly and compile with the candidate. Tag `v0.1.0` predates the framework |
+| Python | Previous source and candidate | Upgrade the previous application. Scaffold a fresh one and run the first check and shared cases |
 
 ## Running the tests
 
@@ -34,11 +35,21 @@ local directory to reuse files named `<commit>.tar.gz`. The runner checks each
 archive's commit label and root directory. Set `CKELETIN_PYTHON` to choose the
 interpreter that creates the generated Python application's environment.
 
-To evaluate a candidate, update its `next` pin in a branch and run the matching
-cases. Review version-specific assertions if the framework version changes.
-The [workflow](../.github/workflows/consumer-acceptance.yml) runs on changes to
-the suite or its pins and supports manual runs. It does not follow moving
-branches or automatically test every implementation pull request.
+The [spec workflow](../.github/workflows/consumer-acceptance.yml) runs the pinned
+matrix when the suite or the relevant requirements change. Advance each `next`
+pin after qualifying an implementation. Keep the older pins as migration cases.
+
+For implementation PRs the [composite action](../.github/actions/consumer/action.yml)
+archives the exact checked-out head. The runner rejects a different commit and
+overrides only the selected implementation's `next` pin for this process. To
+reproduce a run locally from the spec directory, use the full commit ID.
+
+```sh
+python -m acceptance.candidate peiman/ckeletin-go "$HEAD_SHA" /path/to/ckeletin-go
+```
+
+The check runs in the three upstream repositories. Generated applications do
+not need to run the family matrix.
 
 ## What must survive
 
@@ -56,9 +67,14 @@ virtual environment. A successful update may change only the adapter's listed
 paths. The test checks the actual commit for unrelated changes, including files
 already staged. The Python consumer explicitly commits the reviewed update.
 
-The local upstream creates two synthetic versions. `0.9.1` adds a marker.
-`0.9.2` deliberately fails to compile. They exist only in the temporary
-repositories. Rust must restore the previous framework and lockfile. Python
+The temporary upstream creates three synthetic versions. `0.9.1` adds a marker.
+During `0.9.2` the test stops the updater after framework replacement and before
+the commit or import record. It verifies all unrelated work before restoring
+only the affected framework from the previous commit (Go and Rust) or the
+saved `previous` directory (Python). It checks the original index, files, HEAD
+and running application again. This exercises one precise interruption point.
+
+Version `0.9.3` deliberately fails to compile. Rust must restore the previous framework and lockfile. Python
 must reject the candidate during its compatibility check. Go leaves the failed
 update for inspection. The test checks the failure report and restores only
 the managed paths in the disposable repository. Every adapter must then run the
@@ -78,6 +94,21 @@ It then explicitly updates the application's struct initializers, CI temp
 prefix, workflow checks and checksum file before retrying. These changes are
 specific to the stock demo. Review your own application code and CI policies
 when adapting the example.
+
+The [downstream tests](downstream.py) compile each pinned Rust workspace
+with its original lockfile. The v0.2.0 example needs a configuration prefix,
+an explicit file logging policy and project defaults. The ioguard fixture
+needs a project defaults file. Muster needs the newer catalog fields and
+logging policy. The tests apply these changes to copies, snapshot application
+files, install the candidate and verify a second build with the resulting
+lockfile frozen. These are build checks. The demo covers runtime behavior.
+
+To check another project privately, start with a disposable copy and run
+`cargo check --workspace --locked`. Record the original commit and lockfile.
+Apply any necessary migrations explicitly in the copy, then replace only
+`.ckeletin/` with the candidate. Review changes to the lockfile after
+`cargo check --workspace` and rerun with `--locked --all-targets`. Keep
+project sources and build logs local.
 
 These are consumer tests. They do not issue releases, change specification
 requirements or register an implementation as conformant.

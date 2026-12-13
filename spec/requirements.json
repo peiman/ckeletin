@@ -1,6 +1,6 @@
 {
-  "spec_version": "0.14.0",
-  "content_sha256": "481d537dff9c0c1c023876de71f0073203d84e8e399ea157d787f2d4ccdbc8ad",
+  "spec_version": "0.15.0",
+  "content_sha256": "e57ebf494bbad3a52ef263bcec40b66ef5b7d0b2c1345af83b779b7386c66e90",
   "requirements": [
     {
       "id": "CKSPEC-AGENT-001",
@@ -350,6 +350,14 @@
       "since": "v0.1.0"
     },
     {
+      "id": "CKSPEC-TEST-005",
+      "title": "Exercise the candidate in a generated application",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Testing",
+      "since": "v0.15.0"
+    },
+    {
       "id": "CKSPEC-UPD-001",
       "title": "Notice when a newer framework version exists",
       "level": "MUST",
@@ -382,6 +390,14 @@
       "verification": "automated",
       "domain": "Framework Updates",
       "since": "v0.13.0"
+    },
+    {
+      "id": "CKSPEC-UPD-005",
+      "title": "Preserve consumer work and make updates recoverable",
+      "level": "MUST",
+      "verification": "automated",
+      "domain": "Framework Updates",
+      "since": "v0.15.0"
     }
   ]
 }
