@@ -5,6 +5,7 @@ import shutil
 from .project import FIXTURES, replace, run
 
 framework = ".ckeletin"
+version_manifests = ("crate/Cargo.toml", "catalog-clap/Cargo.toml")
 managed = (framework, "Cargo.lock", ".ckeletin-imported")
 lock = "Cargo.lock"
 

@@ -147,7 +147,11 @@ def assert_preserved(project, expected, exclude=(), same_head=True):
 def install_candidate(upstream, adapter, version, broken=False):
     """Advance the local upstream with a synthetic framework revision."""
     tree = upstream / adapter.framework
-    (tree / "VERSION").write_text(version + "\n")
+    version_file = tree / "VERSION"
+    previous = version_file.read_text().strip()
+    for path in getattr(adapter, "version_manifests", ()):
+        replace(tree / path, f'version = "{previous}"', f'version = "{version}"')
+    version_file.write_text(version + "\n")
     (tree / "lifecycle.txt").write_text(version + "\n")
     if broken:
         adapter.break_build(tree)
