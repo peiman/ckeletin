@@ -34,9 +34,9 @@ def environment(cwd, redirect_log=True):
     return env
 
 
-def run(cwd, *args, check=True, redirect_log=True):
+def run(cwd, *args, check=True, redirect_log=True, stdin=None):
     env = environment(cwd, redirect_log)
-    result = subprocess.run(args, cwd=cwd, env=env, text=True, capture_output=True, timeout=1800)
+    result = subprocess.run(args, cwd=cwd, env=env, text=True, input=stdin, capture_output=True, timeout=1800)
     if check and result.returncode:
         raise AssertionError(
             f"{args} failed in {cwd}\n{result.stdout[-4000:]}\n{result.stderr[-2000:]}"

@@ -49,3 +49,18 @@ def test_missing_checkout_cannot_use_an_ancestor_repo(checkout, capsys):
     child.mkdir()
     assert candidate.main(["peiman/ckeletin-go", sha, str(child)]) != 0
     assert "checkout" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("language,case", [("py", "python"), ("rust", "rust"), ("go", "go")])
+def test_native_mode_runs_only_the_requested_checkout(checkout, monkeypatch, language, case):
+    root, sha = checkout
+    monkeypatch.setitem(PINS[language], "next", "other")
+    monkeypatch.setenv("CKELETIN_ARCHIVES", "")
+    calls = []
+    monkeypatch.setattr(candidate.pytest, "main", lambda args: calls.append(args) or 0)
+    args = ["peiman/ckeletin-" + language, sha, str(root), "native"]
+    assert candidate.main(args) == 0
+    assert PINS[language]["next"] == sha
+    assert calls == [["-sv", f"acceptance/platforms.py::test_native_demo[{case}]"]]
+    assert candidate.main([*args[:3], "typo"]) != 0
+    assert len(calls) == 1

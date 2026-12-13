@@ -6,6 +6,7 @@ import sys
 
 from .project import FIXTURES, replace, run
 
+WINDOWS = os.name == "nt"
 framework = "framework"
 lock = ".ckeletin-imported"
 managed = (framework, lock)
@@ -22,7 +23,7 @@ def init(upstream, project):
 
 
 def build(project):
-    return [project / ".venv/bin/python", "-m", "app"]
+    return [project / ".venv" / ("Scripts/python.exe" if WINDOWS else "bin/python"), "-m", "app"]
 
 
 def customize(project):

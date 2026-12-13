@@ -32,13 +32,14 @@ def archive(root: Path, language: str, sha: str, cache: Path) -> None:
 
 
 def main(args):
-    if len(args) != 3 or args[0] not in REPOS:
+    suite = args[3] if len(args) == 4 else "lifecycle"
+    if len(args) not in (3, 4) or args[0] not in REPOS or suite not in ("lifecycle", "native"):
         print(
-            "consumer acceptance: expected a supported implementation repository, commit and checkout",
+            "consumer acceptance: expected a supported implementation repository, commit, checkout and optional lifecycle or native suite",
             file=sys.stderr,
         )
         return 2
-    repo, sha, checkout = args
+    repo, sha, checkout = args[:3]
     language = REPOS[repo]
     with tempfile.TemporaryDirectory() as work:
         try:
@@ -49,10 +50,13 @@ def main(args):
         print(f"Testing {repo} at {sha}", flush=True)
         PINS[language]["next"] = sha
         os.environ["CKELETIN_ARCHIVES"] = work
+        case = "python" if language == "py" else language
+        if suite == "native":
+            return pytest.main(["-sv", f"acceptance/platforms.py::test_native_demo[{case}]"])
         cases = ["acceptance/lifecycle.py"]
         if language == "rust":
             cases += ["acceptance/released.py", "acceptance/downstream.py"]
-        return pytest.main(["-sv", *cases, "-k", "python" if language == "py" else language])
+        return pytest.main(["-sv", *cases, "-k", case])
 
 
 if __name__ == "__main__":

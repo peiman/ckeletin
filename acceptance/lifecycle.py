@@ -42,7 +42,7 @@ def check_demo(project, program):
         assert invalid["command"] == f"{name} validate"
 
 
-def prepare(work, language, adapter, revision):
+def prepare(work, language, adapter, revision, *, project_tests=True):
     original = unpack(work, language, revision)
     upstream = work / "upstream"
     shutil.copytree(original, upstream)
@@ -66,11 +66,11 @@ def prepare(work, language, adapter, revision):
         "conformance-mapping.toml",
     ):
         assert not (project / artifact).exists()
-    if adapter is python_cli:
+    if project_tests and adapter is python_cli:
         # The scaffold tests check the default audit directory themselves.
         first = run(project, *program, "--output", "json", "check", redirect_log=False)
         assert json.loads(first.stdout)["data"]["ok"] is True
-    if adapter is golang:
+    if project_tests and adapter is golang:
         run(project, "go", "test", "-short", "./...")
     print("first build and identity passed", flush=True)
     adapter.customize(project)
@@ -259,3 +259,45 @@ def test_python_previous_source(tmp_path):
     assert_preserved(project, before, python_cli.managed)
     assert (project / python_cli.lock).read_text().strip() == git(upstream, "rev-parse", "HEAD")
     check_demo(project, python_cli.build(project))
+
+
+def test_go_patch_candidate(tmp_path):
+    """The real patch command may only commit and tag a disposable copy."""
+    project, upstream = prepare(tmp_path, "go", golang, "latest")
+    candidate = unpack(tmp_path, "go", "next")
+    seed(candidate)
+    assert not git(candidate, "remote")
+    installed = (project / ".ckeletin/VERSION").read_text().strip()
+    version = candidate / ".ckeletin/VERSION"
+    if version.read_text().strip() == installed:
+        run(candidate, "task", "release:framework", "bump=patch", "push=0")
+        prefix, patch = installed.rsplit(".", 1)
+        proposed = f"{prefix}.{int(patch) + 1}"
+        assert version.read_text().strip() == proposed
+        assert git(candidate, "tag", "--points-at", "HEAD") == f"framework-v{proposed}"
+    upgrade_go_release(project, upstream, tmp_path, candidate / ".ckeletin")
+    stable = snapshot(project)
+    result = golang.update(project, upstream, "apply")
+    check_result(result, True)
+    assert update_result(result)["status"] == "up_to_date"
+    assert_preserved(project, stable)
+
+
+def test_python_first_release_candidate(tmp_path):
+    """Prove both the reference gate and the recorded revision of a new app."""
+    source = unpack(tmp_path, "py", "next")
+    sha = seed(source)
+    assert not git(source, "remote")
+    version = (source / "VERSION").read_text().strip()
+    git(source, "tag", f"v{version}")
+    run(source, python_cli.python(), "-m", "venv", ".venv")
+    program = python_cli.build(source)
+    run(source, program[0], "-m", "pip", "install", "-q", "-r", "requirements.txt")
+    check = run(source, *program, "--output", "json", "check", redirect_log=False)
+    assert json.loads(check.stdout)["data"]["ok"] is True
+    verdict = cli(source, program, "--output", "json", "release")
+    assert verdict["data"]["message"] == "release subject: ckeletin-py; conform passed"
+    project = tmp_path / "demo"
+    python_cli.init(source, project)
+    assert (project / python_cli.lock).read_text().strip() == sha
+    assert cli(project, python_cli.build(project), "--output", "json", "catalog")["data"]["name"] == "demo"

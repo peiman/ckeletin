@@ -1,5 +1,10 @@
 name: Ckeletin consumer acceptance
 description: Exercise the exact implementation commit in disposable applications
+inputs:
+  suite:
+    description: Run the full lifecycle or the native fresh application
+    default: lifecycle
+    required: false
 runs:
   using: composite
   steps:
@@ -14,9 +19,13 @@ runs:
     - name: Install Task and the formatter used by the scaffold tests
       if: github.repository == 'peiman/ckeletin-go'
       shell: bash
+      env:
+        SUITE: ${{ inputs.suite }}
       run: |
         go install github.com/go-task/task/v3/cmd/task@v3.51.1
-        go install golang.org/x/tools/cmd/goimports@v0.45.0
+        if [[ "$SUITE" == lifecycle ]]; then
+          go install golang.org/x/tools/cmd/goimports@v0.45.0
+        fi
     - uses: dtolnay/rust-toolchain@1.96.0
       if: github.repository == 'peiman/ckeletin-rust'
       with:
@@ -24,12 +33,22 @@ runs:
     - name: Install Rust project tools
       if: github.repository == 'peiman/ckeletin-rust'
       shell: bash
+      env:
+        SUITE: ${{ inputs.suite }}
       run: |
         cargo install just --version 1.52.0 --locked
-        cargo install cargo-deny --version 0.19.8 --locked
+        if [[ "$SUITE" == lifecycle ]]; then
+          cargo install cargo-deny --version 0.19.8 --locked
+        fi
+    - name: Use Git Bash for shell-based initializers
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: Join-Path $env:ProgramFiles "Git/bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
     - name: Run the shared consumer tests
       shell: bash
       env:
+        PYTHONUTF8: '1'
+        SUITE: ${{ inputs.suite }}
         CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         CARGO_INCREMENTAL: '0'
         CARGO_PROFILE_DEV_DEBUG: '0'
@@ -37,4 +56,4 @@ runs:
       run: |
         cd "$GITHUB_ACTION_PATH/../../.."
         python -m pip install -r requirements.txt
-        python -m acceptance.candidate "$GITHUB_REPOSITORY" "$CANDIDATE_SHA" "$GITHUB_WORKSPACE"
+        python -m acceptance.candidate "$GITHUB_REPOSITORY" "$CANDIDATE_SHA" "$GITHUB_WORKSPACE" "$SUITE"

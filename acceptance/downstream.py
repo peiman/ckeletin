@@ -1,10 +1,11 @@
 """Compile isolated consumer workspaces before and after explicit migrations."""
 
+import json
 import shutil
 
 import pytest
 
-from .consumer.project import assert_preserved, replace, run, seed, snapshot, unpack
+from .consumer.project import PINS, assert_preserved, files, replace, run, seed, snapshot, unpack
 from .released import migrate_catalog
 
 
@@ -54,3 +55,30 @@ def test_rust_downstream(tmp_path, source):
     original = unpack(tmp_path, source, "older" if source == "rust" else "start")
     project = original.rename(tmp_path / source)
     qualify(project, unpack(tmp_path, "rust", "next"))
+
+
+@pytest.mark.parametrize("source", ["muster", "ioguard"])
+def test_rust_adopted_contract(tmp_path, source):
+    """Test the consumer's own integration at the exact recorded import."""
+    project = unpack(tmp_path, source, "adoption")
+    imported = unpack(tmp_path, "rust", "adopted")
+    assert (project / ".ckeletin-imported").read_text().strip() == PINS["rust"]["adopted"]
+    assert files(project / ".ckeletin") == files(imported / ".ckeletin")
+    seed(project)
+    run(project, "cargo", "build", "--locked", "--bin", source)
+    binary = project / "target/debug" / source
+    if source == "muster":
+        result = run(project, binary, "--no-audit", "--output", "json", "catalog")
+        catalog = json.loads(result.stdout)["data"]
+        assert catalog["name"] == source
+        assert {"control", "process", "readiness"} <= {c["name"] for c in catalog["commands"]}
+        failure = run(project, binary, "--no-audit", "--output", "json", "--config",
+                      tmp_path / "missing.toml", "ping", check=False)
+        assert failure.returncode != 0 and not failure.stderr
+        error = json.loads(failure.stdout)
+        assert error["status"] == "error"
+        assert isinstance(error["error"], str) and error["error"]
+    else:
+        result = run(project, binary, "scan", stdin="hello world")
+        assert json.loads(result.stdout)["verdict"] == "allow"
+    assert not result.stderr
