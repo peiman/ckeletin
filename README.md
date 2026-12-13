@@ -72,10 +72,12 @@ python3 -m venv .venv
 
 ### Check the three CLIs together
 
-Use local Go and Rust builds and a Python environment with the Python project's dependencies installed. From this checkout run the following command with paths to those builds.
+Run `task build` in ckeletin-go and `cargo build --locked -p cli` in
+ckeletin-rust. Install ckeletin-py's requirements in its own `.venv`.
+From the spec checkout, set the paths to those builds and run the CLI suite.
 
 ```bash
-CKELETIN_GO=/path/to/ckeletin-go/bin/ckeletin-go \
+CKELETIN_GO=/path/to/ckeletin-go/ckeletin-go \
 CKELETIN_RUST=/path/to/ckeletin-rust/target/debug/ckeletin-rust \
 CKELETIN_PYTHON=/path/to/ckeletin-py/.venv/bin/python \
 CKELETIN_PY_SOURCE=/path/to/ckeletin-py \
