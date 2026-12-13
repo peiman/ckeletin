@@ -9,7 +9,7 @@ on:
       - 'acceptance/consumer/**'
       - 'acceptance/lifecycle.py'
       - 'acceptance/released.py'
-      - 'tests/test_consumer_snapshots.py'
+      - 'tests/test_consumer_*.py'
       - 'requirements.txt'
 
 permissions:
@@ -53,9 +53,11 @@ jobs:
         with:
           go-version: '1.26.12'
           cache: false
-      - name: Install Task
+      - name: Install Task and the formatter used by the scaffold tests
         if: matrix.select == 'go'
-        run: go install github.com/go-task/task/v3/cmd/task@v3.51.1
+        run: |
+          go install github.com/go-task/task/v3/cmd/task@v3.51.1
+          go install golang.org/x/tools/cmd/goimports@v0.45.0
       - uses: dtolnay/rust-toolchain@1.96.0
         if: matrix.select == 'rust'
         with:

@@ -15,7 +15,8 @@ exercise the resulting program as a process. They never import the application.
 ## Running the tests
 
 Use a Unix environment with Git, curl, rsync, Python 3.14 and the language tools
-for the selected cases. The workflow pins Go 1.26.12, Task 3.51.1, Rust 1.96.0
+for the selected cases. The workflow pins Go 1.26.12, Task 3.51.1, goimports 0.45.0,
+Rust 1.96.0
 (with Clippy, rustfmt and llvm-tools-preview), just 1.52.0 and cargo-deny 0.19.8.
 The generated applications install dependencies and Rust runs its complete
 project checks in multiple clean builds. Allow time and disk space for these.
