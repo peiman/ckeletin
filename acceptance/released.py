@@ -58,7 +58,7 @@ def test_released_rust(tmp_path):
     output = run(project, "target/debug/demo", "--output", "json", "catalog")
     assert json.loads(output.stdout)["data"]["name"] == "demo"
     assert (project / "customer.txt").read_text() == "123\n"
-    assert (project / ".ckeletin/VERSION").read_text().strip() == "0.2.41"
+    assert (project / ".ckeletin/VERSION").read_bytes() == (current / ".ckeletin/VERSION").read_bytes()
 
 
 def migrate_application(project, current):
@@ -75,6 +75,10 @@ def migrate_application(project, current):
             path.write_text(body.replace("'ck-*'", "'demo-*'"))
     checksums = ".github/gitleaks_8.30.1.sha256"
     shutil.copyfile(current / checksums, project / checksums)
+    migrate_catalog(project)
+
+
+def migrate_catalog(project):
     catalog = project / "crates/cli/src/catalog.rs"
     replace(
         catalog,

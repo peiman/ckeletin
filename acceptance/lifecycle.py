@@ -6,6 +6,7 @@ import shutil
 import pytest
 
 from .consumer import golang, python_cli, rust
+from .consumer.interruption import interrupt_and_recover
 from .consumer.project import (
     assert_preserved,
     catalog_paths,
@@ -83,21 +84,24 @@ def prepare(work, language, adapter, revision):
     return project, upstream
 
 
-def publish_go_candidate(work, upstream):
+def publish_go_candidate(work, upstream, incoming=None):
     tree = upstream / ".ckeletin"
     shutil.rmtree(tree)
-    shutil.copytree(unpack(work, "go", "next") / ".ckeletin", tree)
+    shutil.copytree(incoming or unpack(work, "go", "next") / ".ckeletin", tree)
     commit(upstream, "Current framework")
 
 
-def upgrade_go_release(project, upstream, work):
-    publish_go_candidate(work, upstream)
+def upgrade_go_release(project, upstream, work, incoming=None):
+    installed = (project / ".ckeletin/VERSION").read_text().strip()
+    publish_go_candidate(work, upstream, incoming)
     before = snapshot(project, golang.managed)
     check_result(golang.update(project, upstream, "apply"), True)
     assert_preserved(project, before, golang.managed, same_head=False)
-    assert (project / ".ckeletin/VERSION").read_text().strip() == "0.2.22"
+    assert (project / ".ckeletin/VERSION").read_bytes() == (
+        upstream / ".ckeletin/VERSION"
+    ).read_bytes()
     check_demo(project, golang.build(project))
-    print("released Go updater 0.2.21 to current passed", flush=True)
+    print(f"released Go updater {installed} to candidate passed", flush=True)
 
 
 def exercise_updates(project, upstream, adapter):
@@ -152,8 +156,14 @@ def exercise_updates(project, upstream, adapter):
     assert_preserved(project, stable)
     print("same-revision update is idempotent", flush=True)
 
+    install_candidate(upstream, adapter, "0.9.2")
+    interrupt_and_recover(project, upstream, adapter)
+    assert_preserved(project, stable)
+    check_demo(project, adapter.build(project))
+    print("interrupted replacement recovered, prior consumer verified", flush=True)
+
     protected = snapshot(project, adapter.managed)
-    install_candidate(upstream, adapter, "0.9.2", broken=True)
+    install_candidate(upstream, adapter, "0.9.3", broken=True)
     preview = adapter.update(project, upstream, "preview")
     check_result(preview, False)
     signature = {
@@ -171,7 +181,7 @@ def exercise_updates(project, upstream, adapter):
         report = update_result(result)
         assert report["status"] == "prepare_failed" and report["committed"] is False
         assert "missingDemoSymbol" in result.stderr
-        assert marker.read_text() == "0.9.2\n"
+        assert marker.read_text() == "0.9.3\n"
         partial = snapshot(project)
         retry = adapter.update(project, upstream, "apply")
         check_result(retry, False)
@@ -211,10 +221,38 @@ def test_consumer(tmp_path, language, adapter):
 def test_go_same_version(tmp_path):
     """The released .22 updater cannot attribute differences at the same version."""
     project, upstream = prepare(tmp_path, "go", golang, "latest")
-    publish_go_candidate(tmp_path, upstream)
+    incoming = unpack(tmp_path, "go", "next") / ".ckeletin"
+    if (incoming / "VERSION").read_bytes() != (project / ".ckeletin/VERSION").read_bytes():
+        upgrade_go_release(project, upstream, tmp_path, incoming)
+        return
+    publish_go_candidate(tmp_path, upstream, incoming)
     before = snapshot(project)
     result = golang.update(project, upstream, "apply")
     check_result(result, False)
     assert update_result(result)["reason"] == "local_difference"
     assert_preserved(project, before)
     check_demo(project, golang.build(project))
+
+
+def test_go_older(tmp_path):
+    project, upstream = prepare(tmp_path, "go", golang, "older")
+    upgrade_go_release(project, upstream, tmp_path)
+
+
+def test_go_fresh_candidate(tmp_path):
+    # A release updater imports the framework alone. Test candidate application files too.
+    prepare(tmp_path, "go", golang, "next")
+
+
+def test_python_previous_source(tmp_path):
+    project, upstream = prepare(tmp_path, "py", python_cli, "start")
+    tree = upstream / "framework"
+    shutil.rmtree(tree)
+    shutil.copytree(unpack(tmp_path, "py", "next") / "framework", tree)
+    git(upstream, "add", "framework")
+    git(upstream, "commit", "--allow-empty", "-qm", "Python candidate")
+    before = snapshot(project, python_cli.managed)
+    check_result(python_cli.update(project, upstream, "apply"), True)
+    assert_preserved(project, before, python_cli.managed)
+    assert (project / python_cli.lock).read_text().strip() == git(upstream, "rev-parse", "HEAD")
+    check_demo(project, python_cli.build(project))

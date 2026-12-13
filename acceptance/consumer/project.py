@@ -12,7 +12,7 @@ FIXTURES = Path(__file__).parent
 PINS = json.loads((FIXTURES / "sources.json").read_text())
 
 
-def run(cwd, *args, check=True, redirect_log=True):
+def environment(cwd, redirect_log=True):
     env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "CKELETIN_", "DEMO_"))}
     for key in ("CARGO_TARGET_DIR", "PYTHONPATH", "PYTEST_ADDOPTS", "PYTEST_CURRENT_TEST"):
         env.pop(key, None)
@@ -31,6 +31,11 @@ def run(cwd, *args, check=True, redirect_log=True):
     )
     if redirect_log:
         env["CKELETIN_APP_LOG_FILE"] = str(cwd.parent / "audit.log")
+    return env
+
+
+def run(cwd, *args, check=True, redirect_log=True):
+    env = environment(cwd, redirect_log)
     result = subprocess.run(args, cwd=cwd, env=env, text=True, capture_output=True, timeout=1800)
     if check and result.returncode:
         raise AssertionError(
@@ -52,6 +57,7 @@ def commit(cwd, message):
 def unpack(work, language, revision):
     """Fetch one public source archive. Only cache archives identified by commit."""
     sha = PINS[language][revision]
+    repo = language if language in {"muster", "ioguard"} else f"ckeletin-{language}"
     root = work / revision
     root.mkdir()
     cache = Path(os.environ.get("CKELETIN_ARCHIVES", work)).resolve()
@@ -59,12 +65,12 @@ def unpack(work, language, revision):
     archive = cache / f"{sha}.tar.gz"
     print(f"{language} {revision} {sha}", flush=True)
     if not archive.exists():
-        url = f"https://codeload.github.com/peiman/ckeletin-{language}/tar.gz/{sha}"
+        url = f"https://codeload.github.com/peiman/{repo}/tar.gz/{sha}"
         with tempfile.TemporaryDirectory(dir=cache) as staging:
             download = Path(staging) / archive.name
             run(work, "curl", "--retry", "3", "-fsSL", "-o", download, url)
             download.replace(archive)
-    prefix = f"ckeletin-{language}-{sha}"
+    prefix = f"{repo}-{sha}"
     with tarfile.open(archive) as source:
         assert source.pax_headers.get("comment") == sha, archive
         assert all(m.name.split("/")[0] == prefix for m in source), archive
