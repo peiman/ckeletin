@@ -162,6 +162,9 @@ def exercise_updates(project, upstream, adapter):
     check_demo(project, adapter.build(project))
     print("interrupted replacement recovered, prior consumer verified", flush=True)
 
+    # Running the recovered program can append to its own audit log. Compare
+    # every file, including that log, from just before the broken update.
+    stable = snapshot(project)
     protected = snapshot(project, adapter.managed)
     install_candidate(upstream, adapter, "0.9.3", broken=True)
     preview = adapter.update(project, upstream, "preview")
