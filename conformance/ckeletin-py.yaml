@@ -201,7 +201,7 @@ requirements:
   CKSPEC-CL-007:
     status: met
     evidence: CHANGELOG.md has an Unreleased link. framework/checks/changelog.py::find_changelog_violations
-      requires it. There is no released version to compare yet.
+      requires it.
     enforcement_level: script
     tests:
     - framework/checks/changelog.py::find_changelog_violations
