@@ -45,6 +45,7 @@ def _conformance(tmp_path, name="ckeletin-go", spec_version="0.8.0",
     d.mkdir(exist_ok=True)
     if name == "ckeletin-go":
         _conformance(tmp_path, name="ckeletin-rust")
+        _conformance(tmp_path, name="ckeletin-py")
     if raw is not None:
         (d / f"{name}.yaml").write_text(raw)
         return d

@@ -6,8 +6,8 @@
 # 'task generate:conformance' to refresh.
 
 implementation: ckeletin-rust
-spec_version: 0.14.0
-report_date: '2026-11-23'
+spec_version: 0.15.0
+report_date: '2026-12-13'
 requirements:
   CKSPEC-AGENT-001:
     status: met
@@ -445,6 +445,16 @@ requirements:
     violation_evidence: 'Analysis: test+impl commit grouping is an intent no check can verify
       after the fact. Mandated in AGENTS.md + CLAUDE.md; git history shows atomic test+implementation
       commits. Artifact: AGENTS.md + git history.'
+  CKSPEC-TEST-005:
+    status: met
+    evidence: The upstream Consumer acceptance job checks out the PR head. A commit-pinned
+      shared suite initializes a new application, exercises the released migration and compiles
+      migrated downstream workspaces.
+    enforcement_level: test
+    tests:
+    - cargo test -p cli --test consumer_acceptance
+    violation_evidence: crates/cli/tests/consumer_acceptance.rs::consumer_job_tests_the_pr_commit_with_a_pinned_runner
+      rejects a missing runner, a floating revision or an implicit merge checkout.
   CKSPEC-UPD-001:
     status: met
     evidence: just check runs ckeletin-health, which calls .ckeletin/scripts/check-framework-update.sh
@@ -511,3 +521,13 @@ requirements:
       .ckeletin/crate/src/config.rs::config_file_overrides_project_default .ckeletin/crate/src/config.rs::env_overrides_project_default
       .ckeletin/crate/src/config.rs::unknown_project_default_key_fails_load .ckeletin/crate/src/config.rs::project_defaults_file_is_outside_framework_tree
       .ckeletin/crate/src/project_config.rs::load_ignores_framework_option_defaults_table
+  CKSPEC-UPD-005:
+    status: met
+    evidence: The updater isolates its commit, skips a matching revision and rolls back a
+      failed compile including the lockfile. The consumer job interrupts replacement and checks
+      the restored application and staged work.
+    enforcement_level: test
+    tests:
+    - cargo test -p ckeletin --test update_mechanism
+    violation_evidence: .ckeletin/crate/tests/update_mechanism.rs::repeating_the_same_update_keeps_the_commit_and_the_index
+      .ckeletin/crate/tests/update_mechanism.rs::update_compile_fail_rolls_back_cleanly .ckeletin/crate/tests/update_mechanism.rs::hardening_update_leaves_unrelated_staged_changes_alone

@@ -45,3 +45,14 @@ def test_prose_changes_invalidate_manifest(tmp_path, before, after):
     assert before in path.read_text()
     path.write_text(path.read_text().replace(before, after))
     assert validate_requirements_json_sync(spec)
+
+
+def test_python_report_is_required_alongside_go_and_rust():
+    from scripts.aggregate_conformance import PUBLISHED_REPORTS, missing_reports
+
+    python = "ckeletin-py"
+    other_files = [f"{name}.yaml" for name in PUBLISHED_REPORTS if name != python]
+    assert missing_reports(other_files) == ["ckeletin-py.yaml"]
+    assert PUBLISHED_REPORTS[python] == (
+        "https://raw.githubusercontent.com/peiman/ckeletin-py/main/conformance-report.json"
+    )

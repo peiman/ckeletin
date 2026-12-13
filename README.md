@@ -16,17 +16,18 @@ backed by an enforcement audit table (CKSPEC-ENF-004).
 
 ## Current State
 
-Seven domains, verified against the reference implementations:
+Spec 0.15.0 covers seven domains. The [machine-readable manifest](spec/requirements.json)
+lists all 48 requirements.
 
 | # | Domain | Requirements | Platform it creates |
 |---|--------|-------------|---------------------|
 | 01 | Architecture | CKSPEC-ARCH-001 to 007 | Code organization, layer boundaries |
 | 02 | Enforcement | CKSPEC-ENF-001 to 011 | Every rule is automated |
-| 03 | Testing | CKSPEC-TEST-001 to 004 | Correctness is verified |
+| 03 | Testing | CKSPEC-TEST-001 to 005 | Generated applications exercise the proposed revision |
 | 04 | Output | CKSPEC-OUT-001 to 006 | Machines can parse responses |
 | 05 | Agent Readiness | CKSPEC-AGENT-001 to 007 | Any agent can use the project |
 | 06 | Changelog | CKSPEC-CL-001 to 007 | Changes are communicated |
-| 07 | Framework Updates | CKSPEC-UPD-001 to 004 | Derived projects can stay current |
+| 07 | Framework Updates | CKSPEC-UPD-001 to 005 | Updates preserve work and allow recovery |
 
 Each domain is a platform for the ones after it. The order matters.
 
@@ -36,17 +37,12 @@ Each domain is a platform for the ones after it. The order matters.
 |---------------|----------|-------------|
 | [ckeletin-go](https://github.com/peiman/ckeletin-go) | Go | [`conformance/ckeletin-go.yaml`](conformance/ckeletin-go.yaml) |
 | [ckeletin-rust](https://github.com/peiman/ckeletin-rust) | Rust | [`conformance/ckeletin-rust.yaml`](conformance/ckeletin-rust.yaml) |
-| [ckeletin-py](https://github.com/peiman/ckeletin-py) | Python | Not in this set. The tree is spec 0.13.1. |
+| [ckeletin-py](https://github.com/peiman/ckeletin-py) | Python | [`conformance/ckeletin-py.yaml`](conformance/ckeletin-py.yaml) |
 
-Which requirements each implementation meets is **not duplicated here** — it
-lives in the auto-generated reports under [`conformance/`](conformance/), the
-single source of truth (one report per implementation, regenerated from each
-implementation's published conformance data). A hand-copied status drifts the
-moment an implementation ships a change — this table once read
-"ckeletin-rust: Planned" long after Rust had become the most advanced
-implementation. So the README links to the live reports rather than restating
-them — Single Source of Truth (a derived/linked fact can't drift; a hand-copied
-one will).
+All three reference implementations publish machine-readable reports. The
+spec collects them in [conformance/](conformance/) and checks every
+requirement against each report. Python uses a previous source commit as its
+upgrade baseline while its first release is pending.
 
 ## Validation
 
@@ -81,14 +77,22 @@ CKELETIN_PY_SOURCE=/path/to/ckeletin-py \
 .venv/bin/python -m pytest -q acceptance/family_cli.py
 ```
 
-The suite runs each CLI in a temporary project and inspects its catalog, build identity, output selection, errors and audit records. It also checks a failed stdout write. This is a separate acceptance run. Python remains a candidate and the registered conformance reports cover Go and Rust.
+The suite runs each CLI in a temporary project and inspects its catalog, build identity, output selection, errors and audit records. It also checks a failed stdout write. Run it separately from the generated application suite.
 
 ### Test generated applications
 
 Run `task test:consumers` for the [consumer lifecycle suite](acceptance/README.md).
 It scaffolds a demo in each language, checks nested commands and saved data,
-then exercises successful, repeated and broken framework updates. To run one
+then exercises successful, repeated, interrupted and broken framework updates. To run one
 language, use `task test:consumers -- -k go`, `-k rust` or `-k python`.
+
+[CKSPEC-TEST-005](spec/03-testing.yaml) requires the proposed revision to
+pass in a generated application before acceptance. The implementation PR
+jobs use a [pinned shared action](.github/actions/consumer/action.yml) and
+the spec workflow replays [known revisions](acceptance/consumer/sources.json).
+[CKSPEC-UPD-005](spec/07-framework-updates.yaml) protects application work
+and requires a runnable recovery path. The language implementations choose
+their own commands and rollback procedures.
 
 ## Changelog Management
 
@@ -110,11 +114,11 @@ spec/
   _schema.yaml             — Requirement format definition
   01-architecture.yaml     — 4-layer architecture
   02-enforcement.yaml      — Automated enforcement
-  03-testing.yaml          — TDD, coverage, DI
+  03-testing.yaml          — TDD, coverage, DI, consumer acceptance
   04-output.yaml           — 3-stream model, JSON, shadow logging
   05-agent-readiness.yaml  — AGENTS.md, provider guides, CLI interface
   06-changelog.yaml        — Keep a Changelog, SemVer
-  07-framework-updates.yaml — Notice, one framework update command, and project defaults
+  07-framework-updates.yaml — Updates, project defaults and recovery
 conformance/
   <implementation>.yaml    — one auto-generated report per implementation
                              (e.g. ckeletin-go.yaml, ckeletin-rust.yaml)

@@ -133,6 +133,24 @@
       "status": "done",
       "decision": "update",
       "rationale": "ACCEPTED 2026-11-22 for spec 0.14.0, with FB-013. In machine-readable mode, success exits 0 and error exits non-zero, and the implementation exits with the non-zero code the command chose. A CLI SHOULD document what its exit codes mean. Principle 1: status and the process exit tell the same truth. DONE 2026-11-23: ckeletin-go and ckeletin-rust both publish a 0.14.0 report with all 46 requirements met."
+    },
+    {
+      "id": "FB-015",
+      "reporter": "consumer-acceptance",
+      "spec_rule": "CKSPEC-UPD-005",
+      "summary": "Successful builds alone missed unrelated staged work, unsafe retries and incomplete rollback of a dependency lockfile.",
+      "status": "done",
+      "decision": "update",
+      "rationale": "Protect staged, unstaged and untracked work, require replay without changes and prove recovery from failure or interruption. The released Rust application demonstrated why lockfiles matter. Go, Rust and Python map this obligation to automated tests in their spec 0.15.0 reports."
+    },
+    {
+      "id": "FB-016",
+      "reporter": "consumer-acceptance",
+      "spec_rule": "CKSPEC-TEST-005",
+      "summary": "Pinned reference runs stayed green while a proposed framework revision could break generated consumers.",
+      "status": "done",
+      "decision": "update",
+      "rationale": "Require evidence for the proposed revision and its released upgrade path. Keep command syntax, CI products and recovery tools out of the language-neutral rule. Go, Rust and Python map this obligation to automated tests in their spec 0.15.0 reports."
     }
   ]
 }

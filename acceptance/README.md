@@ -95,5 +95,20 @@ prefix, workflow checks and checksum file before retrying. These changes are
 specific to the stock demo. Review your own application code and CI policies
 when adapting the example.
 
+The [downstream tests](downstream.py) compile each pinned Rust workspace
+with its original lockfile. The v0.2.0 example needs a configuration prefix,
+an explicit file logging policy and project defaults. The ioguard fixture
+needs a project defaults file. Muster needs the newer catalog fields and
+logging policy. The tests apply these changes to copies, snapshot application
+files, install the candidate and verify a second build with the resulting
+lockfile frozen. These are build checks. The demo covers runtime behavior.
+
+To check another project privately, start with a disposable copy and run
+`cargo check --workspace --locked`. Record the original commit and lockfile.
+Apply any necessary migrations explicitly in the copy, then replace only
+`.ckeletin/` with the candidate. Review changes to the lockfile after
+`cargo check --workspace` and rerun with `--locked --all-targets`. Keep
+project sources and build logs local.
+
 These are consumer tests. They do not issue releases, change specification
 requirements or register an implementation as conformant.
