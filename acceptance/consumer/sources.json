@@ -1,19 +1,22 @@
 {
   "go": {
     "start": "4462436e8503d09b9bc9d94b4076f393bfa8d406",
-    "latest": "e2dd3131bb1b0217d8d881304cea0dcd02147bef",
-    "next": "8b8db540ea7edc825acc094582b1fd1a2368de21",
+    "previous": "e2dd3131bb1b0217d8d881304cea0dcd02147bef",
+    "latest": "bd5af23599e3a3bb83ad9258e9540bd78867de03",
+    "next": "bd5af23599e3a3bb83ad9258e9540bd78867de03",
     "older": "0e0b9f19fe174b560cf81c1ec01df7add3663973"
   },
   "rust": {
     "start": "ad56d1b220f6467ec61ee79b38a7ef3dcdc0bea2",
-    "next": "bb49e11f8f33da51cbd7d348395d7265f50a6f12",
+    "latest": "7143ac9f75dd15918430d88a2741b15e00de23f2",
+    "next": "7143ac9f75dd15918430d88a2741b15e00de23f2",
     "older": "a7a6c083162e25aa6f065502a4489a833ec45ec7",
     "pre_framework": "9f0e25b0aa3025c0dfea9a8193fd8e69ba1bac5a",
     "adopted": "b5d480ea4d7fb3f9c3838235679ce8f0e8e0c0d5"
   },
   "py": {
-    "next": "e3e98e67c7d616cc739831e68c95dac0cc3435a2",
+    "latest": "90dd5a2c1e00a6eff4a2eba84d301cc5fada0340",
+    "next": "90dd5a2c1e00a6eff4a2eba84d301cc5fada0340",
     "start": "daa7f537b96c9e531ec77af7cc3f9c589a2e02b9"
   },
   "muster": {

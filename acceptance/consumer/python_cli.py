@@ -1,4 +1,4 @@
-"""Python uses a source checkout and an import record, without release tags."""
+"""Python records the source commit used to initialize or update a project."""
 
 import os
 import shutil
