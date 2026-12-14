@@ -42,7 +42,7 @@ Each domain is a platform for the ones after it. The order matters.
 All three reference implementations publish machine-readable reports. The
 spec collects them in [conformance/](conformance/) and checks every
 requirement against each report. The shared suite tests upgrades from
-[Go framework v0.2.23](https://github.com/peiman/ckeletin-go/tree/framework-v0.2.23),
+[Go framework v0.2.24](https://github.com/peiman/ckeletin-go/tree/framework-v0.2.24),
 [Rust v0.4.0](https://github.com/peiman/ckeletin-rust/releases/tag/v0.4.0) and
 [Python v0.1.0](https://github.com/peiman/ckeletin-py/releases/tag/v0.1.0).
 Earlier releases remain in the [migration tests](acceptance/README.md).

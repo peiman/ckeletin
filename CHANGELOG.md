@@ -7,29 +7,22 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-14
+
 ### Added
 
-- Go, Rust and Python consumer tests now protect a committed edit that matches an unreleased upstream revision. After restoring the installed framework, the same project must upgrade without discarding changes.
-- A fresh Go consumer must preserve its files and permissions on its first same-revision update, including `.go-arch-lint.yml`.
-
-- Go migration tests reproduce the intervening revisions that cause clean applications on frameworks 0.2.20 through 0.2.22 to stop with `local_difference`. They verify the refusal separately from a reviewed migration and replay.
-
-- The shared suite builds a customized consumer on Linux, macOS and Windows. A weekly report separates native checks, Linux update tests, conformance at the tested revisions and published releases.
-- The shared suite exercises upgrades from Go framework v0.2.23, Rust v0.4.0 and Python v0.1.0. Disposable repositories rehearse a Go patch and the Python release gate without publishing tags.
-- Public ioguard and Muster adoption checks compare the recorded Rust framework with the actual vendored tree and verify each CLI’s output.
-
-- Spec 0.15.0 adds [CKSPEC-TEST-005](spec/03-testing.yaml). Every proposed framework revision must pass consumer acceptance, including the latest released upgrade path when available.
-- [CKSPEC-UPD-005](spec/07-framework-updates.yaml) protects staged, unstaged and untracked work. It requires replay without changes and recovery after failed or interrupted replacement.
-- A [consumer acceptance suite](acceptance/README.md) runs generated Go, Rust and Python applications through framework upgrades and recovery. It checks project defaults, nested commands, saved data and unrelated work in the index.
-
-- A common CLI acceptance suite checks local Go, Rust and Python builds, including audit data and failed output.
+- [CKSPEC-TEST-005](spec/03-testing.yaml) requires the exact proposed framework revision to pass acceptance tests in a generated application before merge. The checks include the latest released upgrade path when available.
+- [CKSPEC-UPD-005](spec/07-framework-updates.yaml) requires updates to preserve staged, unstaged and untracked work. Repeating an accepted update must leave files and the index unchanged. Applications must remain recoverable after a failed or interrupted update.
+- The [shared suite](acceptance/README.md) runs customized Go, Rust and Python applications on Linux, macOS and Windows. It verifies saved data, project defaults, nested commands, exit codes, JSON errors and audit output.
+- Upgrade tests protect a committed edit even when it matches unreleased upstream work. They also verify that a fresh Go project's first repeated update preserves permissions.
+- The suite covers Go framework 0.2.24, Rust v0.4.0 and Python v0.1.0. It retains direct upgrades from Go 0.2.23 and earlier versions, reproduces the older updater's `local_difference` stops, and rehearses Go and Python releases in disposable projects.
+- Public ioguard and Muster checks compare the recorded Rust revision with the vendored framework and exercise both CLIs. A weekly family report lists native checks, upgrade results, conformance at the tested revisions and public releases separately.
 
 ### Changed
 
-- The manifest includes a digest of the complete requirements, including descriptions and notes. The digest changes even when only the wording changes.
-- The spec and feedback checks require each registered report, matching identities and evidence for met requirements. A malformed publication leaves the previous snapshot intact. Feedback requires an explicit list with unique IDs.
-
-- Python joins Go and Rust as a reference implementation. The spec checks its published conformance report on every refresh. Its earlier source revision remains an upgrade case.
+- Python joins Go and Rust as a reference implementation. The spec checks its conformance report on every refresh and keeps its earlier source as an upgrade case.
+- The requirements manifest now includes a digest of the complete requirements, including descriptions and notes.
+- Validation checks report identities, evidence for met requirements and unique feedback IDs. A malformed report leaves the last valid snapshot intact.
 
 ## [0.14.0] - 2026-11-22
 
@@ -199,7 +192,8 @@ The obligation of each requirement is unchanged.
 - Lean start: 3 core domains. More added when ckeletin-rust needs them.
 - No gate zero yet — deferred until second implementation exists.
 
-[Unreleased]: https://github.com/peiman/ckeletin/compare/24c7be7e6969d3b83225f9356b5c534dbeb79392...HEAD
+[Unreleased]: https://github.com/peiman/ckeletin/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/peiman/ckeletin/compare/24c7be7e6969d3b83225f9356b5c534dbeb79392...v0.15.0
 [0.14.0]: https://github.com/peiman/ckeletin/compare/82df0eff2f74dccb460192d9d46a05f467ef0df1...24c7be7e6969d3b83225f9356b5c534dbeb79392
 [0.13.1]: https://github.com/peiman/ckeletin/compare/8937f375ad2f77371aba239e5690bbe901cf9d8e...82df0eff2f74dccb460192d9d46a05f467ef0df1
 [0.13.0]: https://github.com/peiman/ckeletin/compare/8d06a2384850322906e03b5cc9d4bf81797bc499...8937f375ad2f77371aba239e5690bbe901cf9d8e
