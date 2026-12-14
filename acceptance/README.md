@@ -8,7 +8,8 @@ exercise the resulting program as a process. They never import the application.
 | --- | --- | --- |
 | Go, direct update | `framework-v0.2.20`, `framework-v0.2.21`, `framework-v0.2.22` | Install the candidate in a two-revision fixture. Exercise the full lifecycle from 0.2.21 and build a fresh candidate separately |
 | Go, release history | The same three tags plus each last same-version revision | Verify the old updater stops, then test an explicitly reviewed migration in a pristine demo and replay the update |
-| Go, current release | `framework-v0.2.23` in `v0.14.0` | Verify same-version refusal, install candidate 0.2.24 and replay it. Check the first replay on a fresh candidate separately |
+| Go, previous release | `framework-v0.2.23` in `v0.14.0` | Install the candidate without discarding changes and repeat the update |
+| Go, current release | `framework-v0.2.24` in `v0.14.1` | Verify same-version refusal, install a prepared patch and replay it. Check the first replay on a fresh candidate separately |
 | Rust | `v0.4.0` with framework `0.2.42` and candidate | Verify the imported revision and tree, replay the update and run the shared cases with the updater's full `just check` |
 | Rust, migration | Application tag `v0.3.0` with framework `0.2.28` | Reproduce an incompatible upgrade, restore the application, migrate it and upgrade |
 | Rust, compatibility | Application tag `v0.2.0`, ioguard and Muster | Compile the locked workspace, migrate the application explicitly and compile with the candidate. Tag `v0.1.0` predates the framework |
@@ -35,7 +36,7 @@ a fresh Go project against its own source must leave HEAD, the index, file
 contents and permissions unchanged. Checking only the second run can miss a
 one-time migration. The suite also retains the safe same-version refusal and
 runs the patch command in a disposable repository with no remotes. The consumer on
-0.2.23 must accept the prepared framework and leave the project intact on replay.
+0.2.24 must accept the prepared framework and leave the project intact on replay.
 When the two framework trees are identical, the fixture adds one changelog
 entry to the disposable copy. A changed framework has to supply its own notes.
 Python's reference release gate must affirm conformance. Initializing from a
