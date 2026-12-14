@@ -96,7 +96,9 @@ def upgrade_go_release(project, upstream, work, incoming=None):
     installed = (project / ".ckeletin/VERSION").read_text().strip()
     publish_go_candidate(work, upstream, incoming)
     before = snapshot(project, golang.managed)
-    check_result(golang.update(project, upstream, "apply"), True)
+    result = golang.update(project, upstream, "apply")
+    check_result(result, True)
+    assert update_result(result)["discarded"] is False
     assert_preserved(project, before, golang.managed, same_head=False)
     assert (project / ".ckeletin/VERSION").read_bytes() == (
         upstream / ".ckeletin/VERSION"
@@ -262,10 +264,11 @@ def test_go_same_version(tmp_path):
     check_demo(project, golang.build(project))
 
 
-@pytest.mark.parametrize("revision", ["older", "previous"])
+@pytest.mark.parametrize("revision", ["older", "previous", "release_023"])
 def test_go_older(tmp_path, revision):
     project, upstream = prepare(tmp_path, "go", golang, revision)
     upgrade_go_release(project, upstream, tmp_path)
+    check_go_replay(project, upstream)
 
 
 def check_go_replay(project, upstream):
