@@ -6,11 +6,13 @@
 # 'task generate:conformance' to refresh.
 
 implementation: ckeletin-rust
-spec_version: 0.15.0
-report_date: '2026-12-13'
+spec_version: 0.16.0
+report_date: '2026-12-15'
+scope: declarations
+spec_sha256: d1defcd690f3265ac6a600e5582a99fd45e9a337160cbae99e0054e6047a6b9a
 requirements:
   CKSPEC-AGENT-001:
-    status: met
+    status: declared
     evidence: AGENTS.md exists with required sections.
     enforcement_level: script
     tests:
@@ -18,7 +20,7 @@ requirements:
     violation_evidence: The `test -f AGENTS.md` check is run by `just conform` (CI conform
       job); a missing AGENTS.md fails the check and conform exits non-zero.
   CKSPEC-AGENT-002:
-    status: met
+    status: declared
     evidence: AGENTS.md reviewed — no provider-specific content.
     enforcement_level: honor-system
     violation_evidence: 'Analysis: AGENTS.md carries no Claude/Gemini/Copilot-specific instructions
@@ -26,7 +28,7 @@ requirements:
       (e.g. ''see CLAUDE.md'') from a provider *instruction*, so the absence is verified at
       review. Artifact: AGENTS.md.'
   CKSPEC-AGENT-003:
-    status: met
+    status: declared
     evidence: CLAUDE.md exists, references AGENTS.md.
     enforcement_level: script
     tests:
@@ -34,7 +36,7 @@ requirements:
     violation_evidence: The `test -f CLAUDE.md` check is run by `just conform` (CI conform
       job); a missing CLAUDE.md fails the check and conform exits non-zero.
   CKSPEC-AGENT-004:
-    status: met
+    status: declared
     evidence: 'AGENTS.md covers: purpose, architecture, commands, conventions, testing, troubleshooting.'
     enforcement_level: honor-system
     violation_evidence: 'Analysis: AGENTS.md covers purpose, architecture, commands, conventions,
@@ -42,7 +44,7 @@ requirements:
       a sufficiency judgment a check can''t make; verified at review. Artifact: AGENTS.md
       section structure.'
   CKSPEC-AGENT-005:
-    status: met
+    status: declared
     evidence: --output json flag provides machine-readable output. No protocol layer required.
     enforcement_level: script
     tests:
@@ -50,7 +52,7 @@ requirements:
     violation_evidence: crates/cli/tests/cli.rs JSON-mode tests exercise the --output json
       agent interface end to end; a regression fails them in CI (`just check`).
   CKSPEC-AGENT-006:
-    status: met
+    status: declared
     evidence: A `catalog` command emits the cross-impl catalog schema via the OUT-002 envelope,
       derived from the clap command tree (Cli::command()). Schema types in the framework crate
       (ckeletin::catalog, re-exported via infrastructure). The clap walk lives in .ckeletin/catalog-clap
@@ -65,7 +67,7 @@ requirements:
       framework unit tests in .ckeletin/crate/src/catalog.rs cover serialization. A regression
       fails them in CI (`just check`).
   CKSPEC-AGENT-007:
-    status: met
+    status: declared
     evidence: 'init (.ckeletin/scripts/init.sh) strips upstream-only artifacts at scaffold
       time — generated conformance evidence (CONFORMANCE.md, conformance-mapping.toml, conformance-report.json,
       conformance/) and upstream-only prose (docs/, code-review-*, consumer-feedback-*, dogfooding-feedback-*)
@@ -80,7 +82,7 @@ requirements:
       which asserts after init that the upstream-only artifacts are absent and .ckeletin/
       + ckeletin-project.toml are retained; a regression fails the init-smoke CI job.
   CKSPEC-ARCH-001:
-    status: met
+    status: declared
     evidence: 'Cargo workspace members: crates/domain, crates/infrastructure, crates/cli,
       plus framework crates .ckeletin/crate, .ckeletin/conform, and .ckeletin/catalog-clap'
     enforcement_level: compile-time
@@ -90,7 +92,7 @@ requirements:
       crates/infrastructure/Cargo.toml has no dep on domain/cli. Import violations tested
       via trybuild: crates/domain/tests/violations/domain_imports_infrastructure.rs'
   CKSPEC-ARCH-002:
-    status: met
+    status: declared
     evidence: Domain Cargo.toml has no infrastructure/cli deps. Infra has no domain/cli deps.
     enforcement_level: compile-time
     tests:
@@ -98,7 +100,7 @@ requirements:
     violation_tests:
     - crates/domain/tests/violations/domain_imports_infrastructure.rs
   CKSPEC-ARCH-003:
-    status: met
+    status: declared
     evidence: Only crates/cli/Cargo.toml lists clap. Domain and infrastructure cannot import
       it.
     enforcement_level: compile-time
@@ -108,7 +110,7 @@ requirements:
     - crates/domain/tests/violations/domain_imports_clap.rs
     - crates/infrastructure/tests/violations/infra_imports_clap.rs
   CKSPEC-ARCH-004:
-    status: met
+    status: declared
     evidence: Domain crate depends only on serde. No cross-domain, infra, or framework imports.
     enforcement_level: compile-time
     tests:
@@ -117,7 +119,7 @@ requirements:
     - crates/domain/tests/violations/domain_imports_figment.rs
     - crates/domain/tests/violations/domain_imports_tracing.rs
   CKSPEC-ARCH-005:
-    status: met
+    status: declared
     evidence: Infrastructure Cargo.toml has no domain or cli dependency.
     enforcement_level: compile-time
     tests:
@@ -125,7 +127,7 @@ requirements:
     violation_tests:
     - crates/infrastructure/tests/violations/infra_imports_domain.rs
   CKSPEC-ARCH-006:
-    status: met
+    status: declared
     evidence: crates/cli/src/main.rs is the bootstrap entry — arg parsing, config loading,
       logging init, and dispatch. Feature logic lives in domain; the entry contains no business
       logic.
@@ -137,7 +139,7 @@ requirements:
       for the minimality claim — the compiler structurally enforces that only cli has a bin
       target, but main.rs minimality rests on review.'
   CKSPEC-ARCH-007:
-    status: met
+    status: declared
     evidence: 'All source lives in designated crate directories; no source files at the workspace
       root. Enforced structurally by the Cargo workspace layout (a stray root .rs file belongs
       to no crate and is not built) rather than by a dedicated file-placement linter — hence
@@ -149,7 +151,7 @@ requirements:
     violation_evidence: 'Structural: crates/cli/Cargo.toml has the only [[bin]] target. crates/domain
       and crates/infrastructure are library-only. No source files at workspace root.'
   CKSPEC-CL-001:
-    status: met
+    status: declared
     evidence: CHANGELOG.md exists at root.
     enforcement_level: script
     tests:
@@ -157,59 +159,61 @@ requirements:
     violation_evidence: The `test -f CHANGELOG.md` check is run by `just conform` (CI conform
       job); a missing CHANGELOG.md fails the check and conform exits non-zero.
   CKSPEC-CL-002:
-    status: met
-    evidence: CHANGELOG.md follows Keep a Changelog format.
-    enforcement_level: honor-system
-    violation_evidence: 'Analysis: CHANGELOG.md uses Keep a Changelog categories (Added/Changed/Deprecated/Removed/Fixed/Security),
-      reverse-chronological order, and version+date headings. Strict format conformance is
-      review-verified — no structural linter is wired. Artifact: CHANGELOG.md.'
+    status: declared
+    evidence: Check release order and categories. The conformance command reads CHANGELOG.md.
+    enforcement_level: test
+    tests:
+    - cargo test -p ckeletin-conform changelog::tests::checks_every_release
+    violation_tests:
+    - .ckeletin/conform/src/changelog.rs
   CKSPEC-CL-003:
-    status: met
-    evidence: All dates use YYYY-MM-DD format.
-    enforcement_level: honor-system
+    status: declared
+    evidence: Validate every calendar date. The conformance command reads CHANGELOG.md.
+    enforcement_level: test
     tests:
-    - grep -qE ' - [0-9]{4}-[0-9]{2}-[0-9]{2}' CHANGELOG.md
-    violation_evidence: The check requires an ISO-8601 (YYYY-MM-DD) dated version heading
-      in CHANGELOG.md; a regional date format would not match.
+    - cargo test -p ckeletin-conform changelog::tests::checks_every_release
+    violation_tests:
+    - .ckeletin/conform/src/changelog.rs
   CKSPEC-CL-004:
-    status: met
-    evidence: Cargo.toml version field. CHANGELOG states SemVer adherence.
-    enforcement_level: honor-system
+    status: declared
+    evidence: Check the SemVer statement and heading syntax. Choosing the increment needs
+      review. The conformance command reads CHANGELOG.md.
+    enforcement_level: test
     tests:
-    - grep -qi 'semantic versioning' CHANGELOG.md
-    violation_evidence: The check requires the SemVer-adherence statement in CHANGELOG.md;
-      the version lives in Cargo.toml (workspace.package.version).
+    - cargo test -p ckeletin-conform changelog::tests::checks_every_release
+    violation_tests:
+    - .ckeletin/conform/src/changelog.rs
   CKSPEC-CL-005:
-    status: met
-    evidence: '[Unreleased] section at top of CHANGELOG.md.'
-    enforcement_level: honor-system
+    status: declared
+    evidence: Require one leading Unreleased heading. The conformance command reads CHANGELOG.md.
+    enforcement_level: test
     tests:
-    - grep -qF '[Unreleased]' CHANGELOG.md
-    violation_evidence: The check fails if the [Unreleased] section is removed from CHANGELOG.md.
+    - cargo test -p ckeletin-conform changelog::tests::checks_every_release
+    violation_tests:
+    - .ckeletin/conform/src/changelog.rs
   CKSPEC-CL-006:
-    status: met
-    evidence: Changelog entries hand-written.
+    status: declared
+    evidence: A human must review the final CHANGELOG.md and may approve it unchanged.
     enforcement_level: honor-system
-    violation_evidence: 'Analysis: entries are hand-written prose describing features (not
-      a git-log dump) — an editorial property no check can confirm. Artifact: CHANGELOG.md
-      entries.'
+    violation_evidence: Formatting checks on CHANGELOG.md cannot establish editorial review.
+      A review record must identify the text reviewed.
   CKSPEC-CL-007:
-    status: met
-    evidence: Reference-style links at bottom of CHANGELOG.md.
-    enforcement_level: honor-system
+    status: declared
+    evidence: Require per-version comparison links. The conformance command reads CHANGELOG.md.
+    enforcement_level: test
     tests:
-    - grep -qE 'compare/v' CHANGELOG.md
-    violation_evidence: The check requires a reference-style version-comparison link (…/compare/v…)
-      in CHANGELOG.md.
+    - cargo test -p ckeletin-conform changelog::tests::checks_every_release
+    violation_tests:
+    - .ckeletin/conform/src/changelog.rs
   CKSPEC-ENF-001:
-    status: met
+    status: declared
     evidence: lefthook pre-commit (fmt, clippy), cargo-deny, CI via just check
     enforcement_level: ci
     violation_evidence: lefthook.yml pre-commit hooks (fmt, clippy, conventional commits)
       and .github/workflows/ci.yml gating `just check` are tooling that wraps the codebase
       from outside; a violating commit is rejected pre-commit or fails CI.
   CKSPEC-ENF-002:
-    status: met
+    status: declared
     evidence: 6 compile-time, 5 pre-commit/CI, 3 honor-system. See enforcement audit table.
     enforcement_level: honor-system
     violation_evidence: 'Analysis: the ladder (compile-time > linter > script > CI > honor)
@@ -218,7 +222,7 @@ requirements:
       chosen per rule is a design judgment, not a runtime check. Artifact: CONFORMANCE.md
       ''Enforcement Audit Table''.'
   CKSPEC-ENF-003:
-    status: met
+    status: declared
     evidence: CONFORMANCE.md enforcement audit table documents all gaps.
     enforcement_level: honor-system
     violation_evidence: 'Analysis: CONFORMANCE.md''s audit table + the documented ENF-007
@@ -226,7 +230,7 @@ requirements:
       *omitted* cannot be machine-checked (you''d need to know the gap exists), so completeness
       is review-verified. Artifact: CONFORMANCE.md.'
   CKSPEC-ENF-004:
-    status: met
+    status: declared
     evidence: CONFORMANCE.md contains enforcement audit table.
     enforcement_level: honor-system
     violation_evidence: 'Analysis: CONFORMANCE.md maintains the living audit table (decision
@@ -234,7 +238,7 @@ requirements:
       completeness is a review judgment no check can make. Artifact: CONFORMANCE.md ''Enforcement
       Audit Table'' section.'
   CKSPEC-ENF-005:
-    status: met
+    status: declared
     evidence: 'The conformance generator (.ckeletin/conform/src/main.rs, run by `just conform`)
       is hermetic by default: it reads ONLY the committed conformance/requirements.json snapshot
       (no network, no file writes). `--refresh` (`just conform-refresh`) fetches the latest
@@ -247,7 +251,7 @@ requirements:
       and find_extra_flags_a_mapping_entry_not_in_the_spec in .ckeletin/conform/src/main.rs
       prove both completeness directions; conform exits non-zero (CI conform job).
   CKSPEC-ENF-006:
-    status: met
+    status: declared
     evidence: 7 trybuild violation tests back the compile-time claims. `just conform` verifies
       each declared violation_test file exists and emits an ENF-007 feedback signal for any
       above-honor-system claim lacking a violation test or violation_evidence. Dangling anchor
@@ -260,7 +264,7 @@ requirements:
       prove the proof-detection logic flags above-honor-system claims lacking a violation
       test or evidence, and that dangling file anchors are caught.
   CKSPEC-ENF-007:
-    status: met
+    status: declared
     evidence: '`just conform` (.ckeletin/conform/src/main.rs) emits feedback signals for missing
       violation tests and above-honor-system claims lacking proof; surfaced in the report
       summary (feedback_signals).'
@@ -268,7 +272,7 @@ requirements:
     violation_evidence: The feedback vector and ENF-007 summary in .ckeletin/conform/src/main.rs
       produce the signals; the CI conform job surfaces them on every run.
   CKSPEC-ENF-008:
-    status: met
+    status: declared
     evidence: '`just conform` FAILS (exit non-zero) on any `met` requirement that has neither
       an automated check / violation test NOR written violation_evidence — an unanchored `met`
       cannot pass the gate.'
@@ -278,7 +282,7 @@ requirements:
     violation_evidence: Unit tests anchored_met_passes / unanchored_met_is_rejected in .ckeletin/conform/src/main.rs
       prove an unanchored `met` is flagged; the anchoring gate runs in the CI conform job.
   CKSPEC-ENF-009:
-    status: met
+    status: declared
     evidence: 'The tag-triggered release workflow (.github/workflows/release.yml) gates its
       publish step on the conform job (`needs: conform`), so no release proceeds while conformance
       fails. A tag-version reconciliation step asserts the pushed tag (vX.Y.Z) equals the
@@ -300,7 +304,7 @@ requirements:
       is `github.repository`-gated — proven by the conform_guard integration test that a derived
       project''s `just conform` no-ops and declares its subject.'
   CKSPEC-ENF-010:
-    status: met
+    status: declared
     evidence: A deterministic conformance-report.json (sorted keys, no timestamp) is published
       at the repo root, projected from conformance-mapping.toml. `just conform` regenerates
       it in-memory and FAILS if the committed report drifted from the mapping (sync-check).
@@ -312,7 +316,7 @@ requirements:
       in .ckeletin/conform/src/main.rs prove the report is a stable projection and that drift
       fails the gate; conformance-report.json is the published artifact.
   CKSPEC-ENF-011:
-    status: met
+    status: declared
     evidence: 'Rust''s tree-walking scanners are bounded target-collectors, not recursive
       walks, so they cannot descend into nested checkouts (git worktrees, vendored copies):
       the scaffold scanner in .ckeletin/crate/src/scaffold_scan.rs collects a fixed set (named
@@ -324,7 +328,7 @@ requirements:
       impossible by construction; .ckeletin/conform/src/main.rs does no tree walk. Covered
       by scaffold_scan unit tests asserting the collected target set.'
   CKSPEC-OUT-001:
-    status: met
+    status: declared
     evidence: 'output.rs: stdout (data), stderr (tracing status), log file (tracing audit).'
     enforcement_level: script
     tests:
@@ -333,7 +337,7 @@ requirements:
       json→envelope on stdout, error→stderr); a routing regression fails them in CI (`just
       check`).
   CKSPEC-OUT-002:
-    status: met
+    status: declared
     evidence: --output json flag. In machine-readable mode a success envelope exits 0 and
       an error envelope exits non-zero. A command chooses that code with output::ExitError;
       crates/cli/src/main.rs::failure_code returns output::exit_code_of instead of always
@@ -351,7 +355,7 @@ requirements:
       and crates/cli/src/main.rs::failure_code assert a chosen code is the process code. A
       regression fails them in CI (`just check`).
   CKSPEC-OUT-003:
-    status: met
+    status: declared
     evidence: 'Envelope struct emits all four keys (status, command, data, error) as a TOTAL
       schema (OUT-003): no skip_serializing_if, so an absent value (data on error, error on
       success) serializes as JSON null, never omitted. The command identifier is the full
@@ -372,7 +376,7 @@ requirements:
       + null error.code and command ping, version, or catalog. A regression fails them in
       CI (`just check`).
   CKSPEC-OUT-004:
-    status: met
+    status: declared
     evidence: Output::success/message/error shadow-log the rendered data (not just the command
       name) to the audit layer, and file audit logging is on by default (Config.log_file_enabled
       defaults to true; --no-audit or log_file_enabled=false opts out). Active in both human
@@ -385,7 +389,7 @@ requirements:
       + no_audit_flag_disables_the_log_file in crates/cli/tests/cli.rs; content test audit_log_content_contains_output_success_event_and_data
       in crates/cli/tests/cli.rs
   CKSPEC-OUT-005:
-    status: met
+    status: declared
     evidence: 'Domain, infrastructure, and framework crates each declare `[lints.clippy] print_stdout
       = ''deny''` and `print_stderr = ''deny''` in their Cargo.toml. A `println!` in domain
       or infrastructure code fails `cargo clippy` (lint-level, not just compile-time). Verified:
@@ -403,7 +407,7 @@ requirements:
       use of println!` (clippy::print_stdout) and nonzero clippy exit; the probe was removed
       before committing.'
   CKSPEC-OUT-006:
-    status: met
+    status: declared
     evidence: The `version` command and `--version` surface semver (CARGO_PKG_VERSION), source
       commit, build date, and a dirty flag via infrastructure::build_info::BuildInfo; each
       field degrades to an explicit "unknown" (option_env!) rather than being omitted or fabricated.
@@ -414,7 +418,7 @@ requirements:
       asserts version/commit/date/dirty are all present; build_info + version.rs unit tests
       cover the unknown-degradation and the dirty-suffix parse.
   CKSPEC-TEST-001:
-    status: met
+    status: declared
     evidence: TDD enforced via AGENTS.md and CLAUDE.md. Cannot automate intent.
     enforcement_level: honor-system
     violation_evidence: 'Analysis: TDD is an intent no check can verify post-hoc (a test written
@@ -422,16 +426,17 @@ requirements:
       git history shows tests committed atomically with implementation. Artifact: AGENTS.md
       ''Testing''/''Workflow'' + git history.'
   CKSPEC-TEST-002:
-    status: met
+    status: declared
     evidence: '`just coverage` enforces 85% line coverage via cargo-llvm-cov, gated by the
       CI coverage job (.github/workflows/ci.yml). The build-time conformance generator (.ckeletin/conform)
-      is an excluded, documented denominator; the rest of the workspace is ~99.8%.'
+      is an excluded, documented denominator; this is line coverage and does not establish
+      statement coverage.'
     enforcement_level: ci
     violation_evidence: '`--fail-under-lines 85` in the `just coverage` recipe is a documented
       cargo-llvm-cov gate that exits non-zero below threshold (tooling-enforced); run by the
       CI coverage job, so a drop below 85% fails the build.'
   CKSPEC-TEST-003:
-    status: met
+    status: declared
     evidence: Writer injection in Output. No mock frameworks in Cargo.lock.
     enforcement_level: script
     tests:
@@ -439,14 +444,14 @@ requirements:
     violation_evidence: The check fails if a mock-framework crate enters Cargo.lock; the writer-injection
       pattern (Output takes &mut dyn Write) is the DI mechanism in .ckeletin/crate/src/output.rs.
   CKSPEC-TEST-004:
-    status: met
+    status: declared
     evidence: Enforced via AGENTS.md and CLAUDE.md. Cannot automate grouping.
     enforcement_level: honor-system
     violation_evidence: 'Analysis: test+impl commit grouping is an intent no check can verify
       after the fact. Mandated in AGENTS.md + CLAUDE.md; git history shows atomic test+implementation
       commits. Artifact: AGENTS.md + git history.'
   CKSPEC-TEST-005:
-    status: met
+    status: declared
     evidence: The upstream Consumer acceptance job checks out the PR head. A commit-pinned
       shared suite initializes a new application, exercises the released migration and compiles
       migrated downstream workspaces.
@@ -456,7 +461,7 @@ requirements:
     violation_evidence: crates/cli/tests/consumer_acceptance.rs::consumer_job_tests_the_pr_commit_with_a_pinned_runner
       rejects a missing runner, a floating revision or an implicit merge checkout.
   CKSPEC-UPD-001:
-    status: met
+    status: declared
     evidence: just check runs ckeletin-health, which calls .ckeletin/scripts/check-framework-update.sh
       after the workspace compiles. The script compares .ckeletin/VERSION with ckeletin-upstream/main
       and prints when upstream is a newer semver. It names `just ckeletin-update`. It does
@@ -472,7 +477,7 @@ requirements:
       must not print Update available. health_recipe_runs_the_notice fails if ckeletin-health
       stops calling the script.'
   CKSPEC-UPD-002:
-    status: met
+    status: declared
     evidence: just ckeletin-update restores only .ckeletin/ from an explicit ref or from ckeletin-upstream/main
       (the upstream default branch). Before that restore it compares the committed framework
       tree with upstream at the recorded .ckeletin/VERSION. Uncommitted changes always stop
@@ -493,7 +498,7 @@ requirements:
       .ckeletin/Justfile recipes ckeletin-update, ckeletin-update-dry-run, and ckeletin-update-check-compatibility
       are the command.
   CKSPEC-UPD-003:
-    status: met
+    status: declared
     evidence: just ckeletin-check-update json prints current, latest, and update_available.
       just ckeletin-update prints CKELETIN_UPDATE_RESULT with status, from, to, committed,
       rolled_back, reason, and discarded. A stop uses status stopped, reason uncommitted or
@@ -507,7 +512,7 @@ requirements:
       parses current, latest, and update_available. .ckeletin/crate/tests/update_mechanism.rs::assert_stopped
       parses the stop object. .ckeletin/Justfile emits CKELETIN_UPDATE_RESULT.
   CKSPEC-UPD-004:
-    status: met
+    status: declared
     evidence: Config::load applies framework defaults, then optional [defaults] from the repo-root
       ckeletin-project.toml embedded at compile time, then the config file, then environment
       variables. CLI flags are applied after load and still win. An unknown key in [defaults]
@@ -522,7 +527,7 @@ requirements:
       .ckeletin/crate/src/config.rs::unknown_project_default_key_fails_load .ckeletin/crate/src/config.rs::project_defaults_file_is_outside_framework_tree
       .ckeletin/crate/src/project_config.rs::load_ignores_framework_option_defaults_table
   CKSPEC-UPD-005:
-    status: met
+    status: declared
     evidence: The updater isolates its commit, skips a matching revision and rolls back a
       failed compile including the lockfile. The consumer job interrupts replacement and checks
       the restored application and staged work.

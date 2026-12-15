@@ -242,6 +242,7 @@ class TestCheckDrift:
         # The published report now reports a different status — a real change.
         changed = _sample_report()
         changed["requirements"]["CKSPEC-ARCH-001"]["status"] = "partial"
+        changed["summary"].update(met=1, partial=1, passed=False)
         src.write_text(json.dumps(changed))
         assert check_drift(str(conf_dir), registry=registry) == {"ckeletin-go": "drifted"}
 
@@ -318,6 +319,7 @@ class TestRunCheck:
         aggregate(str(conf_dir), "2026-06-04", registry=registry)
         if drift_second:
             b["requirements"]["CKSPEC-ENF-001"]["status"] = "deferred"
+            b["summary"].update(met=1, deferred=1, passed=False)
             b_src.write_text(json.dumps(b))
         return conf_dir, registry
 
@@ -372,6 +374,7 @@ class TestRunCheck:
         aggregate(str(conf_dir), "2026-06-04", registry=registry)
         # ckeletin-rust's report now drifts; ckeletin-go's does not.
         b["requirements"]["CKSPEC-ENF-001"]["status"] = "deferred"
+        b["summary"].update(met=1, deferred=1, passed=False)
         b_src.write_text(json.dumps(b))
         assert check_drift(str(conf_dir), registry=registry) == {
             "ckeletin-go": "unchanged",

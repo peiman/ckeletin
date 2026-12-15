@@ -7,9 +7,11 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import tarfile
 import sys
 
-from scripts.aggregate_conformance import report_to_conformance, validate_snapshot
+from scripts.aggregate_conformance import archive, parse_report, validate_publication, validate_sources
+from scripts.evidence import assess, changelog_review
 
 ROOT = Path(__file__).resolve().parents[1]
 LANGUAGES = {"go": "Go", "rust": "Rust", "py": "Python"}
@@ -44,22 +46,28 @@ def outcome(jobs, name, run, attempt):
         return {"status": "unknown", "url": f"{RUNS}/{run}/attempts/{attempt}"}
     job = rows[0]
     state = job.get("conclusion") if job.get("status") == "completed" else job.get("status")
-    return {"status": state or "unknown", "url": f"{RUNS}/{run}/job/{int(job['id'])}"}
+
+    def confirmed(label):
+        matches = [step for step in job.get("steps", []) if step.get("name") == label]
+        return len(matches) == 1 and matches[0].get("conclusion") == "success"
+
+    return {"status": state or "unknown", "url": f"{RUNS}/{run}/job/{int(job['id'])}",
+            "cases_confirmed": confirmed("Confirm lifecycle cases"),
+            "boundary_confirmed": confirmed("Check statement coverage boundary")}
 
 
-def conformance(lang, report, spec):
-    expected = {item["id"] for item in spec["requirements"]}
+def conformance(lang, report, spec, root=None, lifecycle=None):
     try:
-        data = report_to_conformance(report, None)
-        validate_snapshot("ckeletin-" + lang, data)
-        if data["spec_version"] != spec["spec_version"]:
-            return {"status": "stale", "label": "Spec version differs"}
-        rows = data["requirements"]
-        met = sum(rows.get(rid, {}).get("status") == "met" for rid in expected)
-        passed = set(rows) == expected and met == len(expected)
-        return {"status": "success" if passed else "failure", "label": f"{met}/{len(expected)} met"}
-    except (AttributeError, KeyError, TypeError, ValueError):
-        return {"status": "failure", "label": "Invalid report"}
+        validate_publication("ckeletin-" + lang, report)
+        if (report["spec_version"] != spec["spec_version"]
+                or report.get("spec_sha256") != spec.get("content_sha256")):
+            return {"status": "stale", "label": "Spec version or content differs"}
+        if root is None:
+            return {"status": "unknown", "label": "Source unavailable"}
+        validate_sources(report, spec, root)
+        return assess(lang, root, spec, lifecycle)
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        return {"status": "failure", "label": "Invalid report", "reason": str(error)}
 
 
 def framework_tag(tags):
@@ -76,15 +84,21 @@ def stable_release(releases):
                  and not r.get("draft") and not r["tag_name"].startswith("framework-")), None)
 
 
-def implementation(lang, pin, spec, fetch):
+def implementation(lang, pin, spec, fetch, lifecycle):
     repo = "ckeletin-" + lang
     raw = read(fetch, f"{repo}/contents/conformance-report.json?ref={pin}")
     verdict = {"status": "unknown", "label": "Unavailable"}
     if raw is not None:
         try:
-            verdict = conformance(lang, json.loads(base64.b64decode(raw["content"])), spec)
-        except (KeyError, ValueError, TypeError):
-            verdict = {"status": "failure", "label": "Invalid publication"}
+            content = base64.b64decode(raw["content"])
+            with archive(repo, pin) as root:
+                if content != (root / "conformance-report.json").read_bytes():
+                    raise ValueError("Pinned publication differs from the source archive")
+                verdict = conformance(lang, parse_report(content), spec, root, lifecycle)
+        except (OSError, tarfile.TarError) as error:
+            verdict = {"status": "unknown", "label": "Source unavailable", "reason": str(error)}
+        except (KeyError, ValueError, TypeError) as error:
+            verdict = {"status": "failure", "label": "Invalid publication", "reason": str(error)}
     releases = read(fetch, repo + "/releases?per_page=100")
     release = "unknown" if releases is None else stable_release(releases) or "No release"
     result = {"name": LANGUAGES[lang], "pin": pin, "repo": repo,
@@ -95,20 +109,44 @@ def implementation(lang, pin, spec, fetch):
     return result
 
 
+def source_jobs(jobs, run, attempt, pins, fetch):
+    """Only join jobs whose workflow revision selected these exact source pins."""
+    jobs = [job for job in jobs if job.get("run_id") == run and job.get("run_attempt") == attempt]
+    heads = {job.get("head_sha") for job in jobs}
+    if len(heads) != 1:
+        return []
+    head = heads.pop()
+    if not isinstance(head, str) or not re.fullmatch("[0-9a-f]{40}", head):
+        return []
+    raw = read(fetch, f"ckeletin/contents/acceptance/consumer/sources.json?ref={head}")
+    try:
+        if parse_report(base64.b64decode(raw["content"])) == pins:
+            return jobs
+    except (KeyError, TypeError, ValueError):
+        pass
+    return []
+
+
 def collect(run, attempt, revision, fetch=api):
     spec = json.loads((ROOT / "spec/requirements.json").read_text())
     pins = json.loads((ROOT / "acceptance/consumer/sources.json").read_text())
     path = f"ckeletin/actions/runs/{run}/attempts/{attempt}/jobs?per_page=100"
     jobs = (read(fetch, path) or {}).get("jobs", [])
+    jobs = source_jobs(jobs, run, attempt, pins, fetch)
     names = [f"Consumer ({case})" for case in CASES]
     names += [f"Platform ({name.lower()}, {os}-latest)"
               for name in LANGUAGES.values() for os in PLATFORMS]
+    checks = {name: outcome(jobs, name, run, attempt) for name in names}
     return {
         "run": run, "attempt": attempt, "revision": revision,
         "as_of": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "spec": spec["spec_version"], "sources": pins,
-        "checks": {name: outcome(jobs, name, run, attempt) for name in names},
-        "implementations": [implementation(k, pins[k]["next"], spec, fetch) for k in LANGUAGES],
+        "workflow_head": jobs[0]["head_sha"] if jobs else None,
+        "checks": checks,
+        "implementations": [
+            implementation(k, pins[k]["next"], spec, fetch, checks[f"Consumer ({name.lower()})"])
+            for k, name in LANGUAGES.items()
+        ],
     }
 
 
@@ -118,8 +156,9 @@ def render(doc):
     passed = sum(c["status"] == "success" for key, c in checks.items() if key.startswith("Platform"))
     heading = f'{passed}/9 native demos passed'
     summary = [f'## [Ckeletin family · spec {doc["spec"]}]({run})', heading, "",
-               "| Source | Pinned report | Linux | macOS | Windows | Lifecycle | Latest release |",
+               "| Source | Requirement evidence | Linux | macOS | Windows | Lifecycle | Latest release |",
                "|---|---|---|---|---|---|---|"]
+    details, levels = [], []
     rows = []
     for item in doc["implementations"]:
         label = item["name"]
@@ -127,6 +166,12 @@ def render(doc):
         commit = f'{source}/tree/{item["pin"]}'
         report = item["conformance"]
         text = f'{report["label"]} · {report["status"]}'
+        for level, counts in report.get("by_level", {}).items():
+            values = " | ".join(str(counts[key]) for key in ("verified", "partial", "reviewed", "unverified", "failed"))
+            levels.append(f"| {label} | {level} | {values} |")
+        details.append(render_requirements(item, source))
+        if "counts" in report:
+            text = report["label"]
         statuses = [checks[f"Platform ({label.lower()}, {os}-latest)"] for os in PLATFORMS]
         statuses.append(checks[f"Consumer ({label.lower()})"])
         links = [f'[{s["status"]}]({s["url"]})' for s in statuses]
@@ -141,7 +186,11 @@ def render(doc):
                     f'{escape(text)}</a></td>{cells}<td><a href="{source}/releases">'
                     f'{escape(release)}</a></td></tr>')
     evidence = []
-    summary += ["", "### Upgrade paths"]
+    summary += ["", "### Requirement evidence", "",
+                "Each declaration describes a mapping. Only observed results earn credit.",
+                "The HTML and JSON list the check or gap for each requirement.", "",
+                "| Source | Level | Verified | Partial | Reviewed | Unverified | Failed |",
+                "|---|---|---:|---:|---:|---:|---:|", *levels, "", "### Upgrade paths"]
     for case, description in CASES.items():
         check = checks[f"Consumer ({case})"]
         evidence.append(f'<li>{description}{badge(check)}</li>')
@@ -163,7 +212,29 @@ def render(doc):
     page = page.replace("@downstream@", "".join(downstream)).replace("@note@", note)
     page = page.replace("@run@", run).replace("@stamp@", escape(doc["as_of"]))
     page = page.replace("@title@", heading).replace("@version@", escape(doc["spec"]))
+    page = page.replace("@details@", "".join(details))
     return page, "\n".join(summary) + "\n"
+
+
+def render_requirements(item, source):
+    report = item["conformance"]
+    title = escape(item["name"])
+    rows = []
+    for rid, row in report.get("requirements", {}).items():
+        reason = escape(row["reason"])
+        url = row.get("url")
+        if "path" in row:
+            url = f'{source}/blob/{item["pin"]}/{row["path"]}'
+        if url:
+            reason = f'<a href="{escape(url)}">{reason}</a>'
+        status = escape(row["status"])
+        rows.append(f'<tr><th>{escape(rid)}<small>{escape(row["title"])}</small></th>'
+                    f'<td>{escape(row["level"])}</td><td class="{status}">{status}</td><td>{reason}</td></tr>')
+    if not rows:
+        return f'<p>{title} · {escape(report.get("reason", report["label"]))}</p>'
+    return (f'<details><summary>{title} · {escape(report["label"])}</summary>'
+            '<table><thead><tr><th>Requirement</th><th>Level</th><th>Finding</th><th>Evidence or gap</th>'
+            f'</tr></thead><tbody>{"".join(rows)}</tbody></table></details>')
 
 
 def badge(result):
@@ -186,4 +257,8 @@ if __name__ == "__main__":
     parser.add_argument("revision")
     parser.add_argument("directory", type=Path)
     args = parser.parse_args()
-    write(collect(args.run, args.attempt, args.revision), args.directory)
+    doc = collect(args.run, args.attempt, args.revision)
+    write(doc, args.directory)
+    if not doc["workflow_head"] or any(item["conformance"]["status"] in {"failure", "stale", "unknown"}
+           for item in doc["implementations"]):
+        sys.exit("Missing, stale or failed evidence. See the family health artifact.")

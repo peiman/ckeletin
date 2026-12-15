@@ -39,7 +39,7 @@ runs the patch command in a disposable repository with no remotes. The consumer 
 0.2.24 must accept the prepared framework and leave the project intact on replay.
 When the two framework trees are identical, the fixture adds one changelog
 entry to the disposable copy. A changed framework has to supply its own notes.
-Python's reference release gate must affirm conformance. Initializing from a
+Python's reference release gate must check its mappings. Initializing from a
 local version tag must record the exact revision. Neither case publishes a tag.
 The Rust 0.3.0 application needs an explicit catalog and CI migration. The old
 updater regenerates its lockfile on failure, so the rehearsal restores the
@@ -58,6 +58,50 @@ the conformance publication at each pinned revision against the current
 manifest. Release labels are read separately from GitHub. Results from other
 attempts, missing jobs and ambiguous matches stay unknown. Run the entire
 workflow again for a complete new attempt.
+
+### Reading the evidence
+
+Each row refers to one `next` revision in [sources.json](consumer/sources.json).
+`latest` remains the released upgrade baseline. The report checks a source archive
+against the published declarations and the spec digest, then inspects that
+source and the workflow attempt. The workflow head must select exactly the same
+pins. A malformed publication, unavailable source,
+stale manifest or failed observation fails the health job. Incomplete evidence
+stays visible even when the jobs pass.
+
+| Result | What the evidence establishes |
+|---|---|
+| Verified | A named check observed the required property at this revision. |
+| Partial | The stated part was checked. Read the remaining gap before relying on it. |
+| Reviewed | A review record identifies the person, the review and the exact artifact. |
+| Unverified | No current result establishes this property. |
+| Failed | A check found a concrete violation. |
+
+The lifecycle job checks the test results for a unique passing update and
+replay case. A skipped case or an unrelated successful job cannot verify
+`UPD-005`. `TEST-005` also requires pre-merge enforcement, which a later
+run cannot establish. Demo commands give partial evidence about the command
+catalog and output. Go and Python exercise 849 and 850 covered statements
+out of 1,000. Pipeline inclusion and exclusions need separate evidence.
+Rust measures lines, leaving statement coverage unverified.
+
+### Changelog review
+
+Before releasing, have a person read the final `CHANGELOG.md`. They may
+approve it without edits. To include that review in family health, record
+it in `changelog-review.json` at the implementation root. Supply these
+fields only after the actual review.
+
+| Field | Value |
+|---|---|
+| `reviewer` | Human reviewer’s name or account |
+| `reference` | Link or identifier for the actual review record |
+| `reviewed_on` | Calendar date in YYYY-MM-DD format |
+| `sha256` | Lowercase SHA-256 of the entire reviewed `CHANGELOG.md` file |
+
+Use `shasum -a 256 CHANGELOG.md` to identify the reviewed bytes. After any
+change, get fresh review. The checker validates the record and digest.
+It cannot authenticate the reviewer or judge whether the review was thorough.
 
 ## Running the tests
 

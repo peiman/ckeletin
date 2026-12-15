@@ -101,22 +101,25 @@ requirements:
       number to assign to ongoing work.
 
   - id: CKSPEC-CL-006
-    title: Human-curated, not auto-generated
+    title: Human review before release
     level: MUST
     since: v0.1.2
+    modified: v0.16.0
     verification: manual
     description: >
-      Changelogs MUST be human-curated. Automation tools MAY
-      generate a draft from commit history, but the published
-      changelog MUST be reviewed and edited by a human before
-      release. Raw git log output MUST NOT be used as a changelog.
+      A human MUST review the final changelog before release. Anyone
+      or any tool MAY draft it. The reviewer MAY approve it unchanged.
+      Raw commit logs MUST NOT be published as a changelog.
+
+      To report this review as completed, identify the human reviewer,
+      the review record and the exact text reviewed, for example by its
+      SHA-256 digest. If that text changes it needs fresh review. A check
+      for raw commit logs or permission to publish alone cannot establish
+      review. Without evidence report the review as unverified.
     rationale: >
-      Truth-Seeking (Principle 1) — a git log dump is raw data,
-      not curated knowledge. It includes merge commits, typo fixes,
-      CI tweaks, and meaningless messages. A changelog serves a
-      different audience (users) at a different granularity
-      (features, not commits). The editorial act of curation is
-      what transforms data into useful information.
+      Truth-Seeking (Principle 1) requires a person to judge whether
+      the changes are accurate and useful. An edit does not establish
+      that judgment. A correct draft can stand as written.
 
   - id: CKSPEC-CL-007
     title: Version comparison links

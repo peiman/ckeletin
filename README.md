@@ -16,7 +16,7 @@ backed by an enforcement audit table (CKSPEC-ENF-004).
 
 ## Current State
 
-Spec 0.15.0 covers seven domains. The [machine-readable manifest](spec/requirements.json)
+Spec 0.16.0 covers seven domains. The [machine-readable manifest](spec/requirements.json)
 lists all 48 requirements.
 
 | # | Domain | Requirements | Platform it creates |
@@ -33,15 +33,26 @@ Each domain is a platform for the ones after it. The order matters.
 
 ## Implementations
 
-| Implementation | Language | Conformance report |
+| Implementation | Language | Published declarations |
 |---------------|----------|-------------|
 | [ckeletin-go](https://github.com/peiman/ckeletin-go) | Go | [`conformance/ckeletin-go.yaml`](conformance/ckeletin-go.yaml) |
 | [ckeletin-rust](https://github.com/peiman/ckeletin-rust) | Rust | [`conformance/ckeletin-rust.yaml`](conformance/ckeletin-rust.yaml) |
 | [ckeletin-py](https://github.com/peiman/ckeletin-py) | Python | [`conformance/ckeletin-py.yaml`](conformance/ckeletin-py.yaml) |
 
-All three reference implementations publish machine-readable reports. The
-spec collects them in [conformance/](conformance/) and checks every
-requirement against each report. The shared suite tests upgrades from
+A declaration tells you where an implementation says it enforces a rule.
+All three implementations map 48 requirements. A passing mapping check
+establishes that the declarations are complete and consistent. It gives
+no assurance that every rule has been tested or reviewed.
+
+For actual results, open **Evidence by requirement** in the family health
+report. Each finding names a check, review record or gap at a pinned source
+revision. For example, a valid release date can be checked automatically.
+[CL-006](spec/06-changelog.yaml) requires a person to review the final
+changelog before release. They may approve the draft unchanged. Without
+a [record for those exact bytes](acceptance/README.md#changelog-review),
+human review stays unverified.
+
+The shared suite tests upgrades from
 [Go framework v0.2.24](https://github.com/peiman/ckeletin-go/tree/framework-v0.2.24),
 [Rust v0.4.0](https://github.com/peiman/ckeletin-rust/releases/tag/v0.4.0) and
 [Python v0.1.0](https://github.com/peiman/ckeletin-py/releases/tag/v0.1.0).
