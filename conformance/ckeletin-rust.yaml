@@ -135,7 +135,7 @@ requirements:
     - crates/infrastructure/tests/violations/infra_imports_domain.rs
   CKSPEC-ARCH-006:
     status: declared
-    evidence: crates/cli/src/main.rs passes the binary name and environment prefix to commands::run
+    evidence: crates/cli/src/main.rs passes the binary name and package version to commands::run
       and exits with its return code. Entry minimality remains subject to review.
     enforcement_level: honor-system
     violation_evidence: The Cargo metadata test checks dependency direction and target types.
@@ -411,15 +411,15 @@ requirements:
       before committing.'
   CKSPEC-OUT-006:
     status: declared
-    evidence: The `version` command and `--version` surface semver (CARGO_PKG_VERSION), source
-      commit, build date, and a dirty flag via infrastructure::build_info::BuildInfo; each
-      field degrades to an explicit "unknown" (option_env!) rather than being omitted or fabricated.
+    evidence: The version command and flag share one BuildInfo with the executable's CARGO_PKG_VERSION.
+      Missing Git metadata is reported as unknown, including JSON dirty status when the commit
+      is unknown.
     enforcement_level: script
     tests:
     - cargo test -p cli --test cli
-    violation_evidence: Integration test version_command_json_has_fields in crates/cli/tests/cli.rs
-      asserts version/commit/date/dirty are all present; build_info + version.rs unit tests
-      cover the unknown-degradation and the dirty-suffix parse.
+    violation_evidence: crates/cli/tests/cli.rs compares the flag, text and JSON version to
+      the executable package. CI also runs just init-smoke with a different version for the
+      executable and the commands library.
   CKSPEC-TEST-001:
     status: declared
     evidence: TDD enforced via AGENTS.md and CLAUDE.md. Cannot automate intent.
