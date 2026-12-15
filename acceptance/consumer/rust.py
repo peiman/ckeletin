@@ -67,7 +67,9 @@ def customize(project):
         flag = f'.arg("{command}")'
         text = f'.args(["--output", "text", "{command}"])'
         tests.write_text(tests.read_text().replace(flag, text))
-    run(project, "cargo", "fmt", "-p", package, "-p", "domain")
+    # The binary tests are edited even when dispatch lives in the library.
+    extra = ["-p", "commands"] if package == "commands" else []
+    run(project, "cargo", "fmt", "-p", "cli", "-p", "domain", *extra)
 
 
 def update(project, upstream, mode):
