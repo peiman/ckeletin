@@ -47,7 +47,11 @@ def test_rust_customization_uses_the_command_crate(monkeypatch, tmp_path, packag
     assert (src / "records.rs").is_file() and (domain / "customers.rs").is_file()
     assert "records::execute" in (src / dispatch).read_text()
     assert "Customer(crate::records::Customer)" in (src / "root.rs").read_text()
-    assert calls == [(tmp_path, "cargo", "fmt", "-p", package, "-p", "domain")]
+    # All edited crates need formatting, including the binary integration tests.
+    assert len(calls) == 1
+    assert calls[0][:3] == (tmp_path, "cargo", "fmt")
+    assert calls[0][3::2] == ("-p",) * len({"cli", "domain", package})
+    assert set(calls[0][4::2]) == {"cli", "domain", package}
     if package == "commands":
         assert entry.read_text() == "fn main() { commands::run(); }"
         assert not entry.with_name("records.rs").exists()
