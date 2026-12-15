@@ -22,10 +22,16 @@ def build(project):
 
 
 def customize(project):
-    shutil.copytree(FIXTURES / "rust", project, dirs_exist_ok=True)
+    # Released scaffolds keep dispatch in the binary. New scaffolds have a
+    # command library, so adding a command must leave the entry point alone.
+    crates = project / "crates"
+    package = "commands" if (crates / "commands/Cargo.toml").is_file() else "cli"
+    src = crates / package / "src"
+    fixtures = FIXTURES / "rust/crates"
+    shutil.copytree(fixtures / "domain", crates / "domain", dirs_exist_ok=True)
+    shutil.copytree(fixtures / "cli/src", src, dirs_exist_ok=True)
     lib = project / "crates/domain/src/lib.rs"
     replace(lib, "pub mod ping;", "pub mod customers;\npub mod ping;")
-    src = project / "crates/cli/src"
     replace(
         src / "root.rs",
         "pub enum Commands {",
@@ -35,10 +41,10 @@ def customize(project):
     #[command(subcommand)]
     Invoice(crate::records::Invoice),""",
     )
-    main = src / "main.rs"
-    replace(main, "mod root;", "mod records;\nmod root;")
+    dispatch_file = src / ("lib.rs" if package == "commands" else "main.rs")
+    replace(dispatch_file, "mod root;", "mod records;\nmod root;")
     replace(
-        main,
+        dispatch_file,
         'root::Commands::Catalog => "catalog",',
         """root::Commands::Catalog => "catalog",
         root::Commands::Customer(records::Customer::Add { .. }) => "customer add",
@@ -48,7 +54,7 @@ def customize(project):
     )
     dispatch = "root::Commands::Catalog => catalog::execute(&output).map_err(|e| Box::new(e) as _),"
     replace(
-        main,
+        dispatch_file,
         dispatch,
         dispatch
         + """
@@ -61,7 +67,7 @@ def customize(project):
         flag = f'.arg("{command}")'
         text = f'.args(["--output", "text", "{command}"])'
         tests.write_text(tests.read_text().replace(flag, text))
-    run(project, "cargo", "fmt", "-p", "cli", "-p", "domain")
+    run(project, "cargo", "fmt", "-p", package, "-p", "domain")
 
 
 def update(project, upstream, mode):
