@@ -7,12 +7,12 @@ import tempfile
 
 from .consumer.project import run, unpack
 from .infrastructure import (
-    GO_OUTPUT as OUTPUT, GO_RENDER, go_reader, injected, path_to, python_reader, rust_reader, validate_layers,
+    GO_OUTPUT as OUTPUT, GO_RENDER, RUST_CATALOG as CATALOG, RUST_ENTRY, RUST_RUNTIME,
+    go_reader, injected, path_to, python_reader, rust_reader, validate_layers,
 )
 
 COBRA = "github.com/spf13/cobra"
 PFLAG = "github.com/spf13/pflag"
-CATALOG = ".ckeletin/catalog-clap"
 PARSERS = {
     "go": {COBRA, PFLAG, "flag", "github.com/urfave/cli"},
     "py": {"argparse", "click", "typer"},
@@ -31,7 +31,7 @@ def matches(lang, dep):
 def inspect(lang, graph, layers, external):
     """Return a forbidden path. Missing or changed attribution blocks the assessment."""
     required = {"business", "infrastructure", "command"}
-    if lang != "rust":
+    if lang != "rust" or "entry" in layers:
         required.add("entry")
     split = lang == "go" and (GO_RENDER in graph or bool(layers.get("render")))
     if split:
@@ -63,6 +63,11 @@ def inspect(lang, graph, layers, external):
     if adapter and (set(users.get(adapter, [])) != EXPECTED[lang]
                     or not path_to(graph, commands, {adapter})):
         raise ValueError(f"Reassess the changed command adapter: {adapter}")
+    if lang == "rust" and "entry" in layers:
+        if not path_to(graph, layers["entry"], commands):
+            raise ValueError("Missing Rust command dispatch")
+        if CATALOG in graph[RUST_ENTRY]:
+            return [RUST_ENTRY, CATALOG, "clap"]
     if split:
         for caller in sorted(layers["presentation"] | {OUTPUT}):
             if GO_RENDER not in graph[caller]:
@@ -76,7 +81,9 @@ def probe(lang, read, controls):
     if found:
         return "failed", found
     split = lang == "go" and bool(layers.get("render"))
-    command_layer = layers["command"] | ({OUTPUT} if split else set())
+    command_layer = layers["command"].copy()
+    if split or (lang == "rust" and "entry" in layers):
+        command_layer.add(ADAPTER[lang])
     status = "verified" if "entry" in layers else "partial"
     for node, deps in sorted(imports.items()):
         for library in sorted(d for d in deps if matches(lang, d)):
@@ -86,6 +93,8 @@ def probe(lang, read, controls):
     required = {"business", "infrastructure"}
     if lang != "rust":
         required.update({"entry", "public"})
+    elif "entry" in layers:
+        required.add("entry")
     if lang == "go":
         required.add("presentation")
     if split:
@@ -93,6 +102,8 @@ def probe(lang, read, controls):
     missing = {(role, parser) for role in required for parser in EXPECTED[lang]}
     if lang in ADAPTER:
         missing.add(("business", ADAPTER[lang]))
+    if lang == "rust" and "entry" in layers:
+        missing.add(("entry", CATALOG))
     if split:
         missing.update({("presentation", OUTPUT), ("render", OUTPUT)})
     for path, addition, expected in controls:
@@ -156,13 +167,44 @@ def python(source):
 
 def rust(source):
     # Cargo exposes the original package name through aliases and target conditions.
+    read = rust_reader(source)
+    split = "entry" in read()[1]
+    packages = ["crates/domain", "crates/infrastructure", RUST_RUNTIME]
+    if split:
+        packages.append(RUST_ENTRY)
     section = "\n[target.'cfg(windows)'.dependencies]\n"
     controls = [(source / name / "Cargo.toml", section + 'parser = { package = "clap", version = "4" }\n',
-                 [name, "clap"]) for name in ("crates/domain", "crates/infrastructure", ".ckeletin/crate")]
+                 [name, "clap"]) for name in packages]
     controls.append((source / "crates/domain/Cargo.toml",
                      section + f'bridge = {{ package = "ckeletin-catalog-clap", path = "../../{CATALOG}" }}\n',
                      ["crates/domain", CATALOG, "clap"]))
-    return probe("rust", rust_reader(source), controls)
+    if split:
+        controls.append((source / RUST_ENTRY / "Cargo.toml",
+                         section + f'bridge = {{ package = "ckeletin-catalog-clap", path = "../../{CATALOG}" }}\n',
+                         [RUST_ENTRY, CATALOG, "clap"]))
+    status, path = probe("rust", read, controls)
+    if status == "verified":
+        verify_rust_entry(source)
+    return status, path
+
+
+def verify_rust_entry(source):
+    """Prove that the actual binary compiles, then rejects a direct parser import."""
+    args = ("cargo", "check", "--locked", "-p", "cli", "--bin", "ckeletin-rust", "--message-format=json")
+    entry = Path(RUST_ENTRY) / "src/main.rs"
+    run(source, *args)
+    with injected(source / entry, "\nuse clap as ckeletin_parser_probe;\n"):
+        rejected = run(source, *args, check=False)
+    events = [json.loads(line) for line in rejected.stdout.splitlines()]
+    errors = [e["message"] for e in events if e["reason"] == "compiler-message"
+              and e["message"].get("code") and e["message"]["code"]["code"] == "E0432"]
+    if not rejected.returncode or not any(
+        "unresolved import `clap`" in error["message"]
+        and any(s["is_primary"] and Path(s["file_name"]) == entry for s in error["spans"])
+        for error in errors
+    ):
+        raise ValueError("Expected the Rust entry target to reject a direct clap import")
+    print("ARCH-003 Rust: executable compiled and rejected a direct clap import (E0432)")
 
 
 def check(language, work):

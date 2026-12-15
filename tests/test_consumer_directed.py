@@ -67,17 +67,20 @@ def test_control_coverage_requires_every_pair_even_when_targets_repeat(tmp_path)
     assert not path.exists()
 
 
-@pytest.mark.parametrize("language,status", [("go", "verified"), ("python", "verified"), ("rust", "partial")])
+@pytest.mark.parametrize("language,status", [
+    ("go", "verified"), ("python", "verified"), ("rust", "partial"), ("rust", "verified")])
 def test_directed_receipt_identifies_the_actual_scope(tmp_path, monkeypatch, language, status):
     from acceptance import infrastructure
 
     receipt = tmp_path / "output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(receipt))
     monkeypatch.setattr(infrastructure, "unpack", lambda work, lang, revision: tmp_path)
+    layers = LAYERS if status == "verified" else {"command": {"crates/cli"}}
+    monkeypatch.setattr(infrastructure, "rust_reader", lambda source: lambda: ({}, layers, {}))
     observed = []
     monkeypatch.setattr(infrastructure, language, lambda source, pairs: observed.append(pairs) or [])
     infrastructure.check(language, tmp_path, directed=True)
-    assert observed == [infrastructure.CRATE_DIRECTIONS if language == "rust" else infrastructure.DIRECTED]
+    assert observed == [infrastructure.CRATE_DIRECTIONS if status == "partial" else infrastructure.DIRECTED]
     assert receipt.read_text() == f"arch002={status}\n"
     monkeypatch.setattr(infrastructure, language, lambda source, pairs: ["logic", "command"])
     receipt.write_text("")
@@ -86,7 +89,8 @@ def test_directed_receipt_identifies_the_actual_scope(tmp_path, monkeypatch, lan
     assert receipt.read_text() == "arch002=failed\n"
 
 
-@pytest.mark.parametrize("language,status", [("go", "verified"), ("py", "verified"), ("rust", "partial")])
+@pytest.mark.parametrize("language,status", [
+    ("go", "verified"), ("py", "verified"), ("rust", "partial"), ("rust", "verified")])
 def test_directed_evidence_requires_its_own_result(tmp_path, language, status):
     name = "Consumer (" + ("python" if language == "py" else language) + ")"
     job = {"name": name, "id": 29, "run_id": 71, "run_attempt": 2, "status": "completed"}
@@ -94,14 +98,23 @@ def test_directed_evidence_requires_its_own_result(tmp_path, language, status):
     marker = {"name": "Record ARCH-002 violation", "conclusion": "skipped"}
     failed = dict(check, conclusion="failure")
     found = dict(marker, conclusion="success")
+    full = {"name": "Record ARCH-002 verification", "conclusion": "skipped"}
+    partial = {"name": "Record ARCH-002 partial evidence", "conclusion": "skipped"}
+    passed = dict(full, conclusion="success")
+    limited = dict(partial, conclusion="success")
+    scope = [passed, partial] if status == "verified" else [full, limited]
     for steps, conclusion, expected in [
-        ([check, marker], "success", status),
-        ([check], "success", "unverified"),
-        ([check, check, marker], "success", "unverified"),
-        ([dict(check, conclusion="skipped"), marker], "success", "unverified"),
-        ([check, found], "success", "unverified"),
-        ([failed, marker], "failure", "unverified"),
-        ([failed, found], "failure", "failed"),
+        ([check, marker, *scope], "success", status),
+        ([check, marker], "success", "unverified"),
+        ([check, marker, passed, limited], "success", "unverified"),
+        ([check, marker, full, partial], "success", "unverified"),
+        ([check, *scope], "success", "unverified"),
+        ([check, check, marker, *scope], "success", "unverified"),
+        ([dict(check, conclusion="skipped"), marker, *scope], "success", "unverified"),
+        ([check, found, *scope], "success", "unverified"),
+        ([failed, marker, full, partial], "failure", "unverified"),
+        ([failed, found, *scope], "failure", "unverified"),
+        ([failed, found, full, partial], "failure", "failed"),
     ]:
         result = health.outcome([dict(job, steps=steps, conclusion=conclusion)], name, 71, 2)
         assert result["directed"] == expected

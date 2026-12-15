@@ -114,7 +114,7 @@ def assess(lang, root, spec, lifecycle):
     if lang == "rust":
         observations["CKSPEC-TEST-002"] = finding(
             "unverified", "The Rust gate measures lines. The requirement specifies statements.")
-    if lifecycle and lifecycle.get("directed") == "verified" and lang in {"go", "py"}:
+    if lifecycle and lifecycle.get("directed") == "verified" and lang in {"go", "py", "rust"}:
         observations["CKSPEC-ARCH-002"] = finding(
             "verified", "Checked all six reverse directions across the four layers. The static graph "
             "was clean and each injected dependency was detected.", url=lifecycle["url"])
@@ -136,6 +136,11 @@ def assess(lang, root, spec, lifecycle):
             "Presentation shares a standard-library renderer with the adapter. Both APIs passed the "
             "consumer test and the probe detected forbidden imports and paths through the adapter.",
             url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("isolation") == "verified" and lang == "rust":
+        observations["CKSPEC-ARCH-003"] = finding(
+            "verified", "Cargo found clap only in the commands library and its catalog adapter. "
+            "The binary compiled and then rejected a direct clap import. The graph detected "
+            "injected dependencies on both clap and the adapter.", url=lifecycle["url"])
     elif lifecycle and lifecycle.get("isolation") == "partial" and lang in {"go", "rust"}:
         reason = {
             "go": "Cobra and pflag appear in cmd and .ckeletin/pkg/output. The output component mixes "

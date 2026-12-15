@@ -56,7 +56,7 @@ requirements:
     evidence: A `catalog` command emits the cross-impl catalog schema via the OUT-002 envelope,
       derived from the clap command tree (Cli::command()). Schema types in the framework crate
       (ckeletin::catalog, re-exported via infrastructure). The clap walk lives in .ckeletin/catalog-clap
-      and crates/cli/src/catalog.rs calls it.
+      and crates/commands/src/catalog.rs calls it.
     enforcement_level: script
     tests:
     - cargo test -p cli --test cli catalog
@@ -83,35 +83,41 @@ requirements:
       + ckeletin-project.toml are retained; a regression fails the init-smoke CI job.
   CKSPEC-ARCH-001:
     status: declared
-    evidence: 'Cargo workspace members: crates/domain, crates/infrastructure, crates/cli,
-      plus framework crates .ckeletin/crate, .ckeletin/conform, and .ckeletin/catalog-clap'
+    evidence: The application separates the cli executable, commands library, domain and infrastructure.
+      The framework supplies the runtime and a command-layer catalog adapter.
     enforcement_level: compile-time
     tests:
     - cargo check --workspace
-    violation_evidence: 'Structural: crates/domain/Cargo.toml has no dep on infrastructure/cli.
-      crates/infrastructure/Cargo.toml has no dep on domain/cli. Import violations tested
-      via trybuild: crates/domain/tests/violations/domain_imports_infrastructure.rs'
+    - cargo test --locked -p cli --test entry_boundary
+    violation_evidence: crates/cli/tests/entry_boundary.rs checks that the executable depends
+      only on commands in production. The trybuild tests reject forbidden domain and infrastructure
+      imports.
   CKSPEC-ARCH-002:
     status: declared
-    evidence: Domain Cargo.toml has no infrastructure/cli deps. Infra has no domain/cli deps.
+    evidence: The binary depends on commands. Commands call domain and infrastructure. The
+      entry boundary test checks the compiled targets and rejects any declared dependency
+      on the executable.
     enforcement_level: compile-time
     tests:
     - cargo check --workspace
+    - cargo test --locked -p cli --test entry_boundary
     violation_tests:
     - crates/domain/tests/violations/domain_imports_infrastructure.rs
   CKSPEC-ARCH-003:
     status: declared
-    evidence: Only crates/cli/Cargo.toml lists clap. Domain and infrastructure cannot import
-      it.
+    evidence: Only the commands library and .ckeletin/catalog-clap use clap. The executable
+      has one production dependency, commands. Cargo rejects direct clap imports in entry,
+      domain and infrastructure.
     enforcement_level: compile-time
     tests:
     - cargo check --workspace
+    - cargo test --locked -p cli --test entry_boundary
     violation_tests:
     - crates/domain/tests/violations/domain_imports_clap.rs
     - crates/infrastructure/tests/violations/infra_imports_clap.rs
   CKSPEC-ARCH-004:
     status: declared
-    evidence: Domain crate depends only on serde. No cross-domain, infra, or framework imports.
+    evidence: Domain depends only on serde and has no framework or CLI dependency.
     enforcement_level: compile-time
     tests:
     - cargo check --workspace
@@ -120,7 +126,8 @@ requirements:
     - crates/domain/tests/violations/domain_imports_tracing.rs
   CKSPEC-ARCH-005:
     status: declared
-    evidence: Infrastructure Cargo.toml has no domain or cli dependency.
+    evidence: Infrastructure depends on the runtime. Neither crate depends on domain, commands
+      or the executable.
     enforcement_level: compile-time
     tests:
     - cargo check --workspace
@@ -128,16 +135,11 @@ requirements:
     - crates/infrastructure/tests/violations/infra_imports_domain.rs
   CKSPEC-ARCH-006:
     status: declared
-    evidence: crates/cli/src/main.rs is the bootstrap entry — arg parsing, config loading,
-      logging init, and dispatch. Feature logic lives in domain; the entry contains no business
-      logic.
+    evidence: crates/cli/src/main.rs passes the binary name and environment prefix to commands::run
+      and exits with its return code. Entry minimality remains subject to review.
     enforcement_level: honor-system
-    violation_evidence: 'Structural: only crates/cli/Cargo.toml has [[bin]] target. Domain
-      and infrastructure crates are library-only. Entry-point minimality is a structural/design
-      property — the compiler enforces that only cli has a bin target, but cannot enforce
-      that main.rs stays minimal (that''s a code-review / coverage judgment). Hence enforcement_level=honor-system
-      for the minimality claim — the compiler structurally enforces that only cli has a bin
-      target, but main.rs minimality rests on review.'
+    violation_evidence: The Cargo metadata test checks dependency direction and target types.
+      A reviewer must assess what the entry function does.
   CKSPEC-ARCH-007:
     status: declared
     evidence: 'All source lives in designated crate directories; no source files at the workspace
@@ -148,8 +150,9 @@ requirements:
     enforcement_level: structural
     tests:
     - cargo check --workspace
-    violation_evidence: 'Structural: crates/cli/Cargo.toml has the only [[bin]] target. crates/domain
-      and crates/infrastructure are library-only. No source files at workspace root.'
+    violation_evidence: 'Structural: crates/cli/Cargo.toml has the only application [[bin]]
+      target. The remaining application crates are libraries. No source files at workspace
+      root.'
   CKSPEC-CL-001:
     status: declared
     evidence: CHANGELOG.md exists at root.
@@ -340,7 +343,7 @@ requirements:
     status: declared
     evidence: --output json flag. In machine-readable mode a success envelope exits 0 and
       an error envelope exits non-zero. A command chooses that code with output::ExitError;
-      crates/cli/src/main.rs::failure_code returns output::exit_code_of instead of always
+      crates/commands/src/lib.rs::failure_code returns output::exit_code_of instead of always
       1. A chosen 0 becomes 1. clap --help and --version exit 0, and a usage error exits 2
       as plain text before run (the OUT-002 pre-resolution exemption). Integration tests verify
       the JSON envelope on stdout with clean stderr, the exit agreement, and the clap exemption.
@@ -348,12 +351,12 @@ requirements:
     tests:
     - cargo test -p cli --test cli
     - cargo test -p ckeletin --lib exit_code_of
-    - cargo test -p cli --bin ckeletin-rust failure_code
+    - cargo test --locked -p commands --lib
     violation_evidence: crates/cli/tests/cli.rs ping_json_mode_has_success_status, json_mode_bad_config_produces_json_error_on_stdout,
       help_exits_zero_as_plain_text, version_flag_exits_zero_as_plain_text, and usage_error_exits_two_as_plain_text
       assert the exit agreement and the clap exemption. .ckeletin/crate/src/output.rs::exit_code_of
-      and crates/cli/src/main.rs::failure_code assert a chosen code is the process code. A
-      regression fails them in CI (`just check`).
+      and crates/commands/src/lib.rs::failure_code assert a chosen code is the process code.
+      A regression fails them in CI (`just check`).
   CKSPEC-OUT-003:
     status: declared
     evidence: 'Envelope struct emits all four keys (status, command, data, error) as a TOTAL
@@ -371,8 +374,8 @@ requirements:
     violation_evidence: .ckeletin/crate/src/output.rs envelope_* unit tests assert the {status,
       command, data, error} total envelope shape (every key present; absent value is JSON
       null) AND the structured error object {code, message}. .ckeletin/crate/src/output.rs::command_id
-      is the path without the program name; crates/cli/src/main.rs::command_id covers the
-      flat names. crates/cli/tests/cli.rs asserts the live error envelope carries error.message
+      is the path without the program name; crates/commands/src/lib.rs::command_id covers
+      the flat names. crates/cli/tests/cli.rs asserts the live error envelope carries error.message
       + null error.code and command ping, version, or catalog. A regression fails them in
       CI (`just check`).
   CKSPEC-OUT-004:
