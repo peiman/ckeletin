@@ -112,10 +112,9 @@ requirements:
       gate subject-gated" subtest fails.
   CKSPEC-ARCH-001:
     status: declared
-    evidence: '.go-arch-lint.yml defines four layers: commands (cmd/), business (internal/ping,
-      docs, dev, progress, check), infrastructure (.ckeletin/pkg/*, internal/config/commands,
-      internal/ui, internal/xdg). Entry layer is main.go (wiring only; size capped by the
-      ARCH-006 check). task validate:layering passes.'
+    evidence: main.go starts the command layer (cmd and its output adapter). Business logic
+      lives in internal/ping, internal/dev and internal/progress. Shared services include
+      configuration, logging and JSON rendering. Presentation packages use render directly.
     enforcement_level: linter
     tests:
     - task validate:layering
@@ -132,15 +131,15 @@ requirements:
     - test/conformance/violation_test.go::TestViolation_ARCH002_ReverseDepBusinessImportsCmd
   CKSPEC-ARCH-003:
     status: declared
-    evidence: depOnAnyVendor:false enables vendor import checking. canUse rules allow Cobra
-      and pflag on the commands layer and the output component. Infrastructure, presentation,
-      and business logic cannot import them. The output component is not common, so business
-      logic cannot import pkg/output. The violation tests still reject both imports.
+    evidence: Cobra and pflag are restricted to cmd and its output adapter. Presentation calls
+      pkg/render directly. TestRenderingDependencies checks the renderer uses only the standard
+      library and presentation packages cannot reach Cobra or the adapter.
     enforcement_level: linter
     tests:
     - task validate:layering
     violation_tests:
     - test/conformance/violation_test.go::TestViolation_ARCH003_BusinessImportsCobra
+    - test/conformance/violation_test.go::TestViolation_ARCH003_RenderingBoundary
     - test/conformance/violation_test.go::TestViolation_BusinessImportsOutputWriters
   CKSPEC-ARCH-004:
     status: declared
@@ -432,7 +431,7 @@ requirements:
       fail if any of those commands stops emitting a valid envelope under --output json.'
   CKSPEC-OUT-003:
     status: declared
-    evidence: 'JSONEnvelope struct in .ckeletin/pkg/output/json.go emits the TOTAL envelope:
+    evidence: 'JSONEnvelope struct in .ckeletin/pkg/render/json.go emits the TOTAL envelope:
       all four top-level keys — status, command, data, error — carry no `omitempty`, so every
       key is present in every envelope and an absent value (data on error, error on success)
       is emitted as JSON null rather than omitted. The error object is itself total {code,
@@ -445,8 +444,8 @@ requirements:
       which asserts a code-less error serializes "code": null.'
     enforcement_level: script
     tests:
-    - grep -rq 'type JSONEnvelope' .ckeletin/pkg/output
-    - '! grep -qE ''json:"(status|command|data|error|code)[^"]*,omitempty"'' .ckeletin/pkg/output/json.go'
+    - grep -rq 'type JSONEnvelope struct' .ckeletin/pkg/render/json.go
+    - '! grep -qE ''json:"(status|command|data|error|code)[^"]*,omitempty"'' .ckeletin/pkg/render/json.go'
     - grep -q 'func CommandID' .ckeletin/pkg/output/command.go
     violation_evidence: Removing the JSONEnvelope struct fails the first grep check; adding
       `omitempty` to any of the four envelope keys or to JSONError.Code (which would drop

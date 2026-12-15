@@ -6,6 +6,7 @@ from scripts import family_health as health
 GO = "github.com/spf13/cobra"
 FLAGS = "github.com/spf13/pflag"
 OUTPUT = ".ckeletin/pkg/output"
+RENDER = ".ckeletin/pkg/render"
 CATALOG = ".ckeletin/catalog-clap"
 LAYERS = {"entry": {"main"}, "command": {"cmd"}, "business": {"logic"},
           "infrastructure": {"lib"}}
@@ -43,6 +44,100 @@ def test_go_output_is_a_mixed_boundary_and_must_not_leak(origin):
     for library in (GO, FLAGS, GO + "/doc"):
         imports[origin] = {library}
         assert inspect("go", graph, layers, imports) == [origin, library]
+
+
+def split_go():
+    graph = {**project(), OUTPUT: {RENDER}, "ui": {RENDER}, RENDER: set()}
+    graph["cmd"].update({OUTPUT, "ui"})
+    graph["main"].add(OUTPUT)
+    layers = dict(LAYERS, output={OUTPUT}, render={RENDER}, presentation={"ui"}, public={"public"})
+    imports = {"cmd": {GO, FLAGS}, OUTPUT: {GO, FLAGS}, RENDER: {"encoding/json", "io"}}
+    return graph, layers, imports
+
+
+@pytest.mark.parametrize("origin", ["logic", "lib", "public", "ui", RENDER])
+def test_split_go_only_allows_command_and_entry_to_use_adapter(origin):
+    from acceptance.cli_isolation import inspect
+
+    graph, layers, imports = split_go()
+    assert not inspect("go", graph, layers, imports)
+    graph[origin].add(OUTPUT)
+    assert inspect("go", graph, layers, imports) == [origin, OUTPUT, GO]
+    graph[origin].remove(OUTPUT)
+    imports[origin] = {FLAGS}
+    assert inspect("go", graph, layers, imports) == [origin, FLAGS]
+
+
+@pytest.mark.parametrize("caller", [OUTPUT, "ui"])
+def test_renderer_label_cannot_qualify_an_unused_package(caller):
+    from acceptance.cli_isolation import inspect
+
+    graph, layers, imports = split_go()
+    graph[caller].remove(RENDER)
+    with pytest.raises(ValueError, match="render"):
+        inspect("go", graph, layers, imports)
+
+
+def test_renderer_cannot_be_relabelled_as_command_code():
+    from acceptance.cli_isolation import inspect
+
+    graph, layers, imports = split_go()
+    layers["command"] = {"cmd", RENDER}
+    with pytest.raises(ValueError, match="Overlapping"):
+        inspect("go", graph, layers, imports)
+
+
+def test_missing_renderer_mapping_blocks_assessment():
+    from acceptance.cli_isolation import inspect
+
+    graph, layers, imports = split_go()
+    layers.pop("render")
+    with pytest.raises(ValueError, match="render"):
+        inspect("go", graph, layers, imports)
+
+
+def test_go_renderer_requires_direct_and_indirect_controls(tmp_path):
+    from acceptance.cli_isolation import probe
+
+    edit = tmp_path / "edit"
+
+    def read():
+        graph, layers, imports = split_go()
+        if edit.exists():
+            node, target = edit.read_text().split()
+            if target == OUTPUT:
+                graph[node].add(target)
+            else:
+                imports[node] = {target}
+        return graph, layers, imports
+
+    controls = [(edit, f"{node} {parser}", [node, parser])
+                for node in ("logic", "lib", "public", "ui", "main", RENDER) for parser in (GO, FLAGS)]
+    controls += [(edit, f"{node} {OUTPUT}", [node, OUTPUT, GO]) for node in ("logic", "ui", RENDER)]
+    assert probe("go", read, controls) == ("verified", [])
+    for index in (-1, -2, -4):
+        incomplete = controls.copy()
+        incomplete.pop(index)
+        with pytest.raises(ValueError, match="Missing isolation controls"):
+            probe("go", read, incomplete)
+
+
+def test_renderer_requires_a_real_compatibility_result(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from acceptance import cli_isolation
+
+    def result(packages, events):
+        rows = iter([packages, events])
+        monkeypatch.setattr(cli_isolation, "run", lambda *args: SimpleNamespace(stdout=next(rows)))
+        cli_isolation.verify_renderer(tmp_path, "app")
+
+    good = '{"Test":"TestRenderingCompatibility","Action":"pass"}\n'
+    result("app/" + RENDER, good)
+    with pytest.raises(ValueError, match="standard library"):
+        result("extra/dependency\napp/" + RENDER, good)
+    for missing in ("", good.replace("pass", "skip"), good.replace("Compatibility", "Other"), good * 2):
+        with pytest.raises(ValueError, match="compatibility"):
+            result("app/" + RENDER, missing)
 
 
 def test_clap_adapter_cannot_carry_the_parser_into_the_runtime():
@@ -135,7 +230,8 @@ def test_inconclusive_probe_does_not_report_a_violation(tmp_path, monkeypatch):
     assert receipt.read_text() == "arch003=failed\n"
 
 
-@pytest.mark.parametrize("lang,expected", [("go", "partial"), ("py", "verified"), ("rust", "partial")])
+@pytest.mark.parametrize("lang,expected", [
+    ("go", "partial"), ("go", "verified"), ("py", "verified"), ("rust", "partial")])
 def test_health_needs_an_independent_isolation_result(tmp_path, lang, expected):
     rule = "CKSPEC-ARCH-003"
     spec = {"content_sha256": "a" * 64, "requirements": [
