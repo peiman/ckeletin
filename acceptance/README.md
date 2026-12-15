@@ -94,7 +94,7 @@ from the spec root, substituting `rust` or `python` for the other pins.
 
 | Implementation | Graph and layer boundaries |
 |---|---|
-| Go | `go list -tags=dev` with the project and framework packages. The architecture config identifies business, commands, infrastructure and shared output. Unclassified production packages block verification. |
+| Go | `go list -tags=dev` with project and framework packages. The check protects the shared renderer as infrastructure and treats the output adapter as command code. On older revisions it protects the combined output package as infrastructure. Unclassified production packages block verification. |
 | Rust | Cargo metadata and the project's `[layers]` paths. Local dependency paths include renamed, build, development and target-specific dependencies. |
 | Python | Grimp, the import graph behind import-linter, follows imports from `framework` to `app.logic` and `app.commands`. |
 
@@ -141,9 +141,18 @@ import in a separately identifiable entry package fails the check.
 
 | Implementation | What the graph can establish |
 |---|---|
-| Go | The check looks for Cobra and pflag in `cmd`. The separate `.ckeletin/pkg/output` component registers flags and executes commands alongside JSON rendering. Seeing both libraries there limits the result to **partial**. A business or infrastructure package reaching them through that component fails. |
+| Go | Only `cmd` and its `.ckeletin/pkg/output` command adapter may import Cobra and pflag. Only commands and entry may call the adapter. Older revisions that combine CLI wiring and JSON rendering can earn **partial** evidence. |
 | Rust | Cargo exposes clap dependencies in the CLI and its `.ckeletin/catalog-clap` adapter, including renamed and platform-specific dependencies. The CLI crate contains both entry and command code. Its graph can earn **partial** evidence. |
 | Python | The graph must locate argparse in commands. The check injects imports in the entry point, business logic, framework and public modules. Only a clean graph with all controls detected earns **verified** evidence. |
+
+For Go, the adapter and each presentation package must import the separate
+`.ckeletin/pkg/render` package. Its entire dependency graph must use the
+standard library. The check injects both parsers into the renderer and
+tests paths through the adapter from business logic, UI and rendering.
+A [consumer test](renderer_test.go) runs against the same source revision.
+It calls both JSON APIs and checks for one error document, one audit
+record, the expected exit code and empty stderr. Upgraded applications
+can keep older imports. This result covers the pinned reference project.
 
 The [probe](cli_isolation.py) names the parser libraries it recognizes.
 It checks static imports and local dependencies at the tested revisions.

@@ -18,6 +18,8 @@ INDEPENDENCE = {("infrastructure", "business"), ("infrastructure", "command")}
 CRATE_DIRECTIONS = INDEPENDENCE | {("business", "command")}
 DIRECTED = CRATE_DIRECTIONS | {
     ("infrastructure", "entry"), ("business", "entry"), ("command", "entry")}
+GO_RENDER = ".ckeletin/pkg/render"
+GO_OUTPUT = ".ckeletin/pkg/output"
 
 
 def path_to(graph, sources, targets):
@@ -125,15 +127,21 @@ def go_reader(source):
             return nodes
 
         infra, output = layer("infrastructure"), layer("output")
+        render = layer("render") if "render" in components else set()
         business, commands = layer("business"), layer("commands")
         packages = {p for p in graph if p != module and not p.startswith("test/")}
         presentation, public = layer("presentation"), layer("public") & graph.keys()
-        unknown = packages - infra - output - business - commands - presentation - public
+        unknown = packages - infra - output - render - business - commands - presentation - public
         if unknown:
             raise ValueError(f"Unclassified Go packages: {sorted(unknown)}")
-        return graph, {"infrastructure": infra, "business": business, "command": commands,
-                       "entry": {module}, "output": output, "presentation": presentation,
-                       "public": public}, external
+        layers = {"infrastructure": infra, "business": business, "command": commands,
+                  "entry": {module}, "output": output, "presentation": presentation,
+                  "render": render, "public": public}
+        if render or GO_RENDER in graph:
+            validate_layers(graph, layers, layers.keys())
+            if render != {GO_RENDER} or output != {GO_OUTPUT} or commands != {"cmd"}:
+                raise ValueError("Unexpected Go command or renderer mapping")
+        return graph, layers, external
 
     return module, read
 
@@ -143,12 +151,19 @@ def go(source, directions=INDEPENDENCE):
 
     def read():
         graph, layers, _ = packages()
-        # ARCH-002 and ARCH-005 also protect shared output from reverse dependencies.
-        layers["infrastructure"].update(layers.pop("output"))
+        # Older pins combine rendering and command wiring. Protect shared rendering
+        # against reverse dependencies on either layout.
+        if renderer := layers.pop("render"):
+            layers["infrastructure"].update(renderer)
+            layers["command"].update(layers.pop("output"))
+        else:
+            layers["infrastructure"].update(layers.pop("output"))
         return graph, layers
 
     origins = {"infrastructure": ("internal/xdg", ".ckeletin/pkg/catalog"),
                "business": ("internal/ping",), "command": ("cmd",)}
+    if (source / GO_RENDER).is_dir():
+        origins["infrastructure"] += (GO_RENDER,)
     targets = {"business": "internal/ping", "command": "cmd", "entry": module}
     controls = []
     for lower, upper in sorted(directions):

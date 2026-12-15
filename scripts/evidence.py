@@ -130,6 +130,12 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-ARCH-003"] = finding(
             "verified", "Only command modules import argparse in the static graph. The check detected "
             "injected imports in entry, business, framework and public code.", url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("isolation") == "verified" and lang == "go":
+        observations["CKSPEC-ARCH-003"] = finding(
+            "verified", "Only cmd and its output adapter import Cobra and pflag in the static graph. "
+            "Presentation shares a standard-library renderer with the adapter. Both APIs passed the "
+            "consumer test and the probe detected forbidden imports and paths through the adapter.",
+            url=lifecycle["url"])
     elif lifecycle and lifecycle.get("isolation") == "partial" and lang in {"go", "rust"}:
         reason = {
             "go": "Cobra and pflag appear in cmd and .ckeletin/pkg/output. The output component mixes "
