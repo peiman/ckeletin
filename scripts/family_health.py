@@ -51,16 +51,17 @@ def outcome(jobs, name, run, attempt):
         matches = [step for step in job.get("steps", []) if step.get("name") == label]
         return len(matches) == 1 and matches[0].get("conclusion") == conclusion
 
-    check = "Check infrastructure independence"
-    marker = "Record ARCH-005 violation"
-    infrastructure = "unverified"
-    if state == "success" and confirmed(check) and confirmed(marker, "skipped"):
-        infrastructure = "verified"
-    elif state == "failure" and confirmed(check, "failure") and confirmed(marker):
-        infrastructure = "failed"
+    def architecture(check, marker, scope="verified"):
+        if state == "success" and confirmed(check) and confirmed(marker, "skipped"):
+            return scope
+        if state == "failure" and confirmed(check, "failure") and confirmed(marker):
+            return "failed"
+        return "unverified"
 
     return {"status": state or "unknown", "url": f"{RUNS}/{run}/job/{int(job['id'])}",
-            "infrastructure": infrastructure,
+            "infrastructure": architecture("Check infrastructure independence", "Record ARCH-005 violation"),
+            "directed": architecture("Check directed dependencies", "Record ARCH-002 violation",
+                                     "partial" if name == "Consumer (rust)" else "verified"),
             "cases_confirmed": confirmed("Confirm lifecycle cases"),
             "boundary_confirmed": confirmed("Check statement coverage boundary")}
 

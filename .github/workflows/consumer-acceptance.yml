@@ -92,6 +92,15 @@ jobs:
       - name: Record ARCH-005 violation
         if: failure() && steps.infrastructure.outputs.violation == 'true'
         run: echo "The pinned source contains a forbidden dependency. See the path above."
+      - name: Check directed dependencies
+        id: directed
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: |
+          python -m acceptance.infrastructure "${{ matrix.case }}" --directed
+          grep -Fx "arch002=${{ matrix.case == 'rust' && 'partial' || 'verified' }}" "$GITHUB_OUTPUT"
+      - name: Record ARCH-002 violation
+        if: failure() && steps.directed.outputs.arch002 == 'failed'
+        run: echo "The pinned source contains a reverse dependency. See the path above."
 
   platform:
     name: Platform (${{ matrix.language }}, ${{ matrix.os }})

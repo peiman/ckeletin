@@ -114,6 +114,18 @@ def assess(lang, root, spec, lifecycle):
     if lang == "rust":
         observations["CKSPEC-TEST-002"] = finding(
             "unverified", "The Rust gate measures lines. The requirement specifies statements.")
+    if lifecycle and lifecycle.get("directed") == "verified" and lang in {"go", "py"}:
+        observations["CKSPEC-ARCH-002"] = finding(
+            "verified", "Checked all six reverse directions across the four layers. The static graph "
+            "was clean and each injected dependency was detected.", url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("directed") == "partial" and lang == "rust":
+        observations["CKSPEC-ARCH-002"] = finding(
+            "partial", "Checked all three reverse directions between crates. Cargo cannot separate "
+            "entry and command code inside the CLI crate.", url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("directed") == "failed":
+        observations["CKSPEC-ARCH-002"] = finding(
+            "failed", "Found a reverse dependency in the pinned source. See the job for the path.",
+            url=lifecycle["url"])
     if lifecycle and lifecycle.get("infrastructure") == "verified":
         observations["CKSPEC-ARCH-005"] = finding(
             "verified", "No static local dependency path from infrastructure to business or command "

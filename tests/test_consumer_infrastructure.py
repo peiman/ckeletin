@@ -9,6 +9,7 @@ SPEC = {"content_sha256": "a" * 64, "requirements": [
     {"id": key, "level": "MUST"} for key in (RULE, BROADER)]}
 CHECK = {"name": "Check infrastructure independence", "conclusion": "success"}
 VIOLATION = {"name": "Record ARCH-005 violation", "conclusion": "success"}
+LAYERS = {"infrastructure": {"infra"}, "business": {"logic"}, "command": {"cmd"}}
 
 
 @pytest.mark.parametrize("language", ["go", "py", "rust"])
@@ -39,9 +40,9 @@ def test_local_edges_include_indirect_dependencies_and_terminate_on_cycles():
     from acceptance.infrastructure import violation
 
     graph = {"infra": {"lib"}, "lib": {"infra"}, "logic": set(), "cmd": {"infra"}}
-    assert not violation(graph, {"infra"}, {"logic"}, {"cmd"})
+    assert not violation(graph, LAYERS)
     graph["lib"].add("cmd")
-    assert violation(graph, {"infra"}, {"logic"}, {"cmd"}) == ["infra", "lib", "cmd"]
+    assert violation(graph, LAYERS) == ["infra", "lib", "cmd"]
 
 
 @pytest.mark.parametrize("missing", [set(), {"unmapped"}])
@@ -50,10 +51,10 @@ def test_an_absent_layer_or_unresolved_local_edge_cannot_pass(missing):
 
     graph = {"infra": set(), "logic": set(), "cmd": set()}
     with pytest.raises(ValueError):
-        violation(graph, missing, {"logic"}, {"cmd"})
+        violation(graph, dict(LAYERS, infrastructure=missing))
     graph["infra"].add("unknown")
     with pytest.raises(ValueError):
-        violation(graph, {"infra"}, {"logic"}, {"cmd"})
+        violation(graph, LAYERS)
 
 
 def test_both_negative_controls_must_hit_the_exact_edge(tmp_path):
@@ -66,10 +67,10 @@ def test_both_negative_controls_must_hit_the_exact_edge(tmp_path):
     def read():
         value = path.read_text().removeprefix("original")
         graph = {"infra": {value} if value else set(), "cmd": set(), "logic": set()}
-        return graph, {"infra"}, {"logic"}, {"cmd"}
+        return graph, LAYERS
 
     assert not probe(read, controls)
-    with pytest.raises(ValueError, match="Both forbidden"):
+    with pytest.raises(ValueError, match="Missing controls"):
         probe(read, controls[:1])
     for wrong in ("", "logic"):
         with pytest.raises(ValueError):
@@ -86,14 +87,14 @@ def test_only_a_real_path_marks_a_violation(tmp_path, monkeypatch):
     monkeypatch.setenv("GITHUB_OUTPUT", str(receipt))
     monkeypatch.setattr(infrastructure, "unpack", lambda work, lang, revision: tmp_path)
 
-    def broken_tool(source):
+    def broken_tool(source, directions):
         raise ValueError("metadata unavailable")
 
     monkeypatch.setattr(infrastructure, "rust", broken_tool)
     with pytest.raises(ValueError, match="metadata unavailable"):
         infrastructure.check("rust", tmp_path)
     assert not receipt.exists()
-    monkeypatch.setattr(infrastructure, "rust", lambda source: ["infra", "lib", "logic"])
+    monkeypatch.setattr(infrastructure, "rust", lambda source, directions: ["infra", "lib", "logic"])
     with pytest.raises(SystemExit, match="infra -> lib -> logic"):
         infrastructure.check("rust", tmp_path)
     assert receipt.read_text() == "violation=true\n"
