@@ -102,8 +102,33 @@ A forbidden path in the original source fails the rule. A clean graph earns
 credit only after the check detects both kinds of forbidden dependency
 in disposable copies. The job log names each edge. Tool errors, missing
 layers and missed controls leave the result unverified and fail the job.
-This tests the pinned source. Runtime loading, the wider direction rules
-in ARCH-002 and enforcement on implementation pull requests remain separate.
+This tests the pinned source. Runtime loading and enforcement on implementation
+pull requests remain outside the scope of the graph checks.
+
+### Directed dependencies
+
+Run `python -m acceptance.infrastructure go --directed` for
+[ARCH-002](../spec/01-architecture.yaml). Use `python` or `rust` in place
+of `go` to check the other implementations. Each run follows direct and
+indirect paths on the original source before injecting a dependency in
+each forbidden direction. It must identify the exact pair of packages
+for every injection. The ARCH-005 result alone cannot verify ARCH-002.
+
+| Starting layer | Layers it must never reach |
+|---|---|
+| Infrastructure | Business logic, command, entry |
+| Business logic | Command, entry |
+| Command | Entry |
+
+Go and Python must also show a path from entry to command. The Go check
+includes the root program even when an attempted import creates a cycle.
+Python follows package initialization and recognizes both `app.__main__`
+and `__main__` when running `python -m app`.
+
+Rust's entry and command modules share the CLI crate. Cargo can expose
+all three reverse directions between crates. A clean run earns **partial**
+credit because it cannot show whether command code depends on the entry
+point inside that crate. A detected reverse dependency still fails the rule.
 
 ### Changelog review
 

@@ -1,9 +1,9 @@
-"""Check ARCH-005 on an untouched pin, then require both forbidden edges to be detected."""
+"""Observe static dependencies on a clean pin, then exercise each forbidden direction."""
+import argparse
 from collections import deque
 import json
 import os
 from pathlib import Path
-import sys
 import tempfile
 import tomllib
 
@@ -13,55 +13,75 @@ from .consumer import python_cli
 from .consumer.project import run, unpack
 
 
-def violation(graph, infra, business, commands):
-    """Return a shortest local path to an upper layer. Missing evidence is an error."""
-    for layer in (infra, business, commands):
-        if not layer or not layer <= graph.keys():
-            raise ValueError(f"Missing layer or package: {layer}")
-    if infra & (business | commands) or business & commands:
-        raise ValueError("Overlapping layer definitions")
-    seen = set(infra)
-    pending = deque([node] for node in sorted(infra))
+INDEPENDENCE = {("infrastructure", "business"), ("infrastructure", "command")}
+CRATE_DIRECTIONS = INDEPENDENCE | {("business", "command")}
+DIRECTED = CRATE_DIRECTIONS | {
+    ("infrastructure", "entry"), ("business", "entry"), ("command", "entry")}
+
+
+def path_to(graph, sources, targets):
+    seen = set(sources)
+    pending = deque([node] for node in sorted(sources))
     while pending:
         path = pending.popleft()
         for target in sorted(graph[path[-1]] - seen):
             if target not in graph:
                 raise ValueError(f"Unresolved local dependency: {target}")
-            if target in business or target in commands:
+            if target in targets:
                 return path + [target]
             seen.add(target)
             pending.append(path + [target])
     return []
 
 
-def probe(read, controls):
-    graph, infra, business, commands = read()
-    found = violation(graph, infra, business, commands)
+def violation(graph, layers, directions=INDEPENDENCE):
+    """Prefer a direct witness over an indirect consequence of the same edge."""
+    assigned = set()
+    for name in sorted({layer for pair in directions for layer in pair}):
+        nodes = layers.get(name)
+        if not nodes or not nodes <= graph.keys():
+            raise ValueError(f"Missing layer or package: {name}")
+        if assigned & nodes:
+            raise ValueError("Overlapping layer definitions")
+        assigned.update(nodes)
+    paths = [path_to(graph, layers[a], layers[b]) for a, b in sorted(directions)]
+    found = min(filter(bool, paths), key=len, default=[])
+    if not found and directions == DIRECTED:
+        if not path_to(graph, layers["entry"], layers["command"]):
+            raise ValueError("No static path from the entry point to the command layer")
+    return found
+
+
+def probe(read, controls, directions=INDEPENDENCE):
+    graph, layers = read()
+    found = violation(graph, layers, directions)
     if found:
         return found
-    print(f"ARCH-005 clean: {len(infra)} infrastructure, {len(business)} business, "
-          f"{len(commands)} command nodes")
+    rule = "ARCH-005" if directions == INDEPENDENCE else "ARCH-002"
+    print(f"{rule} clean: " + ", ".join(f"{len(nodes)} {key}" for key, nodes in layers.items()))
     covered = set()
     for path, addition, origin, target in controls:
         original = path.read_bytes() if path.exists() else None
         try:
             path.write_bytes((original or b"") + addition.encode())
-            detected = violation(*read())
+            changed, mapping = read()
+            detected = violation(changed, mapping, directions)
             if detected != [origin, target]:
                 raise ValueError(f"Expected {origin} -> {target}, got {detected}")
-            covered.add(target)
-            print(f"ARCH-005 detected: {origin} -> {target}")
+            covered.update((a, b) for a, b in directions
+                           if origin in mapping[a] and target in mapping[b])
+            print(f"{rule} detected: {origin} -> {target} ({addition.strip().splitlines()[-1]})")
         finally:
             if original is None:
                 path.unlink(missing_ok=True)
             else:
                 path.write_bytes(original)
-    if not covered & business or not covered & commands:
-        raise ValueError("Both forbidden directions need controls")
+    if missing := directions - covered:
+        raise ValueError(f"Missing controls for {sorted(missing)}")
     return []
 
 
-def go(source):
+def go(source, directions=INDEPENDENCE):
     module = run(source, "go", "list", "-m").stdout.strip()
     components = yaml.safe_load((source / ".go-arch-lint.yml").read_text())["components"]
 
@@ -73,11 +93,14 @@ def go(source):
         graph = {}
         for line in rows.stdout.splitlines():
             name, imports, ignored, *errors = line.split("|")
-            if set(errors) - {"", "import cycle not allowed"} or any(
+            # The root is a program. Go still reports the import that caused the error.
+            if set(errors) - {"", "import cycle not allowed",
+                              f'import "{module}" is a program, not an importable package'} or any(
                     not f.endswith("_test.go") for f in ignored.split()):
                 raise ValueError(f"Incomplete Go package: {line}")
             graph[name.removeprefix(module + "/")] = {
-                dep.removeprefix(module + "/") for dep in imports.split() if dep.startswith(module + "/")}
+                dep.removeprefix(module + "/") for dep in imports.split()
+                if dep == module or dep.startswith(module + "/")}
 
         def layer(key):
             patterns = components[key]["in"]
@@ -95,16 +118,23 @@ def go(source):
         unknown = packages - infra - business - commands - layer("presentation") - layer("public")
         if unknown:
             raise ValueError(f"Unclassified Go packages: {sorted(unknown)}")
-        return graph, infra, business, commands
+        return graph, {"infrastructure": infra, "business": business, "command": commands,
+                       "entry": {module}}
 
-    return probe(read, [
-        (source / origin / "archprobe.go", f'package {Path(origin).name}\nimport _ "{module}/{target}"\n',
-         origin, target)
-        for origin in ("internal/xdg", ".ckeletin/pkg/catalog")
-        for target in ("internal/ping", "cmd")])
+    origins = {"infrastructure": ("internal/xdg", ".ckeletin/pkg/catalog"),
+               "business": ("internal/ping",), "command": ("cmd",)}
+    targets = {"business": "internal/ping", "command": "cmd", "entry": module}
+    controls = []
+    for lower, upper in sorted(directions):
+        target = targets[upper]
+        package = module if upper == "entry" else f"{module}/{target}"
+        for origin in origins[lower]:
+            addition = f'package {Path(origin).name}\nimport _ "{package}"\n'
+            controls.append((source / origin / "archprobe.go", addition, origin, target))
+    return probe(read, controls, directions)
 
 
-def rust(source):
+def rust(source, directions=INDEPENDENCE):
     layers = tomllib.loads((source / "ckeletin-project.toml").read_text())["layers"]
 
     def local(path):
@@ -116,16 +146,20 @@ def rust(source):
         graph = {local(Path(pkg["manifest_path"]).parent): {
             local(dep["path"]) for dep in pkg["dependencies"] if "path" in dep}
             for pkg in json.loads(result.stdout)["packages"]}
-        return graph, set(layers["infrastructure"]), set(layers["domain"]), set(layers["cli"])
+        return graph, {"infrastructure": set(layers["infrastructure"]),
+                       "business": set(layers["domain"]), "command": set(layers["cli"])}
 
-    return probe(read, [
-        (source / "crates/infrastructure/Cargo.toml",
-         f"""\n[target.'cfg(unix)'.dependencies]\nupper = {{ path = "../{name}", package = "{name}" }}\n""",
-         "crates/infrastructure", f"crates/{name}")
-        for name in ("domain", "cli")])
+    names = {"infrastructure": "infrastructure", "business": "domain", "command": "cli"}
+    controls = []
+    for lower, upper in sorted(directions):
+        origin, name = f"crates/{names[lower]}", names[upper]
+        addition = ("\n[target.'cfg(unix)'.dependencies]\n"
+                    f'upper = {{ path = "../{name}", package = "{name}" }}\n')
+        controls.append((source / origin / "Cargo.toml", addition, origin, f"crates/{name}"))
+    return probe(read, controls, directions)
 
 
-def python(source):
+def python(source, directions=INDEPENDENCE):
     run(source, python_cli.python(), "-m", "venv", ".venv")
     interpreter = python_cli.build(source)[0]
     run(source, interpreter, "-m", "pip", "install", "-q", "-r", "requirements.txt")
@@ -134,33 +168,64 @@ def python(source):
         # Use the graph behind import-linter without applying the publisher's exclusions.
         result = run(source, interpreter, "-c", """
 import grimp, json
-g = grimp.build_graph("app", "framework", cache_dir=None)
+g = grimp.build_graph("app", "framework", cache_dir=None, include_external_packages=True)
 print(json.dumps({m: sorted(g.find_modules_directly_imported_by(m)) for m in g.modules}))
 """)
-        graph = {name: set(edges) for name, edges in json.loads(result.stdout).items()}
+        # With python -m app the bare __main__ alias also names the application entry.
+        modules = json.loads(result.stdout)
+        local = {m for m in modules if m.split(".")[0] in ("app", "framework")}
+        graph = {}
+        for name in local:
+            edges = {"app.__main__" if dep == "__main__" else dep for dep in modules[name]}
+            graph[name] = edges & local
+            if "." in name:
+                graph[name].add(name.rsplit(".", 1)[0])  # package initialization
 
         def layer(root):
             return {name for name in graph if name == root or name.startswith(root + ".")}
 
-        return graph, layer("framework"), layer("app.logic"), layer("app.commands")
+        return graph, {"infrastructure": layer("framework"), "business": layer("app.logic"),
+                       "command": layer("app.commands"), "entry": {"app.__main__"}}
 
-    return probe(read, [
-        (source / "framework/archprobe.py", f"import {target}\n", "framework.archprobe", target)
-        for target in ("app.logic", "app.commands")])
+    names = {"infrastructure": "framework", "business": "app.logic",
+             "command": "app.commands", "entry": "app.__main__"}
+    controls = []
+    for lower, upper in sorted(directions):
+        origin, target = names[lower], names[upper]
+        path = source / origin.replace(".", "/") / "archprobe.py"
+        controls.append((path, f"import {target}\n", f"{origin}.archprobe", target))
+        if upper == "entry":
+            controls.append((path, "from __main__ import entry\n", f"{origin}.archprobe", target))
+    return probe(read, controls, directions)
 
 
-def check(language, work):
+def check(language, work, directed=False):
     key = "py" if language == "python" else language
     inspect = {"py": python, "go": go, "rust": rust}[key]
-    path = inspect(unpack(work, key, "next"))
-    if path:
-        if output := os.environ.get("GITHUB_OUTPUT"):
-            with open(output, "a") as stream:
+    rule = "ARCH-002" if directed else "ARCH-005"
+    directions = INDEPENDENCE
+    if directed:
+        directions = CRATE_DIRECTIONS if key == "rust" else DIRECTED
+    path = inspect(unpack(work, key, "next"), directions)
+    scope = "partial" if directions == CRATE_DIRECTIONS else "verified"
+    if output := os.environ.get("GITHUB_OUTPUT"):
+        with open(output, "a") as stream:
+            if directed:
+                print("arch002=" + ("failed" if path else scope), file=stream)
+            elif path:
                 print("violation=true", file=stream)
-        raise SystemExit("ARCH-005 violation: " + " -> ".join(path))
-    print("ARCH-005 verified")
+    if path:
+        raise SystemExit(f"{rule} violation: " + " -> ".join(path))
+    if scope == "partial":
+        print("ARCH-002 partial: Cargo cannot separate entry and command in the CLI crate")
+    else:
+        print(f"{rule} verified")
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("language", choices=("go", "rust", "python"))
+    parser.add_argument("--directed", action="store_true", help="check ARCH-002 instead of ARCH-005")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory() as work:
-        check(sys.argv[1], Path(work))
+        check(args.language, Path(work), args.directed)
