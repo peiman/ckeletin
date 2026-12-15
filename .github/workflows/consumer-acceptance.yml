@@ -97,7 +97,13 @@ jobs:
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
         run: |
           python -m acceptance.infrastructure "${{ matrix.case }}" --directed
-          grep -Fx "arch002=${{ matrix.case == 'rust' && 'partial' || 'verified' }}" "$GITHUB_OUTPUT"
+          grep -Ex 'arch002=(partial|verified)' "$GITHUB_OUTPUT"
+      - name: Record ARCH-002 verification
+        if: steps.directed.outputs.arch002 == 'verified'
+        run: echo "All six reverse directions were tested across four separate layers."
+      - name: Record ARCH-002 partial evidence
+        if: steps.directed.outputs.arch002 == 'partial'
+        run: echo "The graph combines entry and commands. Only three reverse directions were tested."
       - name: Record ARCH-002 violation
         if: failure() && steps.directed.outputs.arch002 == 'failed'
         run: echo "The pinned source contains a reverse dependency. See the path above."

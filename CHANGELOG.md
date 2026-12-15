@@ -16,8 +16,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Added
 
-- Family health checks [CLI framework isolation](acceptance/README.md#cli-framework-isolation) on all three implementations. Go must demonstrate a separate standard-library renderer and pass a consumer test using both JSON APIs. Older Go revisions with mixed output code and Rust’s shared CLI crate can earn partial evidence.
-- Family health checks [directed dependencies](acceptance/README.md#directed-dependencies) independently of ARCH-005. Go and Python exercise six reverse directions. Rust reports partial evidence because Cargo sees entry and command code in one crate.
+- Family health checks [CLI framework isolation](acceptance/README.md#cli-framework-isolation) on all three implementations. Go must demonstrate a separate standard-library renderer and pass a consumer test using both JSON APIs. Rust must show that its executable compiles and rejects a direct clap import.
+- Family health checks [directed dependencies](acceptance/README.md#directed-dependencies) independently of ARCH-005. Verification requires all six reverse directions. Rust revisions with a combined CLI can earn partial evidence for both architecture checks.
 - Family health checks [infrastructure independence](acceptance/README.md#infrastructure-independence) in Go, Rust and Python. Each run must detect injected dependencies on both business logic and commands before it can verify ARCH-005.
 - [Family health](acceptance/README.md#qualification-and-family-health) shows verification, partial results, human reviews, unknowns and failures by requirement, source revision and obligation level. A passing job alone earns no credit for a skipped case.
 - The aggregator checks reported totals, requirement IDs, evidence and named references in one source archive before replacing a snapshot. The shared suite tests the 85% statement coverage boundary in Go and Python. Rust currently measures lines.

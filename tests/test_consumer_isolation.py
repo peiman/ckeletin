@@ -231,7 +231,7 @@ def test_inconclusive_probe_does_not_report_a_violation(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("lang,expected", [
-    ("go", "partial"), ("go", "verified"), ("py", "verified"), ("rust", "partial")])
+    ("go", "partial"), ("go", "verified"), ("py", "verified"), ("rust", "partial"), ("rust", "verified")])
 def test_health_needs_an_independent_isolation_result(tmp_path, lang, expected):
     rule = "CKSPEC-ARCH-003"
     spec = {"content_sha256": "a" * 64, "requirements": [

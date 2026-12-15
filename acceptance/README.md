@@ -95,7 +95,7 @@ from the spec root, substituting `rust` or `python` for the other pins.
 | Implementation | Graph and layer boundaries |
 |---|---|
 | Go | `go list -tags=dev` with project and framework packages. The check protects the shared renderer as infrastructure and treats the output adapter as command code. On older revisions it protects the combined output package as infrastructure. Unclassified production packages block verification. |
-| Rust | Cargo metadata and the project's `[layers]` paths. Local dependency paths include renamed, build, development and target-specific dependencies. |
+| Rust | Cargo targets and the project's `[layers]` paths identify the application crates. The runtime belongs to infrastructure and the catalog adapter belongs to the command layer. The graph includes renamed, build, development and target-specific dependencies. |
 | Python | Grimp, the import graph behind import-linter, follows imports from `framework` to `app.logic` and `app.commands`. |
 
 A forbidden path in the original source fails the rule. A clean graph earns
@@ -120,15 +120,18 @@ for every injection. The ARCH-005 result alone cannot verify ARCH-002.
 | Business logic | Command, entry |
 | Command | Entry |
 
-Go and Python must also show a path from entry to command. The Go check
+Verification also requires a path from entry to command. The Go check
 includes the root program even when an attempted import creates a cycle.
 Python follows package initialization and recognizes both `app.__main__`
 and `__main__` when running `python -m app`.
 
-Rust's entry and command modules share the CLI crate. Cargo can expose
-all three reverse directions between crates. A clean run earns **partial**
-credit because it cannot show whether command code depends on the entry
-point inside that crate. A detected reverse dependency still fails the rule.
+In Rust, the `cli` binary must declare a normal, unconditional dependency
+on the `commands` library. The probe checks the Cargo targets and tests
+all six reverse directions, including dependencies on the executable.
+For older revisions where one package handles both roles, Cargo exposes
+three directions and can earn **partial** evidence. A forbidden dependency
+on either layout fails. The report takes the scope from the run's result
+steps. Missing or conflicting steps leave the requirement unverified.
 
 ### CLI framework isolation
 
@@ -142,7 +145,7 @@ import in a separately identifiable entry package fails the check.
 | Implementation | What the graph can establish |
 |---|---|
 | Go | Only `cmd` and its `.ckeletin/pkg/output` command adapter may import Cobra and pflag. Only commands and entry may call the adapter. Older revisions that combine CLI wiring and JSON rendering can earn **partial** evidence. |
-| Rust | Cargo exposes clap dependencies in the CLI and its `.ckeletin/catalog-clap` adapter, including renamed and platform-specific dependencies. The CLI crate contains both entry and command code. Its graph can earn **partial** evidence. |
+| Rust | Only `crates/commands` and `.ckeletin/catalog-clap` may depend on clap. The executable reaches the adapter through the command library. Older revisions with a combined CLI can earn **partial** evidence. |
 | Python | The graph must locate argparse in commands. The check injects imports in the entry point, business logic, framework and public modules. Only a clean graph with all controls detected earns **verified** evidence. |
 
 For Go, the adapter and each presentation package must import the separate
@@ -153,6 +156,13 @@ A [consumer test](renderer_test.go) runs against the same source revision.
 It calls both JSON APIs and checks for one error document, one audit
 record, the expected exit code and empty stderr. Upgraded applications
 can keep older imports. This result covers the pinned reference project.
+
+For Rust, the probe adds renamed, target-specific dependencies on clap
+and checks paths through the adapter. It also builds the unchanged
+executable with `cargo check --locked`, adds a direct clap import to
+the entry file in a temporary copy and requires the compiler to report
+an unresolved clap import (E0432) in that file. An unrelated compilation
+failure cannot establish isolation.
 
 The [probe](cli_isolation.py) names the parser libraries it recognizes.
 It checks static imports and local dependencies at the tested revisions.

@@ -20,6 +20,10 @@ DIRECTED = CRATE_DIRECTIONS | {
     ("infrastructure", "entry"), ("business", "entry"), ("command", "entry")}
 GO_RENDER = ".ckeletin/pkg/render"
 GO_OUTPUT = ".ckeletin/pkg/output"
+RUST_ENTRY = "crates/cli"
+RUST_COMMANDS = "crates/commands"
+RUST_CATALOG = ".ckeletin/catalog-clap"
+RUST_RUNTIME = ".ckeletin/crate"
 
 
 def path_to(graph, sources, targets):
@@ -175,6 +179,29 @@ def go(source, directions=INDEPENDENCE):
     return probe(read, controls, directions)
 
 
+def rust_layers(declared, kinds, normal):
+    """Distinguish the released combined package from the split application."""
+    layers = {"infrastructure": set(declared["infrastructure"]) | {RUST_RUNTIME},
+              "business": set(declared["domain"]), "command": set(declared["cli"])}
+    if layers["command"] == {RUST_COMMANDS}:
+        layers["entry"] = {RUST_ENTRY}
+        if RUST_COMMANDS not in normal.get(RUST_ENTRY, set()):
+            raise ValueError("Missing unconditional Rust entry to command dependency")
+    elif layers["command"] != {RUST_ENTRY}:
+        raise ValueError("Unrecognized Rust command layout")
+    validate_layers(kinds, layers, layers.keys())
+    # The upstream conformance generator has its own binary. It is build tooling.
+    libraries = set.union(*layers.values(), {RUST_CATALOG}) - {RUST_ENTRY}
+    if set(kinds) != libraries | {RUST_ENTRY, ".ckeletin/conform"}:
+        raise ValueError("Unclassified Rust workspace layout")
+    if "bin" not in kinds[RUST_ENTRY] or "lib" in kinds[RUST_ENTRY]:
+        raise ValueError("Expected a binary-only Rust application entry")
+    for package in libraries:
+        if "lib" not in kinds[package] or "bin" in kinds[package]:
+            raise ValueError(f"Expected a Rust library: {package}")
+    return layers
+
+
 def rust_reader(source):
     layers = tomllib.loads((source / "ckeletin-project.toml").read_text())["layers"]
 
@@ -185,12 +212,15 @@ def rust_reader(source):
         result = run(source, "cargo", "metadata", "--locked", "--format-version", "1", "--no-deps")
         # Paths survive dependency renames. Include build and target-specific declarations.
         graph, external = {}, {}
+        kinds, normal = {}, {}
         for pkg in json.loads(result.stdout)["packages"]:
             name = local(Path(pkg["manifest_path"]).parent)
+            kinds[name] = {kind for target in pkg["targets"] for kind in target["kind"]}
+            normal[name] = {local(dep["path"]) for dep in pkg["dependencies"] if "path" in dep
+                            and not (dep["kind"] or dep["target"] or dep["optional"])}
             graph[name] = {local(dep["path"]) for dep in pkg["dependencies"] if "path" in dep}
             external[name] = {dep["name"] for dep in pkg["dependencies"] if "path" not in dep}
-        return graph, {"infrastructure": set(layers["infrastructure"]),
-                       "business": set(layers["domain"]), "command": set(layers["cli"])}, external
+        return graph, rust_layers(layers, kinds, normal), external
 
     return read
 
@@ -198,14 +228,21 @@ def rust_reader(source):
 def rust(source, directions=INDEPENDENCE):
     read = rust_reader(source)
 
-    names = {"infrastructure": "infrastructure", "business": "domain", "command": "cli"}
+    def dependencies():
+        graph, layers, _ = read()
+        layers["command"].add(RUST_CATALOG)
+        return graph, layers
+
+    split = "entry" in read()[1]
+    names = {"infrastructure": "infrastructure", "business": "domain",
+             "command": "commands" if split else "cli", "entry": "cli"}
     controls = []
     for lower, upper in sorted(directions):
         origin, name = f"crates/{names[lower]}", names[upper]
         addition = ("\n[target.'cfg(unix)'.dependencies]\n"
                     f'upper = {{ path = "../{name}", package = "{name}" }}\n')
         controls.append((source / origin / "Cargo.toml", addition, origin, f"crates/{name}"))
-    return probe(lambda: read()[:2], controls, directions)
+    return probe(dependencies, controls, directions)
 
 
 def python_reader(source):
@@ -260,10 +297,11 @@ def check(language, work, directed=False):
     key = "py" if language == "python" else language
     inspect = {"py": python, "go": go, "rust": rust}[key]
     rule = "ARCH-002" if directed else "ARCH-005"
-    directions = INDEPENDENCE
-    if directed:
-        directions = CRATE_DIRECTIONS if key == "rust" else DIRECTED
-    path = inspect(unpack(work, key, "next"), directions)
+    source = unpack(work, key, "next")
+    directions = DIRECTED if directed else INDEPENDENCE
+    if directed and key == "rust" and "entry" not in rust_reader(source)()[1]:
+        directions = CRATE_DIRECTIONS
+    path = inspect(source, directions)
     scope = "partial" if directions == CRATE_DIRECTIONS else "verified"
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a") as stream:
