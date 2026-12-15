@@ -1,0 +1,152 @@
+"""Independent observations on one implementation revision. Never run publisher commands."""
+from collections import Counter
+from datetime import date
+import hashlib
+import re
+
+from .aggregate_conformance import parse_report
+
+
+def finding(status, reason, **details):
+    return {"status": status, "reason": reason, **details}
+
+
+def iso(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        return False
+    try:
+        date.fromisoformat(value)
+        return True
+    except ValueError:
+        return False
+
+
+def changelog_review(root):
+    """Report a recorded attestation only for the exact bytes reviewed."""
+    missing = finding("unverified", "No current human review record for this changelog.")
+    try:
+        record = parse_report((root / "changelog-review.json").read_bytes())
+        if not isinstance(record, dict):
+            return missing
+        for key in ("reviewer", "reference"):
+            if not isinstance(record.get(key), str) or not record[key].strip():
+                return missing
+        day = record.get("reviewed_on")
+        if not iso(day) or day > date.today().isoformat():
+            return missing
+        digest = hashlib.sha256((root / "CHANGELOG.md").read_bytes()).hexdigest()
+        if record.get("sha256") != digest:
+            return missing
+    except (OSError, ValueError):
+        return missing
+    return finding("reviewed", f"Review recorded by {record['reviewer']} on {day} ({record['reference']}).",
+                   path="changelog-review.json", sha256=digest)
+
+
+def changelog(root, lang):
+    """Check all release headings and compare ranges, including the oldest tag."""
+    results = {}
+
+    def record(number, ok, reason, problem, status="verified"):
+        results[f"CKSPEC-CL-{number:03}"] = finding(
+            status if ok else "failed", reason if ok else problem, path="CHANGELOG.md")
+
+    path = root / "CHANGELOG.md"
+    body = path.read_text(encoding="utf-8") if path.is_file() else ""
+    record(1, body.strip(), "Found a nonempty root changelog.", "Missing or empty root changelog.")
+    results["CKSPEC-CL-006"] = changelog_review(root)
+    if not body.strip():
+        return results
+
+    headings = re.findall(r"^## (.+)$", body, re.M)
+    draft = "[Unreleased]"
+    record(5, headings[:1] == [draft] and headings.count(draft) == 1,
+           "One leading [Unreleased] section.", "Expected one leading [Unreleased] section.")
+    categories = re.findall(r"^### (.+)$", body, re.M)
+    allowed = {"Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"}
+    releases = [re.fullmatch(r"\[([^]]+)\] - (.+)", h) for h in headings if h != draft]
+    versions = [m[1] for m in releases if m]
+    dates = [m[2] for m in releases if m]
+    complete = bool(versions) and len(versions) == len(releases)
+    record(2, complete and bool(categories) and set(categories) <= allowed
+           and dates == sorted(dates, reverse=True),
+           "Headings, category names and chronology checked. Entry grouping still needs review.",
+           "Missing or invalid heading, category or release order.", "partial")
+    record(3, complete and all(map(iso, dates)) and not re.search(r"\b\d\d?/\d\d?/\d{4}\b", body),
+           f"Parsed {len(dates)} calendar dates and checked for regional numeric dates.",
+           "Expected a real YYYY-MM-DD date for every release and no regional dates.")
+    number = r"(?:0|[1-9][0-9]*)"
+    semver = all(re.fullmatch(rf"{number}\.{number}\.{number}", v) for v in versions)
+    record(4, complete and semver and len(set(versions)) == len(versions)
+           and re.search(r"\b(?:Semantic Versioning|SemVer)\b", body, re.I),
+           "Version syntax and SemVer statement checked. Compatibility of changes still needs review.",
+           "Missing SemVer statement, malformed or repeated version.", "partial")
+    base = f"https://github.com/peiman/ckeletin-{lang}/"
+    links = re.findall(r"^\[([^]]+)\]:\s*(\S+)\s*$", body, re.M)
+    expected = {}
+    if versions:
+        expected[draft[1:-1]] = base + f"compare/v{versions[0]}...HEAD"
+        for newer, older in zip(versions, versions[1:]):
+            expected[newer] = base + f"compare/v{older}...v{newer}"
+        expected[versions[-1]] = base + f"releases/tag/v{versions[-1]}"
+    record(7, complete and len(expected) == len(versions) + 1 and
+           all([url for key, url in links if key == v] == [u] for v, u in expected.items()),
+           "Matched each comparison range and the first release tag in the changelog.",
+           "Missing, repeated or incorrect comparison links or first release tag.")
+    return results
+
+
+def assess(lang, root, spec, lifecycle):
+    observations = changelog(root, lang)
+    guide = root / "AGENTS.md"
+    if guide.is_file() and guide.read_text(encoding="utf-8").strip():
+        observations["CKSPEC-AGENT-001"] = finding(
+            "partial", "Found a nonempty universal guide. Completeness still needs review.", path="AGENTS.md")
+    else:
+        observations["CKSPEC-AGENT-001"] = finding("failed", "Missing or empty AGENTS.md.")
+    for suffix, reason in {
+        "005": "The declared IDs match the manifest. Generator behavior on omission is untested here.",
+        "006": "Violation references or explanations are present. Their effectiveness still needs evidence.",
+        "008": "Named test references resolved. Written explanations and check relevance still need review.",
+        "010": "Validated publication and totals. Reproduction from the native mapping is untested here.",
+    }.items():
+        observations["CKSPEC-ENF-" + suffix] = finding("partial", reason, path="conformance-report.json")
+    if lang == "rust":
+        observations["CKSPEC-TEST-002"] = finding(
+            "unverified", "The Rust gate measures lines. The requirement specifies statements.")
+    if lifecycle and lifecycle["status"] == "success" and lifecycle.get("cases_confirmed") is True:
+        observations["CKSPEC-UPD-005"] = finding(
+            "verified", "test_consumer exercised dirty files, replay, rejection and recovery.",
+            url=lifecycle["url"])
+        observations["CKSPEC-TEST-005"] = finding(
+            "partial", "Consumer lifecycle passed. Pre-merge enforcement requires separate evidence.",
+            url=lifecycle["url"])
+        for key, reason in {
+            "AGENT-006": "The demo listed nested commands. Flag and command completeness still need review.",
+            "OUT-001": "Demo JSON and stderr checked. Full audit and stream separation remain unverified.",
+            "OUT-002": "Demo command output and errors parsed. Other commands and cases remain untested.",
+            "OUT-003": "Demo envelopes checked. Full schema coverage across commands remains unverified.",
+        }.items():
+            observations["CKSPEC-" + key] = finding("partial", reason, url=lifecycle["url"])
+    if (lang in {"py", "go"} and lifecycle and lifecycle["status"] == "success"
+            and lifecycle.get("boundary_confirmed") is True):
+        observations["CKSPEC-TEST-002"] = finding(
+            "partial", "The gate rejected 849/1000 and accepted 850/1000 statements. "
+            "Pipeline inclusion and coverage exclusions need separate evidence.", url=lifecycle["url"])
+    rows = {}
+    for req in spec["requirements"]:
+        rid = req["id"]
+        result = observations.get(rid, finding("unverified", "No result for this requirement at this revision."))
+        rows[rid] = {"title": req.get("title", rid), "level": req["level"], **result}
+
+    def tally(items):
+        counts = Counter(item["status"] for item in items)
+        return {key: counts[key] for key in ("verified", "partial", "reviewed", "unverified", "failed")}
+
+    counts = tally(rows.values())
+    levels = {level: tally(row for row in rows.values() if row["level"] == level)
+              for level in sorted({row["level"] for row in rows.values()})}
+    status = "failure" if counts["failed"] else "unverified" if counts["partial"] or counts["unverified"] else "complete"
+    label = " · ".join(f"{n} {state}" for state, n in counts.items() if n or state == "verified")
+    return {"status": status, "label": label, "counts": counts, "by_level": levels,
+            "requirements": rows, "spec_sha256": spec["content_sha256"]}

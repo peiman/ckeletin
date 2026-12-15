@@ -1,6 +1,6 @@
 {
-  "spec_version": "0.15.0",
-  "content_sha256": "e57ebf494bbad3a52ef263bcec40b66ef5b7d0b2c1345af83b779b7386c66e90",
+  "spec_version": "0.16.0",
+  "content_sha256": "d1defcd690f3265ac6a600e5582a99fd45e9a337160cbae99e0054e6047a6b9a",
   "requirements": [
     {
       "id": "CKSPEC-AGENT-001",
@@ -159,11 +159,12 @@
     },
     {
       "id": "CKSPEC-CL-006",
-      "title": "Human-curated, not auto-generated",
+      "title": "Human review before release",
       "level": "MUST",
       "verification": "manual",
       "domain": "Changelog",
-      "since": "v0.1.2"
+      "since": "v0.1.2",
+      "modified": "v0.16.0"
     },
     {
       "id": "CKSPEC-CL-007",
@@ -255,7 +256,8 @@
       "level": "MUST",
       "verification": "automated",
       "domain": "Enforcement",
-      "since": "v0.7.0"
+      "since": "v0.7.0",
+      "modified": "v0.16.0"
     },
     {
       "id": "CKSPEC-ENF-011",

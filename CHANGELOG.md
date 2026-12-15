@@ -7,6 +7,16 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ## [Unreleased]
 
+### Changed
+
+- [CL-006](spec/06-changelog.yaml) requires human review of the final changelog before release. Anyone can draft it, and the reviewer can approve it unchanged. An edit after review requires fresh review.
+- [ENF-010](spec/02-enforcement.yaml) separates published declarations from observed results. Consumers of the 0.16.0 report should read `scope`, `spec_sha256` and `summary.declared`. The old `summary.met` and `summary.passed` fields no longer describe the publication.
+
+### Added
+
+- [Family health](acceptance/README.md#qualification-and-family-health) shows verification, partial results, human reviews, unknowns and failures by requirement, source revision and obligation level. A passing job alone earns no credit for a skipped case.
+- The aggregator checks reported totals, requirement IDs, evidence and named references in one source archive before replacing a snapshot. The shared suite tests the 85% statement coverage boundary in Go and Python. Rust currently measures lines.
+
 ## [0.15.0] - 2026-12-14
 
 ### Added

@@ -11,8 +11,11 @@ on:
       - '.github/actions/consumer/**'
       - 'acceptance/**'
       - 'scripts/family_health.*'
-      - 'spec/03-testing.yaml'
-      - 'spec/07-framework-updates.yaml'
+      - 'scripts/evidence.py'
+      - 'scripts/consumer_cases.py'
+      - 'scripts/aggregate_conformance.py'
+      - 'spec/**'
+      - 'conformance/**'
       - 'tests/test_consumer_*.py'
       - 'requirements.txt'
 
@@ -75,7 +78,13 @@ jobs:
           cargo install just --version 1.52.0 --locked
           cargo install cargo-deny --version 0.19.8 --locked
       - name: Exercise a generated project
-        run: python -m pytest -sv "${{ matrix.suite }}" -k "${{ matrix.select }}"
+        run: python -m pytest -sv --junitxml=cases.xml "${{ matrix.suite }}" -k "${{ matrix.select }}"
+      - name: Confirm lifecycle cases
+        if: matrix.suite == 'acceptance/lifecycle.py'
+        run: python -m scripts.consumer_cases "${{ matrix.case }}" cases.xml
+      - name: Check statement coverage boundary
+        if: matrix.case == 'go' || matrix.case == 'python'
+        run: python -m acceptance.coverage_boundary "${{ matrix.case }}"
 
   platform:
     name: Platform (${{ matrix.language }}, ${{ matrix.os }})
@@ -142,8 +151,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python -m scripts.family_health "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA" family-health
-          cat family-health/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish available results
+        if: always() && hashFiles('family-health/summary.md') != ''
+        run: cat family-health/summary.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: family-health-${{ github.run_attempt }}
           path: family-health/

@@ -4,12 +4,8 @@
 Fails when either:
   1. the feedback register has an untriaged ('open') or undecided/incomplete
      report — maintainer discipline, nothing silently dropped; or
-  2. a tracked implementation no longer conforms to the CURRENT spec version —
-     the "teeth": a spec change that breaks a consumer must surface.
-
-This is a DELIBERATE hard gate: the spec's CI stays red until every implementation
-re-conforms. The learning loop only closes when consumers stay green, so the spec
-cannot quietly advance past its implementations — they always get a vote.
+  2. a consumer declaration omits requirements or targets an outdated spec.
+Execution and human review are assessed separately by family_health.
 
 The gate is SELF-SUFFICIENT: it cross-checks each conformance report against the
 spec's own requirement IDs (it does not assume an earlier validate step ran). All
@@ -25,9 +21,9 @@ import sys
 import yaml
 
 try:
-    from scripts.aggregate_conformance import missing_reports, validate_snapshot
+    from scripts.aggregate_conformance import declarations, missing_reports, validate_snapshot
 except ModuleNotFoundError:
-    from aggregate_conformance import missing_reports, validate_snapshot
+    from aggregate_conformance import declarations, missing_reports, validate_snapshot
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REGISTER = ROOT / "feedback" / "register.json"
@@ -96,15 +92,19 @@ def _spec(requirements_path: pathlib.Path):
         fail(f"{requirements_path}: missing 'requirements' list or 'spec_version'")
     if not ids:
         fail(f"{requirements_path}: spec lists zero requirements")
-    return ids, version
+    try:
+        declarations(version)
+    except ValueError as error:
+        fail(f"{requirements_path}: {error}")
+    return ids, version, data.get("content_sha256")
 
 
 def check_consumers(
     conformance_dir: pathlib.Path = CONFORMANCE_DIR,
     requirements_path: pathlib.Path = REQUIREMENTS,
 ) -> None:
-    """Every consumer must report EVERY current spec requirement as met."""
-    spec_ids, spec_version = _spec(requirements_path)
+    """Every consumer must map every current spec requirement."""
+    spec_ids, spec_version, digest = _spec(requirements_path)
     reports = sorted(conformance_dir.glob("*.yaml"))
     absent = missing_reports(rep.name for rep in reports)
     if absent:
@@ -127,16 +127,15 @@ def check_consumers(
         if missing:
             shown = ", ".join(missing[:5]) + ("…" if len(missing) > 5 else "")
             fail(f"{impl}: report is missing {len(missing)} spec requirement(s): {shown}")
-        # A requirement entry must be a {status: ...} mapping that says "met";
-        # anything else (missing, null, or a malformed non-mapping value) is
-        # NOT met and surfaces through the clean fail() below — never a crash.
-        unmet = sorted(r for r in spec_ids
-                       if not (isinstance(reqs.get(r), dict)
-                               and reqs[r].get("status") == "met"))
-        if unmet:
-            shown = ", ".join(unmet[:5]) + ("…" if len(unmet) > 5 else "")
-            fail(f"{impl}: no longer conforms to spec {spec_version} — unmet: {shown}")
-        print(f"consumer {impl}: conforms to spec {spec_version} (all {len(spec_ids)} met)")
+        current = declarations(spec_version)
+        if current and d.get("spec_sha256") != digest:
+            fail(f"{impl}: declaration content digest differs from the spec")
+        expected = "declared" if current else "met"
+        missing = sorted(r for r in spec_ids if reqs[r].get("status") != expected)
+        if missing:
+            fail(f"{impl}: expected {expected} for {', '.join(missing)}")
+        print(f"consumer {impl}: {len(spec_ids)} mappings for spec {spec_version}. "
+              "Verification is reported separately.")
 
 
 def main(

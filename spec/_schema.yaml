@@ -96,9 +96,11 @@ conformance_entry:
     status:
       type: enum
       required: true
-      values: [met, partial, not-met, not-applicable, deferred]
+      values: [declared, met, partial, not-met, not-applicable, deferred]
       description: >
-        met = fully satisfied. partial = partly satisfied (notes
+        declared = the implementation maps this requirement. It does
+        not establish a verdict. met is retained for legacy reports.
+        partial = partly satisfied (notes
         explain gap). not-met = not satisfied. not-applicable =
         doesn't apply to this implementation. deferred = planned.
     evidence:
@@ -129,13 +131,13 @@ conformance_entry:
         reported via attestation. (`design` was retired in v0.10.0 — it
         spanned the whole ladder; its uses reclassify to structural at the
         strong end or honor-system at the weak end. See FB-001 / issue #16.)
-    violation_test:
-      type: string
+    violation_tests:
+      type: list[string]
       required: false
       description: >
-        Path to a test that introduces a known violation and verifies
+        Paths to tests that introduce a known violation and verify
         the enforcement mechanism catches it. Preferred proof for
-        enforcement claims above honor-system. Either violation_test
+        enforcement claims above honor-system. Either violation_tests
         or violation_evidence is required for claims above
         honor-system — without either, the enforcement level is
         unverified.
@@ -147,7 +149,7 @@ conformance_entry:
         feasible (structural or tooling-enforced enforcement), an
         explanation referencing the specific file(s) that constitute
         the enforcement. Must include at least one file path.
-        Accepted as alternative proof when violation_test is empty
+        Accepted as alternative proof when violation_tests is empty
         and enforcement_level is above honor-system. Not a
         substitute for trying harder — explore violation tests
         thoroughly before reaching for this field.
@@ -167,6 +169,14 @@ conformance_report:
       type: string
       required: true
       description: "Which spec version this report targets"
+    scope:
+      type: string
+      required: false
+      description: Must be declarations from 0.16.0 onward.
+    spec_sha256:
+      type: string
+      required: false
+      description: Digest of the rules, mandatory for declarations from 0.16.0.
     report_date:
       type: string
       required: true

@@ -16,14 +16,26 @@ sync-check is stable); the aggregator stamps the fetch date as report_date here.
 """
 
 import argparse
+import ast
+from collections import Counter
+from contextlib import contextmanager
 import datetime
 import json
 import os
+from pathlib import Path
+import re
 import sys
-import urllib.error
+import tarfile
+import tempfile
 import urllib.request
 
 import yaml
+
+if __package__:
+    from .schema import enum_values
+else:
+    from schema import enum_values
+
 
 # Registry: implementations that publish a machine-readable conformance report.
 # An implementation absent from this map keeps its hand-authored
@@ -56,27 +68,175 @@ def _text(value):
     return isinstance(value, str) and bool(value.strip())
 
 
+MANIFEST = Path(__file__).resolve().parents[1] / "spec/requirements.json"
+LEVELS = enum_values("enforcement_level")
+STATUSES = enum_values("status")
+VERDICTS = {"passed", "verdict", "verified", "met"}
+
+
+def declarations(version):
+    if not isinstance(version, str) or not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        raise ValueError("Invalid spec version")
+    return tuple(map(int, version.split("."))) >= (0, 16, 0)
+
+
+def parse_report(content):
+    """JSON normally keeps only the last copy of a repeated requirement."""
+    def unique(pairs):
+        data = dict(pairs)
+        if len(data) != len(pairs):
+            raise ValueError("Repeated key in publication")
+        return data
+    return json.loads(content, object_pairs_hook=unique)
+
+
+def resolves(root, anchor):
+    """Inspect source without executing commands supplied by the publisher."""
+    file, sep, symbol = anchor.partition("::")
+    path = (root / file).resolve()
+    if Path(file).is_absolute() or not path.is_relative_to(root.resolve()) or not path.is_file():
+        return False
+    if not sep:
+        return True
+    if not symbol:
+        return False
+    source = path.read_text(encoding="utf-8")
+    if path.suffix == ".py":
+        try:
+            nodes = ast.parse(source).body
+        except SyntaxError:
+            return False
+        for part in symbol.split("."):
+            node = next((n for n in nodes if isinstance(n, (ast.ClassDef, ast.FunctionDef,
+                         ast.AsyncFunctionDef)) and n.name == part), None)
+            if node is None:
+                return False
+            nodes = node.body
+        return isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    if path.suffix == ".go":
+        return bool(re.search(r"^func\s+(?:\([^)]*\)\s+)?" + re.escape(symbol) + r"\s*\(", source, re.M))
+    if path.suffix == ".rs":
+        return bool(re.search(r"^\s*(?:pub\s+)?(?:async\s+)?fn\s+" + re.escape(symbol) + r"\s*\(", source, re.M))
+    return False
+
+
 def validate_snapshot(impl, data):
-    """Apply the same identity and proof checks to fetched and committed reports."""
+    """Check the stored shape as well as a fresh projection."""
     if not isinstance(data, dict) or data.get("implementation") != impl:
         raise ValueError(f"{impl}.yaml: implementation must be {impl!r}")
     rows = data.get("requirements")
     if not isinstance(rows, dict) or not rows:
         raise ValueError(f"{impl}: expected a nonempty requirements table")
+    current = declarations(data.get("spec_version"))
+    if current and (VERDICTS.intersection(data) or data.get("scope") != "declarations" or
+                    not _text(data.get("spec_sha256")) or
+                    not re.fullmatch("[a-f0-9]{64}", data["spec_sha256"])):
+        raise ValueError(f"{impl}: expected declaration scope and spec digest")
+    allowed = {"declared"} if current else STATUSES - {"declared"}
     for rid, row in rows.items():
         if not isinstance(row, dict):
             raise ValueError(f"{impl} {rid}: expected a mapping")
-        if row.get("status") != "met":
+        status = row.get("status")
+        if not _text(status) or status not in allowed:
+            raise ValueError(f"{impl} {rid}: invalid status")
+        if not current and status != "met":
             continue
+        if current and VERDICTS.intersection(row):
+            raise ValueError(f"{impl} {rid}: unexpected verdict")
         if not _text(row.get("evidence")):
-            raise ValueError(f"{impl} {rid}: met requires nonempty evidence")
+            raise ValueError(f"{impl} {rid}: expected nonempty evidence")
         for key in ("tests", "violation_tests"):
             anchors = row.get(key, [])
             if not isinstance(anchors, list) or not all(map(_text, anchors)):
                 raise ValueError(f"{impl} {rid}: invalid {key}")
-        if not (row.get("tests") or row.get("violation_tests")
-                or _text(row.get("violation_evidence"))):
-            raise ValueError(f"{impl} {rid}: met requires a test or violation evidence")
+        if current and (not _text(row.get("enforcement_level")) or row["enforcement_level"] not in LEVELS):
+            raise ValueError(f"{impl} {rid}: invalid enforcement level")
+        if not (row.get("violation_tests") or _text(row.get("violation_evidence"))
+                or (not current and row.get("tests"))):
+            raise ValueError(f"{impl} {rid}: missing violation test or analysis")
+
+
+def validate_publication(impl, report):
+    """Check raw fields before projection can discard contradictions."""
+    if not isinstance(report, dict) or report.get("implementation") != impl:
+        raise ValueError(f"{impl}: wrong publisher")
+    rows, summary = report.get("requirements"), report.get("summary")
+    if not isinstance(rows, dict) or not rows or not isinstance(summary, dict):
+        raise ValueError(f"{impl}: missing requirements or totals")
+    current = declarations(report.get("spec_version"))
+    counts = Counter()
+    for rid, row in rows.items():
+        if not isinstance(row, dict) or not _text(row.get("status")):
+            raise ValueError(f"{impl} {rid}: malformed row")
+        for field in ("checks", "violation_tests"):
+            if not isinstance(row.get(field, []), list) or not all(map(_text, row.get(field, []))):
+                raise ValueError(f"{impl} {rid}: malformed {field}")
+        if row.get("violation_evidence") is not None and not _text(row["violation_evidence"]):
+            raise ValueError(f"{impl} {rid}: invalid violation evidence")
+        if current and VERDICTS.intersection(row):
+            raise ValueError(f"{impl} {rid}: unexpected verdict")
+        counts[row["status"]] += 1
+    key = "declared" if current else "met"
+    if current:
+        if VERDICTS.intersection(report) or VERDICTS.intersection(summary):
+            raise ValueError(f"{impl}: unexpected verdict")
+    elif summary.get("passed") is not (counts["met"] == len(rows)):
+        raise ValueError(f"{impl}: verdict disagrees with requirements")
+    expected = {"total": len(rows), key: counts[key], **counts}
+    for field in set(summary) | set(expected):
+        if field == "passed":
+            continue
+        if (field not in STATUSES | {"total"} or type(summary.get(field)) is not int
+                or summary[field] != expected.get(field, 0)):
+            raise ValueError(f"{impl}: incorrect count for {field}")
+    validate_snapshot(impl, report_to_conformance(report, None))
+
+
+def validate_sources(report, spec, root):
+    rows = report["requirements"]
+    ids = {item["id"] for item in spec["requirements"]}
+    if set(rows) != ids or len(ids) != len(spec["requirements"]):
+        raise ValueError("Requirement IDs differ")
+    if report["spec_version"] != spec["spec_version"] or report.get("spec_sha256") != spec["content_sha256"]:
+        raise ValueError("Spec version or digest differs")
+    for rid, row in rows.items():
+        checks = [check for check in row.get("checks", [])
+                  if re.match(r"^\S+\.(py|go|rs)::", check)]
+        for anchor in [*checks, *row.get("violation_tests", [])]:
+            if not resolves(root, anchor):
+                raise ValueError(f"{rid}: unresolved test {anchor}")
+
+
+@contextmanager
+def archive(impl, revision):
+    """Read the report and its references from one public repository archive."""
+    if impl not in PUBLISHED_REPORTS or not re.fullmatch(r"main|[0-9a-f]{40}", revision):
+        raise ValueError("Unregistered source")
+    ref = "refs/heads/main" if revision == "main" else revision
+    url = f"https://codeload.github.com/peiman/{impl}/tar.gz/{ref}"
+    with tempfile.TemporaryDirectory() as work:
+        with urllib.request.urlopen(url, timeout=60) as response:
+            path = Path(work) / "source.tar.gz"
+            path.write_bytes(response.read())
+        with tarfile.open(path) as source:
+            if revision != "main" and source.pax_headers.get("comment") != revision:
+                raise ValueError("Archive revision differs")
+            source.extractall(work, filter="data")
+        yield Path(work) / f"{impl}-{revision}"
+
+
+def validated_report(impl, source, stamp):
+    def checked(root, report):
+        validate_publication(impl, report)
+        if remote or declarations(report["spec_version"]):
+            validate_sources(report, json.loads(MANIFEST.read_text()), root)
+        return report_to_conformance(report, stamp)
+
+    remote = source == PUBLISHED_REPORTS.get(impl)
+    if remote:
+        with archive(impl, "main") as root:
+            return checked(root, fetch_report(str(root / "conformance-report.json")))
+    return checked(Path(source).parent, fetch_report(source))
 
 
 def fetch_report(source, timeout=10):
@@ -86,9 +246,9 @@ def fetch_report(source, timeout=10):
     """
     if "://" in source:
         with urllib.request.urlopen(source, timeout=timeout) as resp:  # noqa: S310
-            return json.loads(resp.read().decode("utf-8"))
+            return parse_report(resp.read())
     with open(source, "r") as f:
-        return json.load(f)
+        return parse_report(f.read())
 
 
 def report_to_conformance(report, report_date):
@@ -120,6 +280,7 @@ def report_to_conformance(report, report_date):
         "implementation": report["implementation"],
         "spec_version": report["spec_version"],
         "report_date": report_date,
+        **{k: report[k] for k in ("scope", "spec_sha256") if k in report},
         "requirements": requirements,
     }
 
@@ -182,13 +343,11 @@ def aggregate(conformance_dir, report_date, only_impl=None, registry=None):
         # existing conformance/<impl>.yaml untouched and does not abort the run
         # for the other implementations (graceful per-impl fallback).
         try:
-            report = fetch_report(source)
-            data = report_to_conformance(report, report_date)
-            validate_snapshot(impl, data)
+            data = validated_report(impl, source, report_date)
             out_path = os.path.join(conformance_dir, f"{impl}.yaml")
             write_conformance_file(out_path, data)
         except (
-            urllib.error.URLError, OSError, ValueError, KeyError, TypeError, AttributeError
+            tarfile.TarError, OSError, ValueError, KeyError, TypeError, AttributeError
         ) as exc:
             print(
                 f"⚠ {impl}: could not process report ({exc}); "
@@ -244,20 +403,15 @@ def check_drift(conformance_dir, registry=None):
     results = {}
     for impl, source in registry.items():
         out_path = os.path.join(conformance_dir, f"{impl}.yaml")
-        try:
-            report = fetch_report(source)
-        except (urllib.error.URLError, OSError, ValueError):
-            results[impl] = "unreachable"
-            continue
         exists = os.path.exists(out_path)
         committed = _read_committed(out_path) if exists else None
-        # Transform the FETCHED report; a failure here is a malformed report, not
-        # a local or reachability problem.
         try:
-            committed_date = committed.get("report_date", "") if committed else ""
-            fresh = report_to_conformance(report, committed_date)
-            validate_snapshot(impl, fresh)
-        except (KeyError, TypeError, AttributeError, ValueError):
+            stamp = committed.get("report_date", "") if committed else ""
+            fresh = validated_report(impl, source, stamp)
+        except (OSError, tarfile.TarError):
+            results[impl] = "unreachable"
+            continue
+        except (ValueError, KeyError, TypeError, AttributeError):
             results[impl] = "malformed"
             continue
         if not exists:

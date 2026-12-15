@@ -25,7 +25,7 @@ def test_conformance_requires_current_ids_and_proof():
     spec = {"spec_version": "1", "requirements": [{"id": "test"}]}
     row = {"status": "met", "evidence": "automation", "checks": ["test_cli"]}
     report = {"implementation": "ckeletin-go", "spec_version": "1", "requirements": {"test": row}}
-    assert health.conformance("go", report, spec)["status"] == "success"
+    assert health.conformance("go", report, spec)["status"] == "failure"
     for fields in ({"spec_version": "0"}, {"implementation": "wrong"},
                    {"requirements": {"another": row}},
                    {"requirements": {"test": dict(row, checks=[])}},

@@ -28,24 +28,23 @@ intake -> triage -> DECIDE -> implement -> verify
 3. **Decide** — `update` / `discuss` / `reject` (the branch above).
 4. **Implement** (if `update`) — edit the spec YAML under `spec/`, bump
    `spec_version`, regenerate `spec/requirements.json` (`task generate:requirements`), and record the change in `CHANGELOG.md`.
-5. **Verify** — every implementation re-runs conformance against the new spec.
-   The loop only closes when the consumers stay green.
+5. **Verify** the updated mappings and run the relevant consumer scenarios.
+   Record the gap if a check cannot establish a requirement. Keep human
+   review separate even when every executable check passes.
 
-The verify step is the teeth: a spec change that **breaks an implementation**
-must show up — it is the implementation pushing back on the spec. That is the
-whole point ("not master-slave, a learning system").
+## Enforcement
 
-## Enforcement (shipped here)
+Run `task check` and `task test`. The feedback check rejects undecided
+reports and incomplete declarations. Each consumer must publish every ID
+from the current manifest with the correct version and content digest.
+`task generate:conformance` refreshes the snapshots from source archives.
 
-This repo ships the register (`feedback/register.json`) and a zero-dependency CI
-gate (`scripts/check_feedback.py`, run by `task feedback:check` and on every PR
-via the spec-check workflow). It fails if any report is untriaged or undecided,
-or if any implementation no longer conforms to the **current** spec version —
-read from the real `conformance/*.yaml` aggregates. The source of truth is the
-register plus those conformance reports; no external tools are required.
-The consumer-conformance gate is intentionally strict — the spec's CI stays red until every implementation re-conforms, so the spec never quietly advances past its implementations.
+Changes to the report contract must keep the declaration and execution
+results separate. For a new observation, specify the revision, the check
+or review and any uncovered behavior. Add a negative test that removes or
+invalidates the evidence. See [family health](acceptance/README.md#qualification-and-family-health).
 
-A portable, language-agnostic reference of the same cycle (a shell `ci-check.sh`
+A separate example of the feedback cycle (a shell `ci-check.sh`
 plus a `muster` setup) lives in the muster example:
 
 > https://github.com/peiman/muster/tree/main/examples/ckeletin-feedback

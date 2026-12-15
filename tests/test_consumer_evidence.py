@@ -1,0 +1,266 @@
+"""A declaration and an observation answer different questions."""
+from copy import deepcopy
+from hashlib import sha256
+import json
+
+import pytest
+
+from scripts import family_health as health
+from scripts.aggregate_conformance import aggregate
+
+DIGEST = "b" * 64
+RID = "CKSPEC-TEST-005"
+MANIFEST = {"spec_version": "0.16.0", "content_sha256": DIGEST,
+            "requirements": [{"id": RID, "level": "MUST", "verification": "automated"}]}
+
+
+def publication(root):
+    (root / "case.py").write_text("def test_reject():\n    pass\n")
+    return {"implementation": "ckeletin-py", "spec_version": "0.16.0",
+            "scope": "declarations", "spec_sha256": DIGEST,
+            "summary": {"total": 1, "declared": 1, "partial": 0, "deferred": 0},
+            "requirements": {RID: {
+                "status": "declared", "checks": ["run"], "evidence": "test the proposed revision",
+                "enforcement_level": "test", "violation_tests": ["case.py::test_reject"]}}}
+
+
+@pytest.mark.parametrize("case", ["missing", "verdict", "count", "bool", "invalid", "no mechanism",
+                                  "no proof", "no symbol", "no file", "wrong digest", "blank",
+                                  "misleading status", "wrong type", "unknown", "bad scope", "empty summary"])
+def test_false_success_cases_do_not_replace_snapshot(tmp_path, case):
+    doc = publication(tmp_path)
+    row = doc["requirements"][RID]
+    if case == "missing":
+        del doc["summary"]
+    elif case == "verdict":
+        doc["summary"]["passed"] = False
+    elif case == "count":
+        doc["summary"]["declared"] = 0
+    elif case == "bool":
+        doc["summary"]["total"] = True
+    elif case == "invalid":
+        row["enforcement_level"] = "made-up"
+    elif case == "no mechanism":
+        del row["enforcement_level"]
+    elif case == "no proof":
+        row["violation_tests"] = []
+    elif case == "no symbol":
+        row["violation_tests"] = ["case.py::test_renamed"]
+    elif case == "no file":
+        row["violation_tests"] = ["missing.py::test_missing"]
+    elif case == "wrong digest":
+        doc["spec_sha256"] = "bad"
+    elif case == "blank":
+        row["evidence"] = " "
+    elif case == "misleading status":
+        row["status"] = "met"
+    elif case == "wrong type":
+        row["checks"] = "cmd"
+    elif case == "unknown":
+        row["status"] = []
+    elif case == "bad scope":
+        doc["scope"] = "verified"
+    else:
+        doc["summary"] = None
+    target = tmp_path / "ckeletin-py.yaml"
+    target.write_text("last good snapshot")
+    source = tmp_path / "report.json"
+    source.write_text(json.dumps(doc))
+    assert aggregate(str(tmp_path), "2026-12-15", registry={"ckeletin-py": str(source)}) == ([], ["ckeletin-py"])
+    assert target.read_text() == "last good snapshot"
+    assert health.conformance("py", doc, MANIFEST, tmp_path)["status"] == "failure"
+
+
+def test_current_source_is_not_a_passing_test(tmp_path):
+    doc = publication(tmp_path)
+    result = health.conformance("py", doc, MANIFEST, tmp_path)
+    assert result["status"] == "unverified"
+    assert result["counts"]["unverified"] == 1
+    assert "1/1 met" not in result["label"]
+    changed = deepcopy(doc)
+    changed["spec_sha256"] = "e" * 64
+    assert health.conformance("py", changed, MANIFEST, tmp_path)["status"] == "stale"
+    assert health.conformance("py", doc, MANIFEST)["status"] == "unknown"
+
+
+def test_review_can_approve_unchanged_text_but_cannot_follow_an_edit(tmp_path):
+    body = b"An unchanged draft\n"
+    path = tmp_path / "CHANGELOG.md"
+    path.write_bytes(body)
+    assert health.changelog_review(tmp_path)["status"] == "unverified"
+    proof = tmp_path / "changelog-review.json"
+    record = {"reviewer": "Example maintainer", "reviewed_on": "2026-12-15",
+              "reference": "review #12", "sha256": sha256(body).hexdigest()}
+    for key in record:
+        proof.write_text(json.dumps({k: v for k, v in record.items() if k != key}))
+        assert health.changelog_review(tmp_path)["status"] == "unverified"
+    proof.write_text(json.dumps(record))
+    assert health.changelog_review(tmp_path)["status"] == "reviewed"
+    path.write_bytes(body + b"More text")
+    assert health.changelog_review(tmp_path)["status"] == "unverified"
+    for broken in ("", "[]", "null", "{"):
+        proof.write_text(broken)
+        assert health.changelog_review(tmp_path)["status"] == "unverified"
+
+
+def test_legacy_summary_cannot_disagree_with_rows():
+    doc = {"implementation": "ckeletin-py", "spec_version": "0.15.0",
+           "requirements": {RID: {"status": "met", "checks": ["test"], "evidence": "check",
+                                 "violation_tests": ["file"], "enforcement_level": "test"}},
+           "summary": {"total": 1, "met": 1, "passed": False}}
+    spec = dict(MANIFEST, spec_version="0.15.0")
+    assert health.conformance("py", doc, spec)["status"] == "failure"
+
+def test_case_must_have_actually_run_once():
+    from scripts.consumer_cases import confirm
+    passed = '<testcase classname="acceptance.lifecycle" name="test_consumer[python]" />'
+    upgrade = '<testcase classname="acceptance.lifecycle" name="test_recorded_upgrade[python-release]" />'
+    confirm("python", f"<testsuite>{passed}{upgrade}</testsuite>")
+    for invalid in ("", passed * 2, passed.replace("python", "rust"), passed.replace("lifecycle", "elsewhere"),
+                    *(passed.replace("/>", f"><{state}/></testcase>") for state in ("skipped", "failure", "error"))):
+        with pytest.raises(ValueError):
+            confirm("python", f"<testsuite>{invalid}{upgrade}</testsuite>")
+
+
+def test_lifecycle_needs_specific_case_evidence(tmp_path):
+    doc = publication(tmp_path)
+    other = "CKSPEC-UPD-005"
+    spec = deepcopy(MANIFEST)
+    spec["requirements"].append(dict(spec["requirements"][0], id=other))
+    doc["requirements"][other] = doc["requirements"][RID]
+    doc["summary"].update(total=2, declared=2)
+    check = {"status": "success", "url": "https://example.com/job"}
+    for status in ("success", "skipped", "failure", "unknown"):
+        assessment = health.conformance("py", doc, spec, tmp_path, dict(check, status=status))
+        assert assessment["counts"]["verified"] == 0
+    check["cases_confirmed"] = True
+    assessment = health.conformance("py", doc, spec, tmp_path, check)
+    assert assessment["requirements"][other]["status"] == "verified"
+    assert assessment["requirements"][other]["url"] == check["url"]
+    assert assessment["requirements"][RID]["status"] == "partial"
+    assert assessment["by_level"]["MUST"]["partial"] == 1
+    assert assessment["status"] == "unverified"
+
+
+def test_repeated_id_is_rejected():
+    from scripts.aggregate_conformance import parse_report
+    with pytest.raises(ValueError):
+        parse_report('{"requirements": {"A": {}, "A": {}}}')
+
+
+def test_independent_history_observation(tmp_path):
+    from scripts.evidence import changelog
+    body = """# Changelog
+Semantic Versioning
+## [Unreleased]
+## [1.1.0] - 2024-02-29
+### Added
+- New operation.
+## [1.0.0] - 2024-01-31
+### Changed
+- Better feedback.
+
+[Unreleased]: https://github.com/peiman/ckeletin-py/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/peiman/ckeletin-py/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/peiman/ckeletin-py/releases/tag/v1.0.0
+"""
+    path = tmp_path / "CHANGELOG.md"
+    path.write_text(body)
+    result = changelog(tmp_path, "py")
+    for suffix in ("001", "003", "005", "007"):
+        assert result["CKSPEC-CL-" + suffix]["status"] == "verified"
+    assert result["CKSPEC-CL-004"]["status"] == "partial"
+    assert result["CKSPEC-CL-006"]["status"] == "unverified"
+    for old, new, rid in (("2024-02-29", "2025-02-29", "003"), ("2024-01-31", "2024-03-01", "002"),
+                          ("### Added", "### Gossip", "002"), ("## [Unreleased]", "", "005"),
+                          ("1.1.0...HEAD", "1.1.0...main", "007"), ("v1.0.0...", "v0.9.9...", "007"),
+                          ("2024-01-31", "01/31/2024", "003"), ("1.1.0]", "01.1.0]", "004")):
+        path.write_text(body.replace(old, new))
+        assert changelog(tmp_path, "py")["CKSPEC-CL-" + rid]["status"] == "failed"
+
+
+def test_native_boundary_and_consumer_credit_are_independent(tmp_path):
+    doc = publication(tmp_path)
+    spec = deepcopy(MANIFEST)
+    for rid in ("CKSPEC-TEST-002", "CKSPEC-OUT-002", "CKSPEC-AGENT-006"):
+        spec["requirements"].append(dict(spec["requirements"][0], id=rid))
+        doc["requirements"][rid] = doc["requirements"][RID]
+    doc["summary"].update(total=4, declared=4)
+    name = "Consumer (python)"
+    case = {"name": "Confirm lifecycle cases", "conclusion": "success"}
+    floor = {"name": "Check statement coverage boundary", "conclusion": "success"}
+    job = {"name": name, "run_id": 41, "run_attempt": 2, "id": 152,
+           "status": "completed", "conclusion": "success"}
+    for steps, credited in [([case], False), ([case, floor, floor], False),
+                            ([case, dict(floor, conclusion="skipped")], False), ([case, floor], True)]:
+        check = health.outcome([dict(job, steps=steps)], name, 41, 2)
+        results = health.conformance("py", doc, spec, tmp_path, check)["requirements"]
+        assert results["CKSPEC-TEST-002"]["status"] == ("partial" if credited else "unverified")
+        assert results["CKSPEC-OUT-002"]["status"] == "partial"
+        assert results["CKSPEC-AGENT-006"]["status"] == "partial"
+
+
+def test_current_aggregate_uses_the_same_manifest_and_source(tmp_path, monkeypatch):
+    from scripts import aggregate_conformance as aggregation
+    spec = tmp_path / "manifest.json"
+    spec.write_text(json.dumps(MANIFEST))
+    monkeypatch.setattr(aggregation, "MANIFEST", spec)
+    source = tmp_path / "publisher.json"
+    doc = publication(tmp_path)
+    registry = {"ckeletin-py": str(source)}
+    source.write_text(json.dumps(doc))
+    assert aggregate(str(tmp_path), "2026-12-15", registry=registry) == (["ckeletin-py"], [])
+    snapshot = tmp_path / "ckeletin-py.yaml"
+    saved = snapshot.read_bytes()
+    for field, value in [("checks", ["case.py::missing"]), ("violation_tests", ["../case.py"]),
+                         ("violation_tests", ["case.py::renamed"])]:
+        damaged = deepcopy(doc)
+        damaged["requirements"][RID][field] = value
+        source.write_text(json.dumps(damaged))
+        assert aggregation.check_drift(str(tmp_path), registry)["ckeletin-py"] == "malformed"
+        assert aggregate(str(tmp_path), "2026-12-16", registry=registry) == ([], ["ckeletin-py"])
+        assert snapshot.read_bytes() == saved
+
+
+def test_incomplete_mapping_cannot_receive_credit(tmp_path):
+    doc = publication(tmp_path)
+    doc["requirements"][RID]["status"] = "deferred"
+    doc["summary"].update(deferred=1, declared=0)
+    assert health.conformance("py", doc, MANIFEST, tmp_path)["status"] == "failure"
+
+
+def test_jobs_cannot_be_relabelled_with_a_different_pin():
+    from base64 import b64encode
+    revision = "a" * 40
+    job = {"head_sha": revision, "run_id": 45, "run_attempt": 2}
+    jobs = [job]
+    pins = {"go": {"next": "b" * 40}}
+
+    def fetch(path):
+        assert path == f"ckeletin/contents/acceptance/consumer/sources.json?ref={revision}"
+        return {"content": b64encode(json.dumps(pins).encode()).decode()}
+
+    assert health.source_jobs(jobs, 45, 2, pins, fetch) == jobs
+    for wrong in ({"go": {"next": "c" * 40}}, {}, None):
+        assert health.source_jobs(jobs, 45, 2, wrong, fetch) == []
+    assert health.source_jobs(jobs, 45, 1, pins, fetch) == []
+    assert health.source_jobs([job, dict(job, head_sha="d" * 40)], 45, 2, pins, fetch) == []
+    assert health.source_jobs(jobs, 45, 2, pins, lambda _: None) == []
+
+
+def test_inconsistent_extra_verdict_cannot_hide_behind_declared(tmp_path):
+    for key in ("passed", "verified", "verdict"):
+        doc = publication(tmp_path)
+        doc["requirements"][RID][key] = True
+        assert health.conformance("py", doc, MANIFEST, tmp_path)["status"] == "failure"
+
+
+def test_invalid_or_future_review_stays_unverified(tmp_path):
+    body = b"Unreleased\n"
+    (tmp_path / "CHANGELOG.md").write_bytes(body)
+    record = {"reviewer": "Alex", "reviewed_on": "2024-01-01",
+              "reference": "review #12", "sha256": sha256(body).hexdigest()}
+    for invalid in ({"reviewer": "\n"}, {"reference": {}}, {"reviewed_on": "2023-02-29"},
+                    {"reviewed_on": "2999-01-01"}, {"reviewed_on": "20240101"}):
+        (tmp_path / "changelog-review.json").write_text(json.dumps({**record, **invalid}))
+        assert health.changelog_review(tmp_path)["status"] == "unverified"

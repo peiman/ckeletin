@@ -169,6 +169,24 @@
       "status": "done",
       "decision": "update",
       "rationale": "Test the downstream CLI contract and the application checks when adopting the framework. Preserve a documented legacy envelope explicitly. Distinguish the automated historical compile checks from full application qualification."
+    },
+    {
+      "id": "FB-019",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-CL-006",
+      "summary": "Requiring edits rewards unnecessary changes to a correct draft.",
+      "status": "done",
+      "decision": "update",
+      "rationale": "Keep human review mandatory, accept unchanged text and identify the artifact reviewed."
+    },
+    {
+      "id": "FB-020",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-ENF-010",
+      "summary": "An inconsistent summary, an invented enforcement level and a missing test all produced a perfect family score.",
+      "status": "done",
+      "decision": "update",
+      "rationale": "Keep declarations deterministic. Check consistency before aggregation and report current observations separately."
     }
   ]
 }
