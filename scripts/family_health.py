@@ -47,11 +47,20 @@ def outcome(jobs, name, run, attempt):
     job = rows[0]
     state = job.get("conclusion") if job.get("status") == "completed" else job.get("status")
 
-    def confirmed(label):
+    def confirmed(label, conclusion="success"):
         matches = [step for step in job.get("steps", []) if step.get("name") == label]
-        return len(matches) == 1 and matches[0].get("conclusion") == "success"
+        return len(matches) == 1 and matches[0].get("conclusion") == conclusion
+
+    check = "Check infrastructure independence"
+    marker = "Record ARCH-005 violation"
+    infrastructure = "unverified"
+    if state == "success" and confirmed(check) and confirmed(marker, "skipped"):
+        infrastructure = "verified"
+    elif state == "failure" and confirmed(check, "failure") and confirmed(marker):
+        infrastructure = "failed"
 
     return {"status": state or "unknown", "url": f"{RUNS}/{run}/job/{int(job['id'])}",
+            "infrastructure": infrastructure,
             "cases_confirmed": confirmed("Confirm lifecycle cases"),
             "boundary_confirmed": confirmed("Check statement coverage boundary")}
 

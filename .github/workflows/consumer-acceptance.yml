@@ -85,6 +85,13 @@ jobs:
       - name: Check statement coverage boundary
         if: matrix.case == 'go' || matrix.case == 'python'
         run: python -m acceptance.coverage_boundary "${{ matrix.case }}"
+      - name: Check infrastructure independence
+        id: infrastructure
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: python -m acceptance.infrastructure "${{ matrix.case }}"
+      - name: Record ARCH-005 violation
+        if: failure() && steps.infrastructure.outputs.violation == 'true'
+        run: echo "The pinned source contains a forbidden dependency. See the path above."
 
   platform:
     name: Platform (${{ matrix.language }}, ${{ matrix.os }})

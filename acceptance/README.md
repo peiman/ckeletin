@@ -85,6 +85,26 @@ catalog and output. Go and Python exercise 849 and 850 covered statements
 out of 1,000. Pipeline inclusion and exclusions need separate evidence.
 Rust measures lines, leaving statement coverage unverified.
 
+### Infrastructure independence
+
+For [ARCH-005](../spec/01-architecture.yaml), the Linux jobs follow static
+local dependencies from infrastructure through any intermediate packages
+to business logic or commands. Run `python -m acceptance.infrastructure go`
+from the spec root, substituting `rust` or `python` for the other pins.
+
+| Implementation | Graph and layer boundaries |
+|---|---|
+| Go | `go list -tags=dev` with the project and framework packages. The architecture config identifies business, commands, infrastructure and shared output. Unclassified production packages block verification. |
+| Rust | Cargo metadata and the project's `[layers]` paths. Local dependency paths include renamed, build, development and target-specific dependencies. |
+| Python | Grimp, the import graph behind import-linter, follows imports from `framework` to `app.logic` and `app.commands`. |
+
+A forbidden path in the original source fails the rule. A clean graph earns
+credit only after the check detects both kinds of forbidden dependency
+in disposable copies. The job log names each edge. Tool errors, missing
+layers and missed controls leave the result unverified and fail the job.
+This tests the pinned source. Runtime loading, the wider direction rules
+in ARCH-002 and enforcement on implementation pull requests remain separate.
+
 ### Changelog review
 
 Before releasing, have a person read the final `CHANGELOG.md`. They may

@@ -114,6 +114,14 @@ def assess(lang, root, spec, lifecycle):
     if lang == "rust":
         observations["CKSPEC-TEST-002"] = finding(
             "unverified", "The Rust gate measures lines. The requirement specifies statements.")
+    if lifecycle and lifecycle.get("infrastructure") == "verified":
+        observations["CKSPEC-ARCH-005"] = finding(
+            "verified", "No static local dependency path from infrastructure to business or command "
+            "layers. Both injected dependencies were detected.", url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("infrastructure") == "failed":
+        observations["CKSPEC-ARCH-005"] = finding(
+            "failed", "Found a forbidden dependency in the pinned source. See the job for the path.",
+            url=lifecycle["url"])
     if lifecycle and lifecycle["status"] == "success" and lifecycle.get("cases_confirmed") is True:
         observations["CKSPEC-UPD-005"] = finding(
             "verified", "test_consumer exercised dirty files, replay, rejection and recovery.",
