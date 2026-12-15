@@ -130,6 +130,30 @@ all three reverse directions between crates. A clean run earns **partial**
 credit because it cannot show whether command code depends on the entry
 point inside that crate. A detected reverse dependency still fails the rule.
 
+### CLI framework isolation
+
+For [ARCH-003](../spec/01-architecture.yaml), run
+`python -m acceptance.cli_isolation go` from the spec root, or substitute
+`python` or `rust`. The check prints each observed parser import or Cargo
+dependency. It also follows local paths from business logic and shared
+services. Entry can reach the parser through commands. A direct parser
+import in a separately identifiable entry package fails the check.
+
+| Implementation | What the graph can establish |
+|---|---|
+| Go | The check looks for Cobra and pflag in `cmd`. The separate `.ckeletin/pkg/output` component registers flags and executes commands alongside JSON rendering. Seeing both libraries there limits the result to **partial**. A business or infrastructure package reaching them through that component fails. |
+| Rust | Cargo exposes clap dependencies in the CLI and its `.ckeletin/catalog-clap` adapter, including renamed and platform-specific dependencies. The CLI crate contains both entry and command code. Its graph can earn **partial** evidence. |
+| Python | The graph must locate argparse in commands. The check injects imports in the entry point, business logic, framework and public modules. Only a clean graph with all controls detected earns **verified** evidence. |
+
+The [probe](cli_isolation.py) names the parser libraries it recognizes.
+It checks static imports and local dependencies at the tested revisions.
+It cannot identify every possible parser or runtime import. Viper and
+figment provide configuration and are allowed. A missing expected parser,
+changed adapter, tool error or missed control blocks the job and leaves
+the result unverified. Only a forbidden path on the original source
+records a failure. The family report requires the matching result step
+from this workflow attempt.
+
 ### Changelog review
 
 Before releasing, have a person read the final `CHANGELOG.md`. They may

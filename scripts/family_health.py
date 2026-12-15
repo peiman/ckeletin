@@ -58,10 +58,22 @@ def outcome(jobs, name, run, attempt):
             return "failed"
         return "unverified"
 
+    full = "Record ARCH-003 verification"
+    partial = "Record ARCH-003 partial evidence"
+    scope = "unverified"
+    if confirmed(full) and confirmed(partial, "skipped"):
+        scope = "verified"
+    elif confirmed(partial) and confirmed(full, "skipped"):
+        scope = "partial"
+    isolation = architecture("Check CLI framework isolation", "Record ARCH-003 violation", scope)
+    if isolation == "failed" and not (confirmed(full, "skipped") and confirmed(partial, "skipped")):
+        isolation = "unverified"
+
     return {"status": state or "unknown", "url": f"{RUNS}/{run}/job/{int(job['id'])}",
             "infrastructure": architecture("Check infrastructure independence", "Record ARCH-005 violation"),
             "directed": architecture("Check directed dependencies", "Record ARCH-002 violation",
                                      "partial" if name == "Consumer (rust)" else "verified"),
+            "isolation": isolation,
             "cases_confirmed": confirmed("Confirm lifecycle cases"),
             "boundary_confirmed": confirmed("Check statement coverage boundary")}
 
