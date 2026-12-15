@@ -126,6 +126,22 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-ARCH-002"] = finding(
             "failed", "Found a reverse dependency in the pinned source. See the job for the path.",
             url=lifecycle["url"])
+    if lifecycle and lifecycle.get("isolation") == "verified" and lang == "py":
+        observations["CKSPEC-ARCH-003"] = finding(
+            "verified", "Only command modules import argparse in the static graph. The check detected "
+            "injected imports in entry, business, framework and public code.", url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("isolation") == "partial" and lang in {"go", "rust"}:
+        reason = {
+            "go": "Cobra and pflag appear in cmd and .ckeletin/pkg/output. The output component mixes "
+                  "CLI wiring and rendering. No path from business or the configured infrastructure component.",
+            "rust": "Cargo found clap in the CLI and catalog adapter. Domain and infrastructure have "
+                    "no local path to clap. The CLI crate combines entry and command code.",
+        }
+        observations["CKSPEC-ARCH-003"] = finding("partial", reason[lang], url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("isolation") == "failed":
+        observations["CKSPEC-ARCH-003"] = finding(
+            "failed", "Found a forbidden CLI framework dependency. See the job for the path.",
+            url=lifecycle["url"])
     if lifecycle and lifecycle.get("infrastructure") == "verified":
         observations["CKSPEC-ARCH-005"] = finding(
             "verified", "No static local dependency path from infrastructure to business or command "

@@ -1,6 +1,7 @@
 """Observe static dependencies on a clean pin, then exercise each forbidden direction."""
 import argparse
 from collections import deque
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -34,22 +35,39 @@ def path_to(graph, sources, targets):
     return []
 
 
-def violation(graph, layers, directions=INDEPENDENCE):
-    """Prefer a direct witness over an indirect consequence of the same edge."""
+def validate_layers(graph, layers, required):
     assigned = set()
-    for name in sorted({layer for pair in directions for layer in pair}):
+    for name in sorted(required):
         nodes = layers.get(name)
         if not nodes or not nodes <= graph.keys():
             raise ValueError(f"Missing layer or package: {name}")
         if assigned & nodes:
             raise ValueError("Overlapping layer definitions")
         assigned.update(nodes)
+
+
+def violation(graph, layers, directions=INDEPENDENCE):
+    """Prefer a direct witness over an indirect consequence of the same edge."""
+    validate_layers(graph, layers, {layer for pair in directions for layer in pair})
     paths = [path_to(graph, layers[a], layers[b]) for a, b in sorted(directions)]
     found = min(filter(bool, paths), key=len, default=[])
     if not found and directions == DIRECTED:
         if not path_to(graph, layers["entry"], layers["command"]):
             raise ValueError("No static path from the entry point to the command layer")
     return found
+
+
+@contextmanager
+def injected(path, addition):
+    original = path.read_bytes() if path.exists() else None
+    try:
+        path.write_bytes((original or b"") + addition.encode())
+        yield
+    finally:
+        if original is None:
+            path.unlink(missing_ok=True)
+        else:
+            path.write_bytes(original)
 
 
 def probe(read, controls, directions=INDEPENDENCE):
@@ -61,9 +79,7 @@ def probe(read, controls, directions=INDEPENDENCE):
     print(f"{rule} clean: " + ", ".join(f"{len(nodes)} {key}" for key, nodes in layers.items()))
     covered = set()
     for path, addition, origin, target in controls:
-        original = path.read_bytes() if path.exists() else None
-        try:
-            path.write_bytes((original or b"") + addition.encode())
+        with injected(path, addition):
             changed, mapping = read()
             detected = violation(changed, mapping, directions)
             if detected != [origin, target]:
@@ -71,17 +87,12 @@ def probe(read, controls, directions=INDEPENDENCE):
             covered.update((a, b) for a, b in directions
                            if origin in mapping[a] and target in mapping[b])
             print(f"{rule} detected: {origin} -> {target} ({addition.strip().splitlines()[-1]})")
-        finally:
-            if original is None:
-                path.unlink(missing_ok=True)
-            else:
-                path.write_bytes(original)
     if missing := directions - covered:
         raise ValueError(f"Missing controls for {sorted(missing)}")
     return []
 
 
-def go(source, directions=INDEPENDENCE):
+def go_reader(source):
     module = run(source, "go", "list", "-m").stdout.strip()
     components = yaml.safe_load((source / ".go-arch-lint.yml").read_text())["components"]
 
@@ -90,7 +101,7 @@ def go(source, directions=INDEPENDENCE):
         fmt = ('{{.ImportPath}}|{{join .Imports " "}}|{{join .IgnoredGoFiles " "}}|'
                '{{if .Error}}{{.Error.Err}}{{end}}{{range .DepsErrors}}|{{.Err}}{{end}}')
         rows = run(source, "go", "list", "-e", "-tags=dev", "-f", fmt, "./...", "./.ckeletin/pkg/...")
-        graph = {}
+        graph, external = {}, {}
         for line in rows.stdout.splitlines():
             name, imports, ignored, *errors = line.split("|")
             # The root is a program. Go still reports the import that caused the error.
@@ -98,9 +109,10 @@ def go(source, directions=INDEPENDENCE):
                               f'import "{module}" is a program, not an importable package'} or any(
                     not f.endswith("_test.go") for f in ignored.split()):
                 raise ValueError(f"Incomplete Go package: {line}")
-            graph[name.removeprefix(module + "/")] = {
-                dep.removeprefix(module + "/") for dep in imports.split()
-                if dep == module or dep.startswith(module + "/")}
+            package = name.removeprefix(module + "/")
+            local = {dep for dep in imports.split() if dep == module or dep.startswith(module + "/")}
+            graph[package] = {dep.removeprefix(module + "/") for dep in local}
+            external[package] = set(imports.split()) - local
 
         def layer(key):
             patterns = components[key]["in"]
@@ -112,14 +124,28 @@ def go(source, directions=INDEPENDENCE):
                     nodes.update(name for name in graph if name.startswith(root + "/"))
             return nodes
 
-        infra = layer("infrastructure") | layer("output")
+        infra, output = layer("infrastructure"), layer("output")
         business, commands = layer("business"), layer("commands")
         packages = {p for p in graph if p != module and not p.startswith("test/")}
-        unknown = packages - infra - business - commands - layer("presentation") - layer("public")
+        presentation, public = layer("presentation"), layer("public") & graph.keys()
+        unknown = packages - infra - output - business - commands - presentation - public
         if unknown:
             raise ValueError(f"Unclassified Go packages: {sorted(unknown)}")
         return graph, {"infrastructure": infra, "business": business, "command": commands,
-                       "entry": {module}}
+                       "entry": {module}, "output": output, "presentation": presentation,
+                       "public": public}, external
+
+    return module, read
+
+
+def go(source, directions=INDEPENDENCE):
+    module, packages = go_reader(source)
+
+    def read():
+        graph, layers, _ = packages()
+        # ARCH-002 and ARCH-005 also protect shared output from reverse dependencies.
+        layers["infrastructure"].update(layers.pop("output"))
+        return graph, layers
 
     origins = {"infrastructure": ("internal/xdg", ".ckeletin/pkg/catalog"),
                "business": ("internal/ping",), "command": ("cmd",)}
@@ -134,7 +160,7 @@ def go(source, directions=INDEPENDENCE):
     return probe(read, controls, directions)
 
 
-def rust(source, directions=INDEPENDENCE):
+def rust_reader(source):
     layers = tomllib.loads((source / "ckeletin-project.toml").read_text())["layers"]
 
     def local(path):
@@ -143,11 +169,19 @@ def rust(source, directions=INDEPENDENCE):
     def read():
         result = run(source, "cargo", "metadata", "--locked", "--format-version", "1", "--no-deps")
         # Paths survive dependency renames. Include build and target-specific declarations.
-        graph = {local(Path(pkg["manifest_path"]).parent): {
-            local(dep["path"]) for dep in pkg["dependencies"] if "path" in dep}
-            for pkg in json.loads(result.stdout)["packages"]}
+        graph, external = {}, {}
+        for pkg in json.loads(result.stdout)["packages"]:
+            name = local(Path(pkg["manifest_path"]).parent)
+            graph[name] = {local(dep["path"]) for dep in pkg["dependencies"] if "path" in dep}
+            external[name] = {dep["name"] for dep in pkg["dependencies"] if "path" not in dep}
         return graph, {"infrastructure": set(layers["infrastructure"]),
-                       "business": set(layers["domain"]), "command": set(layers["cli"])}
+                       "business": set(layers["domain"]), "command": set(layers["cli"])}, external
+
+    return read
+
+
+def rust(source, directions=INDEPENDENCE):
+    read = rust_reader(source)
 
     names = {"infrastructure": "infrastructure", "business": "domain", "command": "cli"}
     controls = []
@@ -156,10 +190,10 @@ def rust(source, directions=INDEPENDENCE):
         addition = ("\n[target.'cfg(unix)'.dependencies]\n"
                     f'upper = {{ path = "../{name}", package = "{name}" }}\n')
         controls.append((source / origin / "Cargo.toml", addition, origin, f"crates/{name}"))
-    return probe(read, controls, directions)
+    return probe(lambda: read()[:2], controls, directions)
 
 
-def python(source, directions=INDEPENDENCE):
+def python_reader(source):
     run(source, python_cli.python(), "-m", "venv", ".venv")
     interpreter = python_cli.build(source)[0]
     run(source, interpreter, "-m", "pip", "install", "-q", "-r", "requirements.txt")
@@ -174,10 +208,11 @@ print(json.dumps({m: sorted(g.find_modules_directly_imported_by(m)) for m in g.m
         # With python -m app the bare __main__ alias also names the application entry.
         modules = json.loads(result.stdout)
         local = {m for m in modules if m.split(".")[0] in ("app", "framework")}
-        graph = {}
+        graph, external = {}, {}
         for name in local:
             edges = {"app.__main__" if dep == "__main__" else dep for dep in modules[name]}
             graph[name] = edges & local
+            external[name] = edges - local
             if "." in name:
                 graph[name].add(name.rsplit(".", 1)[0])  # package initialization
 
@@ -185,7 +220,14 @@ print(json.dumps({m: sorted(g.find_modules_directly_imported_by(m)) for m in g.m
             return {name for name in graph if name == root or name.startswith(root + ".")}
 
         return graph, {"infrastructure": layer("framework"), "business": layer("app.logic"),
-                       "command": layer("app.commands"), "entry": {"app.__main__"}}
+                       "command": layer("app.commands"), "entry": {"app.__main__"},
+                       "public": layer("app.public")}, external
+
+    return read
+
+
+def python(source, directions=INDEPENDENCE):
+    read = python_reader(source)
 
     names = {"infrastructure": "framework", "business": "app.logic",
              "command": "app.commands", "entry": "app.__main__"}
@@ -196,7 +238,7 @@ print(json.dumps({m: sorted(g.find_modules_directly_imported_by(m)) for m in g.m
         controls.append((path, f"import {target}\n", f"{origin}.archprobe", target))
         if upper == "entry":
             controls.append((path, "from __main__ import entry\n", f"{origin}.archprobe", target))
-    return probe(read, controls, directions)
+    return probe(lambda: read()[:2], controls, directions)
 
 
 def check(language, work, directed=False):

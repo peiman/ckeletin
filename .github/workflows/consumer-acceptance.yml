@@ -101,6 +101,21 @@ jobs:
       - name: Record ARCH-002 violation
         if: failure() && steps.directed.outputs.arch002 == 'failed'
         run: echo "The pinned source contains a reverse dependency. See the path above."
+      - name: Check CLI framework isolation
+        id: isolation
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: |
+          python -m acceptance.cli_isolation "${{ matrix.case }}"
+          grep -Ex 'arch003=(partial|verified)' "$GITHUB_OUTPUT"
+      - name: Record ARCH-003 verification
+        if: steps.isolation.outputs.arch003 == 'verified'
+        run: echo "Only the command layer imports the observed CLI framework."
+      - name: Record ARCH-003 partial evidence
+        if: steps.isolation.outputs.arch003 == 'partial'
+        run: echo "The graph cannot fully isolate command code. See the observed imports above."
+      - name: Record ARCH-003 violation
+        if: failure() && steps.isolation.outputs.arch003 == 'failed'
+        run: echo "The pinned source exposes the CLI framework outside the command boundary. See the path above."
 
   platform:
     name: Platform (${{ matrix.language }}, ${{ matrix.os }})
