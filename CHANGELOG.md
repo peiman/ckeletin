@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- The Rust consumer suite adds commands to either the released binary layout or a separate command library. Both routes run the same application checks.
+
 - [CL-006](spec/06-changelog.yaml) requires human review of the final changelog before release. Anyone can draft it, and the reviewer can approve it unchanged. An edit after review requires fresh review.
 - [ENF-010](spec/02-enforcement.yaml) separates published declarations from observed results. Consumers of the 0.16.0 report should read `scope`, `spec_sha256` and `summary.declared`. The old `summary.met` and `summary.passed` fields no longer describe the publication.
 
