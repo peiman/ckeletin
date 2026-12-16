@@ -202,6 +202,39 @@ leak flags OUT-001. A shadow mismatch flags OUT-004. An unfamiliar warning,
 a changed fixture or a build failure stops the check without assigning a
 violation. A passing lifecycle test alone earns no OUT-001 credit.
 
+### Machine-readable output
+
+Run `task test:consumers -- -k machine_mode` or, for one generated project,
+`python -m acceptance.machine rust`. The [OUT-002 check](machine.py) reads
+the command catalog and compares its executable paths with explicit test
+cases. A missing, duplicate or unfamiliar command stops the check. The
+runner never turns an arbitrary catalog entry into a shell command.
+
+Every demo includes `catalog`, `customer add`, `customer list`,
+`customer validate` and `invoice validate`. The commands that accept an ID
+run with both a valid ID and a rejected one. A rejected ID must exit 42.
+
+| Demo | Additional JSON commands | Special handling |
+| --- | --- | --- |
+| Go | `ping`, `docs config`, `config validate` | Check the declared `completion` exception and inspect the Bash artifact without executing it. |
+| Rust | `ping`, `version` | Use the environment prefix assigned by the initializer. |
+| Python | `hello`, `version`, `check`, `conform`, `release`, `update` | The release gate only reports its local subject. The updater runs a dry run against a disposable checkout. |
+
+The check requires one JSON result and compares its status with the actual
+process exit. It rebuilds each demo with text and JSON defaults. With both
+a successful list and a failing validation, it checks the default, file,
+environment and explicit flag individually and in conflict. A malformed
+configuration file exercises the error path with a known environment
+preference and with explicit flags in both directions.
+
+Verification covers these catalog paths at the tested revisions. It does
+not certify every argument combination or application built from the
+scaffolds. Pre-command parser exits follow the [parser boundary](../spec/04-output.yaml).
+A new diagnostic on stderr stops the check for investigation. Silence in
+machine mode is a SHOULD. A build failure or an unexpected fixture response
+leaves OUT-002 unverified. A demonstrated mode, status or exit violation
+marks it failed. Envelope schema coverage is tracked separately under OUT-003.
+
 ### Shadow logging
 
 For [CKSPEC-OUT-004](../spec/04-output.yaml), the Linux consumer job runs the
@@ -309,7 +342,7 @@ reproduce a run locally from the spec directory, use the full commit ID.
 python -m acceptance.candidate peiman/ckeletin-go "$HEAD_SHA" /path/to/ckeletin-go
 ```
 
-The full candidate suite includes build identity, stream separation and shadow logging. Native mode only runs the
+The full candidate suite includes build identity, stream separation, machine mode and shadow logging. Native mode only runs the
 platform demo. Upstream workflows select the action by commit. Applications do
 not need to run the family matrix.
 

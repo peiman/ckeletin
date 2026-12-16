@@ -43,7 +43,8 @@ def check_demo(project, program):
         assert invalid["command"] == f"{name} validate"
 
 
-def prepare(work, language, adapter, revision, *, project_tests=True):
+def initialize(work, language, adapter, revision):
+    """Create the disposable checkout without assuming any command works."""
     original = unpack(work, language, revision)
     upstream = work / "upstream"
     shutil.copytree(original, upstream)
@@ -57,6 +58,11 @@ def prepare(work, language, adapter, revision, *, project_tests=True):
         seed(project)
         adapter.init(project)
         git(project, "remote", "add", "ckeletin-upstream", str(upstream))
+    return project, upstream
+
+
+def prepare(work, language, adapter, revision, *, project_tests=True):
+    project, upstream = initialize(work, language, adapter, revision)
     program = adapter.build(project)
     catalog = cli(project, program, "--output", "json", "catalog")
     assert catalog["data"]["name"] == "demo"

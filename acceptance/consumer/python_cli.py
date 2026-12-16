@@ -52,6 +52,7 @@ def customize(project):
             nested = command_parser.add_subparsers(dest="action", required=True)
             for name in command.children:
                 child = nested.add_parser(name)
+                child.set_defaults(_command_path=f"{command.name} {name}")
                 if name != "list":
                     child.add_argument("id")
         for flag in command.flags:""",
@@ -63,6 +64,36 @@ def customize(project):
     )
     with (project / "ckeletin-project.toml").open("a") as out:
         out.write('"app.output_format" = "json"\n')
+
+    # The scaffold tests now run against a nested CLI with a JSON default.
+    tests = project / "tests"
+    replace(tests / "test_version.py", '"app", "version"]', '"app", "--output", "text", "version"]')
+    replace(
+        tests / "test_probe.py",
+        '        self.assertEqual(proc.stdout, "hello\\n")',
+        '''        import json
+        self.assertEqual(json.loads(proc.stdout)["data"]["message"], "hello")''',
+    )
+    replace(
+        tests / "test_catalog.py",
+        '            if command.name == "update":',
+        '''            if command.children:
+                with tempfile.TemporaryDirectory() as tmp:
+                    for child in command.children:
+                        args = [] if child == "list" else ["123"]
+                        proc = run(
+                            [sys.executable, "-m", "app", "--output", "json", command.name, child, *args],
+                            Path(tmp), {**env, "PYTHONPATH": str(ROOT)},
+                        )
+                        self.assertEqual(proc.returncode, 0, proc.stderr)
+                        body = json.loads(proc.stdout)
+                        self.assertEqual(body["command"], f"{command.name} {child}")
+                        self.assertEqual(body["status"], "success")
+                        self.assertIsNone(body["error"])
+                        self.assertIsNotNone(body["data"])
+                continue
+            if command.name == "update":''',
+    )
 
 
 def update(project, upstream, mode):

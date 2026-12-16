@@ -196,7 +196,7 @@ def test_native_boundary_and_consumer_credit_are_independent(tmp_path):
         check = health.outcome([dict(job, steps=steps)], name, 41, 2)
         results = health.conformance("py", doc, spec, tmp_path, check)["requirements"]
         assert results["CKSPEC-TEST-002"]["status"] == ("partial" if credited else "unverified")
-        assert results["CKSPEC-OUT-002"]["status"] == "partial"
+        assert results["CKSPEC-OUT-002"]["status"] == "unverified"
         assert results["CKSPEC-AGENT-006"]["status"] == "partial"
 
 
@@ -267,6 +267,7 @@ def test_invalid_or_future_review_stays_unverified(tmp_path):
 
 
 @pytest.mark.parametrize("rule,step,credit", [
+    ("OUT-002", "Check generated machine mode", "verified"),
     ("OUT-006", "Check generated build identity", "verified"),
     ("OUT-001", "Check generated streams and shadow logging", "partial"),
     ("OUT-004", "Check generated streams and shadow logging", "partial"),
