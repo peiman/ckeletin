@@ -173,11 +173,40 @@ the result unverified. Only a forbidden path on the original source
 records a failure. The family report requires the matching result step
 from this workflow attempt.
 
+### Three-stream output separation
+
+For [CKSPEC-OUT-001](../spec/04-output.yaml), the [stream checks](streams.py)
+read each generated CLI’s catalog and select the disposable demo’s four
+record commands. A missing or duplicate path stops the check. Catalog
+discovery alone never authorizes running an arbitrary command.
+
+| Command | Success | Exit 42 |
+| --- | --- | --- |
+| `customer list` | Read the seeded customer | — |
+| `customer add` | Add `456` | Reject `bad` |
+| `customer validate` | Accept `456` | Reject `bad` |
+| `invoice validate` | Accept `456` | Reject `bad` |
+
+Each CLI runs the seven cases in text and JSON. The fixture defines what
+belongs on each stream independently of the audit log. Text successes go
+to stdout. Text errors go to stderr with empty stdout. Each JSON invocation
+returns a single result on stdout, including failures. These demo cases
+expect quiet stderr in JSON mode. Rust’s first-run notice in text mode must
+reach stderr and match its own audit event. The [shadow check](shadow.py)
+then compares each result with a fresh audit file.
+
+Run `task test:consumers -- -k shadow_logging` and look for `OUT-001`.
+The shared run gives **partial** evidence for the sampled commands. Other
+commands and optional diagnostics remain unverified. A demonstrated stream
+leak flags OUT-001. A shadow mismatch flags OUT-004. An unfamiliar warning,
+a changed fixture or a build failure stops the check without assigning a
+violation. A passing lifecycle test alone earns no OUT-001 credit.
+
 ### Shadow logging
 
 For [CKSPEC-OUT-004](../spec/04-output.yaml), the Linux consumer job runs the
-generated application in text and JSON modes. It checks a persisted customer
-list, a validation error with exit 42 and the command catalog. Each invocation
+generated application in text and JSON modes. It checks the record commands
+above and the command catalog. Each invocation
 gets a fresh audit destination. The check compares the displayed data, command,
 error details and outcome with timestamped, levelled records. It reassembles
 long Go results at UTF-8 byte offsets and checks Rust’s first-run notice.
@@ -280,7 +309,7 @@ reproduce a run locally from the spec directory, use the full commit ID.
 python -m acceptance.candidate peiman/ckeletin-go "$HEAD_SHA" /path/to/ckeletin-go
 ```
 
-The full candidate suite includes build identity and shadow logging. Native mode only runs the
+The full candidate suite includes build identity, stream separation and shadow logging. Native mode only runs the
 platform demo. Upstream workflows select the action by commit. Applications do
 not need to run the family matrix.
 
