@@ -271,7 +271,7 @@ def test_invalid_or_future_review_stays_unverified(tmp_path):
     ("OUT-002", "Check generated machine mode", "verified"),
     ("OUT-006", "Check generated build identity", "verified"),
     ("OUT-001", "Check generated streams and shadow logging", "partial"),
-    ("OUT-004", "Check generated streams and shadow logging", "partial"),
+    ("OUT-004", "Check generated streams and shadow logging", "verified"),
 ])
 def test_output_credit_needs_a_unique_observation_and_violation_marker(tmp_path, rule, step, credit):
     doc = publication(tmp_path)
@@ -293,6 +293,9 @@ def test_output_credit_needs_a_unique_observation_and_violation_marker(tmp_path,
         ("failure", [failed, marker], "unverified"),
         ("failure", [failed, dict(marker, conclusion="success")], "failed"),
     ]:
+        if rule == "OUT-004":
+            steps.append({"name": "Record OUT-004 verification",
+                          "conclusion": "success" if result == "success" else "skipped"})
         if rule == "OUT-002":
             steps.append({"name": "Record OUT-003 violation", "conclusion": "skipped"})
         if rule in {"OUT-001", "OUT-004"}:
@@ -350,3 +353,16 @@ def test_envelope_credit_requires_consistent_markers_in_the_same_attempt(tmp_pat
             assert check["machine"] == "unverified"
         duplicate = dict(current, steps=[*steps, steps[2]])
         assert health.outcome([duplicate, dict(current, run_attempt=1)], name, 41, 2)["envelope"] == "unverified"
+
+
+def test_sampled_or_ambiguous_jobs_cannot_verify_the_shadow_catalog():
+    name = "Consumer (go)"
+    job = {"name": name, "run_id": 41, "run_attempt": 2, "id": 152, "status": "completed", "conclusion": "success"}
+    case = {"name": "Check generated streams and shadow logging", "conclusion": "success"}
+    markers = [{"name": f"Record {rule} violation", "conclusion": "skipped"} for rule in ("OUT-001", "OUT-004")]
+    full = {"name": "Record OUT-004 verification", "conclusion": "success"}
+    prior = dict(job, run_attempt=1, steps=[case, *markers, full])
+    for extra in ([], [full, full], [dict(full, conclusion="skipped")]):
+        check = health.outcome([prior, dict(job, steps=[case, *markers, *extra])], name, 41, 2)
+        assert check["shadow"] == "unverified"
+        assert check["streams"] == "partial"

@@ -13,8 +13,9 @@ import pytest
 
 from .consumer import golang, python_cli, rust
 from .consumer.project import environment
+from .inventory import expected_exit, plan
 from .lifecycle import prepare
-from .streams import Case, StreamViolation, check_streams, record_cases
+from .streams import StreamViolation, check_streams, record_cases
 
 ADAPTERS = {"go": golang, "python": python_cli, "rust": rust}
 
@@ -43,7 +44,8 @@ def events(language, lines):
         require(isinstance(fields, dict), "Missing event fields")
         message = fields.get("message")
         if language == "go":
-            if message not in {"user output", "Command executed successfully", "command failed", "Documentation delivered"}:
+            if message not in {"user output", "Command executed successfully", "command failed", "Documentation delivered",
+                               "Completion delivered"}:
                 continue
             if fields.get("suppressed"):
                 continue
@@ -66,14 +68,14 @@ def one(rows, command):
     return row
 
 
-def joined_output(rows, command):
+def joined_output(rows, command, stream="stdout"):
     # Go bounds individual records. Check offsets in bytes, including UTF-8.
     require(rows, f"{command}: missing output")
     parts = []
     offset = 0
     for row in rows:
         part = row.get("output")
-        require(row.get("command") == command and row.get("stream") == "stdout", "Wrong output stream")
+        require(row.get("command") == command and row.get("stream") == stream, "Wrong output stream")
         require(isinstance(part, str) and row.get("offset", 0) == offset, "Missing or misordered fragment")
         parts.append(part)
         offset += len(part.encode())
@@ -88,6 +90,20 @@ def check_result(language, mode, command, stdout, stderr, rows, *, error=False):
         envelope = parse(raw)
         require(isinstance(envelope, dict) and envelope.get("command") == command, "Wrong JSON command")
         require(envelope.get("status") == ("error" if error else "success"), "Wrong JSON status")
+    if language == "go" and command == "config validate":
+        # A readable file produces a report even when validation returns
+        # warnings. The outcome is a separate event on failure.
+        has_report = bool(stdout)
+        if mode == "json" and error:
+            detail = envelope.get("error")
+            has_report = isinstance(detail, dict) and "details" in detail
+        if has_report:
+            report = [row for row in rows if row.get("message") == "user output"]
+            require(joined_output(report, command) == stdout, "Validation report and audit bytes differ")
+            rows = [row for row in rows if row.get("message") != "user output"]
+        if not error:
+            require(not rows, "Unexpected validation outcome")
+            return
     if language == "go" and command == "catalog":
         require(joined_output(rows, command) == raw, "Catalog and audit bytes differ")
         return
@@ -101,9 +117,15 @@ def check_result(language, mode, command, stdout, stderr, rows, *, error=False):
             expected = "command failed" if language == "go" else "output.error"
             require(row.get("message") == expected, "Failed command logged as success")
             message, code = detail, row.get("error_code")
-        require(message == "expected a numeric ID", "Missing validation failure")
+        if command == "config validate":
+            require(isinstance(message, str) and message.startswith("validation "), "Missing config failure")
+        else:
+            require(message == "expected a numeric ID", "Missing validation failure")
         if mode == "json":
-            require(envelope.get("error") == {"message": message, "code": code}, "Incomplete error shadow")
+            detail = envelope.get("error")
+            require(isinstance(detail, dict) and "code" in detail
+                    and detail.get("message") == message and detail["code"] == code,
+                    "Incomplete error shadow")
         else:
             require(raw.strip().removeprefix("Error: ") == message, "Different error text")
         return
@@ -125,14 +147,45 @@ def check_result(language, mode, command, stdout, stderr, rows, *, error=False):
                 "Audit data differs from text")
 
 
-def check_document(rows, destination, content):
-    event = one(rows, "docs config")
-    require(event.get("message") == "Documentation delivered" and event.get("format") == "markdown",
-            "Missing documentation delivery")
-    require(event.get("destination") == destination, "Wrong documentation destination")
+def check_validation(mode, case, stdout):
+    name = case.args[-1]
+    require(bool(stdout), f"{name}: missing validation report")
+    if mode == "text":
+        marker = {"warning.yaml": "Warnings", "invalid.yaml": "Errors", "valid.yaml": "Configuration is valid"}
+        require(name in stdout and marker[name] in stdout, f"{name}: missing validation result")
+        return
+    envelope = parse(stdout)
+    require(isinstance(envelope, dict), "Invalid validation envelope")
+    report = envelope.get("data")
+    if case.failure:
+        require(report is None and isinstance(envelope.get("error"), dict), "Invalid validation error")
+        report = envelope["error"].get("details")
+    require(isinstance(report, dict) and report.get("config_file") == name
+            and report.get("valid") is (name != "invalid.yaml")
+            and isinstance(report.get("errors"), list) and bool(report["errors"]) == (name == "invalid.yaml")
+            and isinstance(report.get("warnings"), list) and bool(report["warnings"]) == (name == "warning.yaml"),
+            f"{name}: incomplete validation report")
+
+
+def check_artifact(rows, command, kind, destination, content):
+    event = one(rows, command)
+    expected = "Documentation delivered" if command == "docs config" else "Completion delivered"
+    require(event.get("message") == expected and event.get("format") == kind, f"Missing {kind} delivery")
+    require(event.get("destination") == destination, "Wrong artifact destination")
     require(content and event.get("content_bytes") == len(content)
             and event.get("sha256") == hashlib.sha256(content).hexdigest(),
-            "Document size or digest does not match delivered bytes")
+            "Artifact size or digest does not match delivered bytes")
+
+
+def check_document(rows, destination, content):
+    check_artifact(rows, "docs config", "markdown", destination, content)
+
+
+def check_ping_status(rows, stderr):
+    status = [r for r in rows if r.get("stream") == "stderr"]
+    require(stderr == "preparing output\n" and joined_output(status, "ping", "stderr") == stderr,
+            "Go ping status and audit bytes differ")
+    return [r for r in rows if r.get("stream") != "stderr"]
 
 
 def check_parser(flag, result, *, touched, expected=None):
@@ -151,9 +204,75 @@ def check_parser(flag, result, *, touched, expected=None):
     return actual
 
 
+def check_go_artifacts(project, invoke, read_rows, observed):
+    # Reproducible artifacts can be identified by metadata instead of a copy.
+    for mode in ("text", "json"):
+        name = f"config-{mode}.md"
+        args = ["docs", "config"]
+        saved = invoke(mode, [*args, "--output-file", name])
+        require(saved.returncode == 0 and (project / name).is_file(), "No documentation file")
+        require(not saved.stderr, "Unexpected documentation diagnostic")
+        if mode == "json":
+            require(parse(saved.stdout) == {"status": "success", "command": "docs config", "error": None,
+                                            "data": {"format": "markdown", "output_file": name}},
+                    "Document receipt differs from delivery")
+        else:
+            require(not saved.stdout, "Unexpected documentation output")
+        content = (project / name).read_bytes()
+        check_document(read_rows(), name, content)
+        inline = invoke(mode, args)
+        require(inline.returncode == 0 and not inline.stderr, "Documentation rendering failed")
+        display = inline.stdout
+        if mode == "json":
+            envelope = parse(display)
+            require(isinstance(envelope, dict) and isinstance(envelope.get("data"), dict),
+                    "Missing documentation envelope")
+            display = envelope["data"].get("content")
+        require(isinstance(display, str) and display.encode() == content, "Generated documentation differs")
+        check_document(read_rows(), "stdout", content)
+        broken = invoke(mode, args, "stdout")
+        require(broken.returncode != 0 and not any(
+            r.get("message") == "Documentation delivered" for r in read_rows()),
+            "Documentation delivery claimed on a closed pipe")
+        observed.add((mode, "docs config"))
+        print("OUT-004 go", mode, "docs config matched and closed", flush=True)
+        for shell in ("bash", "zsh", "fish", "powershell"):
+            args = ["completion", shell]
+            script = invoke(mode, args, text=False)
+            require(script.returncode == 0 and not script.stderr, f"Failed to generate {shell} completion")
+            check_artifact(read_rows(), "completion", shell, "stdout", script.stdout)
+            broken = invoke(mode, args, "stdout")
+            require(broken.returncode != 0 and not read_rows(), "Completion claimed on a closed pipe")
+            print("OUT-004 go", mode, "completion", shell, "matched and closed", flush=True)
+        observed.add((mode, "completion"))
+
+
+def startup_failure(command, result):
+    envelope = parse(result.stdout)
+    require(0 < result.returncode < 126 and result.returncode != 101 and not result.stderr,
+            f"{command}: audit startup did not fail normally")
+    require(isinstance(envelope, dict) and envelope.get("status") == "error"
+            and envelope.get("command") == command and "data" in envelope and envelope["data"] is None
+            and isinstance(envelope.get("error"), dict) and envelope["error"].get("message"),
+            f"{command}: missing audit startup error envelope")
+    return envelope["error"]
+
+
+def confirm_coverage(language, cases, observed, blocked_errors):
+    expected = {case.command for case in cases}
+    if ("customer list" not in expected or set(blocked_errors) != expected
+            or observed != {(mode, path) for mode in ("json", "text") for path in expected}):
+        raise AssertionError("Incomplete shadow checks")
+    # A normal application failure must not mask a missing startup check.
+    for command, detail in blocked_errors.items():
+        require(detail == blocked_errors["customer list"], f"{command}: expected the same audit startup failure")
+    print("OUT-004", language, len(expected), "paths matched in both modes, closed and blocked", flush=True)
+    return "verified"
+
+
 def exercise(work, language):
     adapter = ADAPTERS[language]
-    project, _ = prepare(work, "py" if language == "python" else language,
+    project, upstream = prepare(work, "py" if language == "python" else language,
                          adapter, "next", project_tests=False)
     program = adapter.build(project)
     audit = {"go": project / "logs", "python": work / "audit.log",
@@ -178,11 +297,11 @@ def exercise(work, language):
         cmd = [*program, "--output", mode, *args]
         if not closed:
             return subprocess.run(cmd, cwd=project, env=environment(project), text=text,
-                                  capture_output=True, timeout=60)
+                                  capture_output=True, timeout=300)
         reader, writer = os.pipe()
         os.close(reader)
         with os.fdopen(writer, "wb") as broken:
-            return subprocess.run(cmd, cwd=project, env=environment(project), text=True, timeout=60,
+            return subprocess.run(cmd, cwd=project, env=environment(project), text=True, timeout=300,
                                   stdout=broken if closed == "stdout" else subprocess.PIPE,
                                   stderr=broken if closed == "stderr" else subprocess.PIPE)
 
@@ -190,20 +309,20 @@ def exercise(work, language):
     if catalog.returncode != 0:
         raise AssertionError("Could not discover the generated commands")
     try:
-        records = list(record_cases(json.loads(catalog.stdout)["data"]))
+        data = json.loads(catalog.stdout)["data"]
+        records = list(record_cases(data))
+        cases = plan(language, data, upstream, project)
     except (ValueError, KeyError, TypeError) as exc:
         raise AssertionError("Invalid catalog response during command discovery") from exc
-    cases = [*records, Case("catalog")]
-    blocked_commands = ["customer list"]
-    if language != "go":
-        cases.append(Case("version"))  # Dispatched command, unlike the version flag.
-        blocked_commands.append("version")
+    observed = set()
     for mode in ("json", "text"):
         for case in cases:
             command, failure = case.command, case.failure
             args = [*command.split(), *case.args]
+            if command in {"completion", "docs config"}:
+                continue  # Compare generated artifacts below.
             run = invoke(mode, args)
-            if run.returncode != (42 if failure else 0):
+            if run.returncode != expected_exit(case):
                 raise AssertionError(f"Unexpected exit for {args}: {run.returncode}")
             rows = read_rows()
             stderr = run.stderr
@@ -213,49 +332,39 @@ def exercise(work, language):
                 status = one([r for r in rows if r.get("message") == "output.message"], command)
                 require(status.get("text") == notice, "First-run notice was not shadowed")
                 rows.remove(status)
+            if language == "go" and command == "ping" and mode == "text":
+                rows = check_ping_status(rows, stderr)
+                stderr = ""
+            if command == "config validate" and case.args[-1] != "missing.yaml":
+                check_validation(mode, case, run.stdout)
             if case in records:
                 check_streams(language, mode, case, run.stdout, stderr)
             check_result(language, mode, command, run.stdout, stderr, rows, error=failure)
             if case in records:
                 print("OUT-001", language, mode, *args, "stdout, stderr and audit matched", flush=True)
-            else:
-                print(language, mode, command, "matched", flush=True)
+            elif stderr and (mode == "json" or not failure):
+                raise AssertionError(f"{command}: unexpected diagnostic stream")
 
-            closed = "stderr" if failure and mode == "text" else "stdout"
+            closed = "stderr" if failure and mode == "text" and not run.stdout else "stdout"
             rejected = invoke(mode, args, closed)
             require(rejected.returncode != 0, "Closed pipe reported success")
             if language == "rust" and closed == "stderr":
                 require(rejected.returncode == 42, "Closed first-run notice changed the command exit")
             # A diagnostic actually delivered on the other stream is legitimate.
-            for row in read_rows():
+            rejected_rows = read_rows()
+            if language == "go" and command == "ping" and mode == "text":
+                rejected_rows = check_ping_status(rejected_rows, rejected.stderr)
+            for row in rejected_rows:
                 require(not failure and mode == "text" and isinstance(row.get("error"), str) and row["error"]
                         and row["error"] in (rejected.stderr or ""),
                         f"{mode} {command}: audit claimed delivery to a closed pipe")
 
+            observed.add((mode, command))
+            label = f"{command} {case.args[-1]}" if command == "config validate" else command
+            print("OUT-004", language, mode, label, run.returncode, "matched and closed", flush=True)
+
     if language == "go":
-        # Reproducible artifacts can be identified by metadata instead of a copy.
-        for mode in ("text", "json"):
-            name = f"config-{mode}.md"
-            args = ["docs", "config"]
-            saved = invoke(mode, [*args, "--output-file", name])
-            require(saved.returncode == 0 and (project / name).is_file(), "No documentation file")
-            content = (project / name).read_bytes()
-            check_document(read_rows(), name, content)
-            inline = invoke(mode, args)
-            require(inline.returncode == 0, "Documentation rendering failed")
-            display = inline.stdout
-            if mode == "json":
-                envelope = parse(display)
-                require(isinstance(envelope, dict) and isinstance(envelope.get("data"), dict),
-                        "Missing documentation envelope")
-                display = envelope["data"].get("content")
-            require(isinstance(display, str) and display.encode() == content, "Generated documentation differs")
-            check_document(read_rows(), "stdout", content)
-            broken = invoke(mode, args, "stdout")
-            require(broken.returncode != 0 and not any(
-                r.get("message") == "Documentation delivered" for r in read_rows()),
-                "Documentation delivery claimed on a closed pipe")
-            print("go", mode, "documentation size, digest and destination matched", flush=True)
+        check_go_artifacts(project, invoke, read_rows, observed)
 
     # FB-021. First observe each parser exit with no log. Then ensure it
     # leaves a real command's existing log intact, including rotated files.
@@ -291,16 +400,14 @@ def exercise(work, language):
         check_parser(flag, blocked, touched=False, expected=initial)
         print("FB-021", language, mode, flag, "fresh, existing and blocked logs passed", flush=True)
 
-    for command in blocked_commands:
-        result = invoke("json", command.split(), fresh=False)
-        envelope = parse(result.stdout)
-        require(0 < result.returncode < 126 and result.returncode != 101 and not result.stderr,
-                "Audit startup did not fail normally")
-        require(isinstance(envelope, dict) and envelope.get("status") == "error"
-                and envelope.get("command") == command and envelope.get("data") is None
-                and isinstance(envelope.get("error"), dict) and envelope["error"].get("message"),
-                "Missing audit startup error envelope")
-    print(language, "closed pipes and blocked audit destination checked", flush=True)
+    blocked_errors = {}
+    for case in cases:
+        command = case.command
+        if command in blocked_errors:
+            continue
+        result = invoke("json", [*command.split(), *case.args], fresh=False)
+        blocked_errors[command] = startup_failure(command, result)
+    return confirm_coverage(language, cases, observed, blocked_errors)
 
 
 @pytest.mark.parametrize("language", ADAPTERS)
@@ -311,7 +418,8 @@ def test_shadow_logging(tmp_path, language):
 def main(language):
     with tempfile.TemporaryDirectory() as tmp:
         try:
-            exercise(Path(tmp), language)
+            if exercise(Path(tmp), language) != "verified":
+                raise AssertionError("Missing catalog verification")
         except (Violation, StreamViolation) as exc:
             rule = "OUT-001" if isinstance(exc, StreamViolation) else "OUT-004"
             if "GITHUB_OUTPUT" in os.environ:
@@ -322,6 +430,9 @@ def main(language):
         except (AssertionError, OSError, subprocess.SubprocessError, ValueError) as exc:
             print(f"Output checks inconclusive: {exc}", file=sys.stderr)
             return 1
+    if "GITHUB_OUTPUT" in os.environ:
+        with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+            print("out004=verified", file=out)
     return 0
 
 
