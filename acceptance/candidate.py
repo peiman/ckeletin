@@ -53,7 +53,7 @@ def main(args):
         case = "python" if language == "py" else language
         if suite == "native":
             return pytest.main(["-sv", f"acceptance/platforms.py::test_native_demo[{case}]"])
-        cases = ["acceptance/lifecycle.py"]
+        cases = ["acceptance/lifecycle.py", "acceptance/build_identity.py"]
         if language == "rust":
             cases += ["acceptance/released.py", "acceptance/downstream.py"]
         return pytest.main(["-sv", *cases, "-k", case])

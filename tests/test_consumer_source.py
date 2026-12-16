@@ -66,3 +66,16 @@ def test_native_mode_runs_only_the_requested_checkout(checkout, monkeypatch, lan
     assert calls == [["-sv", f"acceptance/platforms.py::test_native_demo[{case}]"]]
     assert candidate.main([*args[:3], "typo"]) != 0
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("language,case", [("py", "python"), ("rust", "rust"), ("go", "go")])
+def test_full_candidate_checks_build_identity(checkout, monkeypatch, language, case):
+    root, sha = checkout
+    monkeypatch.setitem(PINS[language], "next", "other")
+    monkeypatch.setenv("CKELETIN_ARCHIVES", "")
+    calls = []
+    monkeypatch.setattr(candidate.pytest, "main", lambda args: calls.append(args) or 0)
+    assert candidate.main(["peiman/ckeletin-" + language, sha, str(root)]) == 0
+    assert PINS[language]["next"] == sha
+    assert "acceptance/build_identity.py" in calls[0]
+    assert calls[0][-2:] == ["-k", case]
