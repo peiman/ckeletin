@@ -7,7 +7,7 @@ domain:
     Three-stream output model with machine-readable mode and shadow
     logging. Ensures CLI projects serve both human and machine
     consumers — users get formatted text, agents get parseable JSON,
-    and the audit trail captures everything.
+    and the audit trail records command output.
 
 requirements:
   - id: CKSPEC-OUT-001
@@ -167,14 +167,25 @@ requirements:
     title: Shadow logging
     level: MUST
     since: v0.2.0
-    modified: v0.11.0
+    modified: v0.17.0
     verification: automated
     description: >
-      Every user-facing output operation MUST simultaneously log
-      the raw data to the audit stream (log file). The audit log
-      MUST contain at least the data that was rendered to the user,
-      plus structured metadata (timestamp, command, log level). The
-      audit stream is always active regardless of output mode.
+      Every user-facing output operation MUST log the raw data to the
+      audit stream (log file), subject only to the parser boundary below.
+      The audit log MUST contain at least the data rendered to the user,
+      plus structured metadata (timestamp, command, log level). The audit
+      stream is active regardless of output mode.
+
+      Parser boundary (FB-021): when argument parsing terminates the
+      invocation before both configuration loading and command execution,
+      built-in help, a version flag and usage errors MUST NOT create or
+      modify an audit log. An unavailable audit destination MUST NOT
+      change their output or exit status. This applies only to these
+      parser exits. A dispatched command, including a version or help
+      command, MUST follow the ordinary audit rules even if it displays
+      the same information. The choice of text or structured output
+      does not determine the boundary.
+
       Failure semantics (#18): audit-stream initialization failure (e.g.
       an unwritable log directory) MUST surface as a normal error — the
       structured error envelope and a non-zero exit — never a panic or
@@ -192,6 +203,12 @@ requirements:
       keep the log honest: an audit trail that records a failed command
       as succeeded, or that crashes the program when it cannot be
       written, is worse than no log.
+
+      Separation of Concerns (Principle 8) and Feedback Cycle (Principle 10)
+      — a user can ask for help to repair a broken configuration. Before
+      settings are loaded, the parser cannot rely on the intended audit
+      destination or preferences. Writing a usage diagnostic to a default
+      log could also persist argument values there.
     notes: >
       Generated artifacts (#26): for an operation whose output is a
       generated artifact (rendered documentation, a config file), the audit
