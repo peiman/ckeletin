@@ -114,6 +114,16 @@ def assess(lang, root, spec, lifecycle):
     if lang == "rust":
         observations["CKSPEC-TEST-002"] = finding(
             "unverified", "The Rust gate measures lines. The requirement specifies statements.")
+    if lifecycle and lifecycle.get("shadow") == "partial":
+        observations["CKSPEC-OUT-004"] = finding(
+            "partial", "Compared generated list, validation and catalog output with audit records in text "
+            "and JSON, including closed pipes and blocked audit startup. "
+            + ("Checked Markdown artifact delivery. " if lang == "go" else "")
+            + "See FB-021 in the job log for parser output. Byte counts alone do not verify delivery.", url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("shadow") == "failed":
+        observations["CKSPEC-OUT-004"] = finding(
+            "failed", "Generated command output or failure handling violated the audit contract.",
+            url=lifecycle["url"])
     if lifecycle and lifecycle.get("identity") == "verified":
         observations["CKSPEC-OUT-006"] = finding(
             "verified", "Generated text and JSON agreed with version, commit, date and tracked changes "

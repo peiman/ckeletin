@@ -72,6 +72,7 @@ def outcome(jobs, name, run, attempt):
         return result
 
     return {"status": state or "unknown", "url": f"{RUNS}/{run}/job/{int(job['id'])}",
+            "shadow": observation("Check generated shadow logging", "Record OUT-004 violation", "partial"),
             "identity": observation("Check generated build identity", "Record OUT-006 violation"),
             "infrastructure": observation("Check infrastructure independence", "Record ARCH-005 violation"),
             "directed": scoped_architecture("Check directed dependencies", "ARCH-002"),

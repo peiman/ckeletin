@@ -173,6 +173,35 @@ the result unverified. Only a forbidden path on the original source
 records a failure. The family report requires the matching result step
 from this workflow attempt.
 
+### Shadow logging
+
+For [CKSPEC-OUT-004](../spec/04-output.yaml), the Linux consumer job runs the
+generated application in text and JSON modes. It checks a persisted customer
+list, a validation error with exit 42 and the command catalog. Each invocation
+gets a fresh audit destination. The check compares the displayed data, command,
+error details and outcome with timestamped, levelled records. It reassembles
+long Go results at UTF-8 byte offsets and checks Rust’s first-run notice.
+For Go documentation it compares the file and inline Markdown with the
+destination, byte count and SHA-256 digest recorded after delivery.
+
+A pipe with no reader forces the actual stdout or stderr write to fail.
+An audit event must never claim that write succeeded. A diagnostic delivered
+to a different stream is checked separately. Blocking creation of the log
+must yield a structured JSON error and a normal nonzero exit.
+
+On Unix, run `python -m acceptance.shadow go`. Replace `go` with `rust` or
+`python` for the other CLIs. A passing case earns partial evidence. A concrete
+mismatch records a violation. Build and setup failures earn no credit.
+
+Parser output remains an open gap ([FB-021](../feedback/register.json)).
+Search the consumer log for `FB-021` to see the exit code and byte counts
+for help, an invalid flag and the Go and Rust version flags. Each probe
+starts with a fresh audit destination. The initial local probe observed
+output with zero audit bytes in every case. A nonempty log could contain
+only startup events, so these measurements earn no credit. The OUT-002
+exception covers the format of usage errors. It does not exempt these
+writes from OUT-004.
+
 ### Build identity
 
 For [CKSPEC-OUT-006](../spec/04-output.yaml), the Linux consumer job compares
@@ -248,7 +277,7 @@ reproduce a run locally from the spec directory, use the full commit ID.
 python -m acceptance.candidate peiman/ckeletin-go "$HEAD_SHA" /path/to/ckeletin-go
 ```
 
-The full candidate suite includes build identity. Native mode only runs the
+The full candidate suite includes build identity and shadow logging. Native mode only runs the
 platform demo. Upstream workflows select the action by commit. Applications do
 not need to run the family matrix.
 

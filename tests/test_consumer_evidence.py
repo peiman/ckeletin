@@ -266,19 +266,23 @@ def test_invalid_or_future_review_stays_unverified(tmp_path):
         assert health.changelog_review(tmp_path)["status"] == "unverified"
 
 
-def test_identity_credit_needs_a_unique_observation_and_violation_marker(tmp_path):
+@pytest.mark.parametrize("rule,step,credit", [
+    ("OUT-006", "Check generated build identity", "verified"),
+    ("OUT-004", "Check generated shadow logging", "partial"),
+])
+def test_output_credit_needs_a_unique_observation_and_violation_marker(tmp_path, rule, step, credit):
     doc = publication(tmp_path)
-    rid = "CKSPEC-OUT-006"
+    rid = "CKSPEC-" + rule
     doc["requirements"][rid] = doc["requirements"].pop(RID)
     spec = deepcopy(MANIFEST)
     spec["requirements"][0]["id"] = rid
     name = "Consumer (python)"
-    case = {"name": "Check generated build identity", "conclusion": "success"}
-    marker = {"name": "Record OUT-006 violation", "conclusion": "skipped"}
+    case = {"name": step, "conclusion": "success"}
+    marker = {"name": f"Record {rule} violation", "conclusion": "skipped"}
     job = {"name": name, "run_id": 41, "run_attempt": 2, "id": 152, "status": "completed"}
     failed = dict(case, conclusion="failure")
     for result, steps, expected in [
-        ("success", [case, marker], "verified"),
+        ("success", [case, marker], credit),
         ("success", [case], "unverified"),
         ("success", [marker], "unverified"),
         ("success", [case, case, marker], "unverified"),
