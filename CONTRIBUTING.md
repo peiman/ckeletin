@@ -1,12 +1,9 @@
 # Contributing — the spec feedback cycle
 
-> "This is not a top-down mandate. The specification and its implementations
-> learn from each other — conformance reports are retrospectives, not audits."
-> — the README
-
-This file makes that promise concrete: a defined, followable process for how a
-report against the spec is handled — by a human **or** an agent — so nothing is
-silently dropped and the spec and its implementations keep reshaping each other.
+The specification and its implementations learn from each other.
+A [conformance report](README.md#reading-the-evidence) records where
+a project enforces a rule. When real behavior exposes a gap, capture
+the example and follow it through to a decision.
 
 ## How feedback flows
 
