@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from acceptance.shadow import Violation, check_result, events, joined_output
+from acceptance.shadow import Violation, check_parser, check_result, events, joined_output
 
 
 @pytest.mark.parametrize("change", [{"timestamp": "yesterday"}, {"level": None}, {"level": ""}])
@@ -64,3 +64,38 @@ def test_document_delivery_requires_matching_bytes_and_destination():
     for change in ({"destination": "file"}, {"content_bytes": 0}, {"sha256": "0"*64}):
         with pytest.raises(Violation):
             check_document([{**row, **change}], "stdout", content)
+
+
+def parser_result(code=0, stdout=b"Usage: demo --help", stderr=b""):
+    from subprocess import CompletedProcess
+    return CompletedProcess([], code, stdout, stderr)
+
+
+def test_parser_rejects_file_creation_even_without_a_record():
+    with pytest.raises(Violation):
+        check_parser("--help", parser_result(), touched=True)
+
+
+@pytest.mark.parametrize("bad", [
+    parser_result(1), parser_result(-9), parser_result(stdout=b""),
+    parser_result(stderr=b"cannot open audit log"), parser_result(stdout=b"changed"),
+])
+def test_parser_help_survives_unavailable_audit_unchanged(bad):
+    expected = check_parser("--help", parser_result(), touched=False)
+    with pytest.raises(Violation):
+        check_parser("--help", bad, touched=False, expected=expected)
+
+
+def test_parser_checks_exit_and_payload_before_comparing_results():
+    invalid = parser_result(2, b"", b"unknown flag: --invalid-flag")
+    expected = check_parser("--invalid-flag", invalid, touched=False)
+    for result in (parser_result(), parser_result(2, b"", b""), parser_result(101), parser_result(-9)):
+        with pytest.raises(Violation):
+            check_parser("--invalid-flag", result, touched=False)
+    with pytest.raises(Violation):
+        check_parser("--invalid-flag", invalid, touched=True, expected=expected)
+    for flag in ("--help", "--version"):
+        baseline = check_parser(flag, parser_result(), touched=False)
+        check_parser(flag, parser_result(), touched=False, expected=baseline)
+        with pytest.raises(Violation):
+            check_parser(flag, invalid, touched=False)

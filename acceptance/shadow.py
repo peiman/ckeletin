@@ -135,6 +135,22 @@ def check_document(rows, destination, content):
             "Document size or digest does not match delivered bytes")
 
 
+def check_parser(flag, result, *, touched, expected=None):
+    """Check parser semantics before comparing raw bytes across destinations."""
+    require(not touched, f"{flag}: parser touched the audit destination")
+    if flag == "--invalid-flag":
+        require(0 < result.returncode < 126 and result.returncode != 101
+                and flag.encode() in result.stdout + result.stderr,
+                "Expected a normal usage error identifying the invalid flag")
+    else:
+        require(result.returncode == 0 and result.stdout.strip(),
+                f"{flag}: expected successful output")
+    actual = (result.returncode, result.stdout, result.stderr)
+    if expected is not None:
+        require(actual == expected, f"{flag}: audit destination changed parser output or status")
+    return actual
+
+
 def exercise(work, language):
     adapter = ADAPTERS[language]
     project, _ = prepare(work, "py" if language == "python" else language,
@@ -153,9 +169,9 @@ def exercise(work, language):
                  for line in path.read_text(encoding="utf-8").splitlines()]
         return list(events(language, lines))
 
-    def invoke(mode, args, closed=None, *, text=True):
-        # Isolate each invocation. A previous run's output must never count.
-        if audit.exists():
+    def invoke(mode, args, closed=None, *, text=True, fresh=True):
+        # Only the parser checks intentionally reuse an audit destination.
+        if fresh and audit.exists():
             audit.rename(Path(tempfile.mkdtemp(dir=work)) / "previous")
         if closed and (language == "go" or (language == "rust" and closed == "stdout")):
             audit.mkdir(parents=True)
@@ -170,8 +186,11 @@ def exercise(work, language):
                                   stdout=broken if closed == "stdout" else subprocess.PIPE,
                                   stderr=broken if closed == "stderr" else subprocess.PIPE)
 
+    commands = ["customer list", "customer validate", "catalog"]
+    if language != "go":
+        commands.append("version")  # Dispatched command, unlike the version flag.
     for mode in ("json", "text"):
-        for command in ("customer list", "customer validate", "catalog"):
+        for command in commands:
             failure = command == "customer validate"
             args = command.split() + (["bad"] if failure else [])
             run = invoke(mode, args)
@@ -223,17 +242,27 @@ def exercise(work, language):
                 "Documentation delivery claimed on a closed pipe")
             print("go", mode, "documentation size, digest and destination matched", flush=True)
 
-    # FB-021 tracks output before command resolution. A nonempty log may only
-    # contain setup events, so this measurement cannot establish delivery.
+    # FB-021. First observe each parser exit with no log. Then ensure it
+    # leaves a real command's existing log intact, including rotated files.
     flags = ["--help", "--invalid-flag"]
     if language != "python":
         flags.append("--version")
-    for flag in flags:
-        early = invoke("text", [flag], text=False)
-        size = sum(path.stat().st_size for path in audit_files() if path.is_file())
-        print(f"FB-021 {language} {flag} exit={early.returncode} "
-              f"stdout_bytes={len(early.stdout)} stderr_bytes={len(early.stderr)} "
-              f"audit_bytes={size}", flush=True)
+    baseline = {}
+    for mode in ("text", "json"):
+        for flag in flags:
+            result = invoke(mode, [flag], text=False)
+            baseline[mode, flag] = check_parser(flag, result, touched=audit.exists())
+
+    def snapshot():
+        return {p.name: p.read_bytes() for p in audit_files() if p.is_file()}
+
+    control = invoke("json", ["customer", "list"])
+    require(control.returncode == 0, "Failed to seed the audit destination")
+    check_result(language, "json", "customer list", control.stdout, control.stderr, read_rows())
+    before = snapshot()
+    for (mode, flag), initial in baseline.items():
+        existing = invoke(mode, [flag], text=False, fresh=False)
+        check_parser(flag, existing, touched=snapshot() != before, expected=initial)
 
     # A file in place of a directory works even for a privileged test runner.
     if audit.exists():
@@ -242,15 +271,20 @@ def exercise(work, language):
         audit.mkdir()
     else:
         audit.touch()
-    result = subprocess.run([*program, "--output", "json", "customer", "list"], cwd=project,
-                            env=environment(project), text=True, capture_output=True, timeout=60)
-    envelope = parse(result.stdout)
-    require(0 < result.returncode < 126 and result.returncode != 101 and not result.stderr,
-            "Audit startup did not fail normally")
-    require(isinstance(envelope, dict) and envelope.get("status") == "error"
-            and envelope.get("command") == "customer list" and envelope.get("data") is None
-            and isinstance(envelope.get("error"), dict) and envelope["error"].get("message"),
-            "Missing audit startup error envelope")
+    for (mode, flag), initial in baseline.items():
+        blocked = invoke(mode, [flag], text=False, fresh=False)
+        check_parser(flag, blocked, touched=False, expected=initial)
+        print("FB-021", language, mode, flag, "fresh, existing and blocked logs passed", flush=True)
+
+    for command in [c for c in commands if c in ("customer list", "version")]:
+        result = invoke("json", command.split(), fresh=False)
+        envelope = parse(result.stdout)
+        require(0 < result.returncode < 126 and result.returncode != 101 and not result.stderr,
+                "Audit startup did not fail normally")
+        require(isinstance(envelope, dict) and envelope.get("status") == "error"
+                and envelope.get("command") == command and envelope.get("data") is None
+                and isinstance(envelope.get("error"), dict) and envelope["error"].get("message"),
+                "Missing audit startup error envelope")
     print(language, "closed pipes and blocked audit destination checked", flush=True)
 
 

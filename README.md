@@ -1,96 +1,137 @@
-# ckeletin
+<div align="center">
 
-The ckeletin specification — a versioned, language-agnostic standard
-for CLI application scaffolds.
+[![Ckeletin Spec](logo/ckeletin-spec-banner.png)](#implementations)
 
-## What This Is
+**One CLI specification for Go, Rust and Python.**
 
-ckeletin defines what a production-ready CLI scaffold must provide.
-Implementations in specific languages document how they meet each
-requirement.
+[![Spec check](https://github.com/peiman/ckeletin/actions/workflows/spec-check.yml/badge.svg)](https://github.com/peiman/ckeletin/actions/workflows/spec-check.yml)
+[![Family health](https://github.com/peiman/ckeletin/actions/workflows/consumer-acceptance.yml/badge.svg)](https://github.com/peiman/ckeletin/actions/workflows/consumer-acceptance.yml)
 
-This is not a top-down mandate. The specification and its
-implementations learn from each other — conformance reports are
-evidence retrospectives, not punitive audits, even though each is
-backed by an enforcement audit table (CKSPEC-ENF-004).
+[Choose a scaffold](#implementations) · [Read the spec](#requirements) · [Run the checks](#validation) · [Propose a change](CONTRIBUTING.md)
 
-## Current State
+</div>
 
-Spec 0.16.0 covers seven domains. The [machine-readable manifest](spec/requirements.json)
-lists all 48 requirements.
+Ckeletin gives command-line applications a common contract. A person can
+read the result in a terminal. A script can parse the same result as JSON.
+A developer can update the framework without losing application code.
 
-| # | Domain | Requirements | Platform it creates |
-|---|--------|-------------|---------------------|
-| 01 | Architecture | CKSPEC-ARCH-001 to 007 | Code organization, layer boundaries |
-| 02 | Enforcement | CKSPEC-ENF-001 to 011 | Every rule is automated |
-| 03 | Testing | CKSPEC-TEST-001 to 005 | Generated applications exercise the proposed revision |
-| 04 | Output | CKSPEC-OUT-001 to 006 | Machines can parse responses |
-| 05 | Agent Readiness | CKSPEC-AGENT-001 to 007 | Any agent can use the project |
-| 06 | Changelog | CKSPEC-CL-001 to 007 | Changes are communicated |
-| 07 | Framework Updates | CKSPEC-UPD-001 to 005 | Updates preserve work and allow recovery |
-
-Each domain is a platform for the ones after it. The order matters.
+This repository holds the requirements and the tests shared by all three
+implementations. Each language chooses its own libraries and build tools.
 
 ## Implementations
 
-| Implementation | Language | Published declarations |
-|---------------|----------|-------------|
-| [ckeletin-go](https://github.com/peiman/ckeletin-go) | Go | [`conformance/ckeletin-go.yaml`](conformance/ckeletin-go.yaml) |
-| [ckeletin-rust](https://github.com/peiman/ckeletin-rust) | Rust | [`conformance/ckeletin-rust.yaml`](conformance/ckeletin-rust.yaml) |
-| [ckeletin-py](https://github.com/peiman/ckeletin-py) | Python | [`conformance/ckeletin-py.yaml`](conformance/ckeletin-py.yaml) |
+Start with the scaffold for your language. The declaration files show where
+each project says it enforces a requirement.
 
-A declaration tells you where an implementation says it enforces a rule.
-All three implementations map 48 requirements. A passing mapping check
-establishes that the declarations are complete and consistent. It gives
-no assurance that every rule has been tested or reviewed.
+| Language | Build a CLI | Inspect the declarations |
+| --- | --- | --- |
+| Go | [ckeletin-go](https://github.com/peiman/ckeletin-go) | [Go mapping](conformance/ckeletin-go.yaml) |
+| Rust | [ckeletin-rust](https://github.com/peiman/ckeletin-rust) | [Rust mapping](conformance/ckeletin-rust.yaml) |
+| Python | [ckeletin-py](https://github.com/peiman/ckeletin-py) | [Python mapping](conformance/ckeletin-py.yaml) |
 
-For actual results, open **Evidence by requirement** in the family health
-report. Each finding names a check, review record or gap at a pinned source
-revision. For example, a valid release date can be checked automatically.
-[CL-006](spec/06-changelog.yaml) requires a person to review the final
-changelog before release. They may approve the draft unchanged. Without
-a [record for those exact bytes](acceptance/README.md#changelog-review),
-human review stays unverified.
+## Requirements
 
-The shared suite tests upgrades from
-[Go framework v0.2.24](https://github.com/peiman/ckeletin-go/tree/framework-v0.2.24),
-[Rust v0.4.0](https://github.com/peiman/ckeletin-rust/releases/tag/v0.4.0) and
-[Python v0.1.0](https://github.com/peiman/ckeletin-py/releases/tag/v0.1.0).
-Earlier releases remain in the [migration tests](acceptance/README.md).
+The [0.17.0 manifest](spec/requirements.json) indexes 48 requirements.
+Each YAML file explains the rule, why it exists and how to verify it.
 
-The [consumer workflow](https://github.com/peiman/ckeletin/actions/workflows/consumer-acceptance.yml)
-reports family health for each run. Its summary links the tested revisions and
-jobs. Download the `family-health` artifact for HTML and JSON. See the
-[qualification guide](acceptance/README.md) for what each result covers.
+| Domain | What to look for |
+| --- | --- |
+| [01 · Architecture](spec/01-architecture.yaml) | Which layers can depend on each other? |
+| [02 · Enforcement](spec/02-enforcement.yaml) | Which checks catch a violation, and where are the gaps? |
+| [03 · Testing](spec/03-testing.yaml) | Does a generated application work with the proposed change? |
+| [04 · Output](spec/04-output.yaml) | What reaches stdout, stderr and the audit log? |
+| [05 · Agent readiness](spec/05-agent-readiness.yaml) | How can an agent discover commands and identify the files it owns? |
+| [06 · Changelog](spec/06-changelog.yaml) | What must a person review before release? |
+| [07 · Framework updates](spec/07-framework-updates.yaml) | Which files can an update replace, and how can the project recover? |
+
+Read **MUST**, **SHOULD** and **MAY** as normative only in uppercase, as
+defined by [RFC 2119](https://datatracker.ietf.org/doc/html/rfc2119) and
+[RFC 8174](https://www.rfc-editor.org/rfc/rfc8174).
+
+## Follow one rule from spec to test
+
+[OUT-004](spec/04-output.yaml) requires commands to log what they deliver.
+If a pipe closes before a result reaches the user, the audit log must never
+claim that the write succeeded.
+
+What if the log itself is unavailable? Built-in `--help` still needs to
+work so a user can fix the configuration. The parser exits before the
+command runs. A dispatched `version` command, even when it prints the same
+information as a version flag, follows the normal audit rules.
+
+The [shadow logging test](acceptance/shadow.py) builds a CLI, closes a real
+pipe and blocks the log destination. It compares output, exit status and
+audit records. [FB-021](feedback/register.json) records how this experiment
+informed the rule.
+
+## Reading the evidence
+
+Open a [family health run](https://github.com/peiman/ckeletin/actions/workflows/consumer-acceptance.yml)
+and check the [source revisions](acceptance/consumer/sources.json). Download
+the `family-health-<attempt>` artifact and open **Evidence by requirement**
+in `index.html`. Use `health.json` for automation.
+
+- **Declarations** identify the checks an implementation claims. A complete
+  mapping accounts for every requirement.
+- **Observed results** describe what ran against a particular revision.
+  A passing job can still leave a requirement partially verified.
+- **Human review** needs a record for the exact material reviewed.
+  [CL-006](spec/06-changelog.yaml) allows approval of an unchanged draft.
+  An edit after approval requires another review.
+
+The [evidence guide](acceptance/README.md#reading-the-evidence) explains
+how to interpret an individual finding and what remains unverified.
 
 ## Validation
 
-Requires [Task](https://taskfile.dev/installation/) and Python 3.
+In a checkout of this repository, use Python 3 and
+[Task](https://taskfile.dev/installation/). The first run creates a virtual
+environment and installs the Python dependencies.
 
-```bash
-task check       # validate the spec, reports, and feedback register
-task test        # run test suite
+```sh
+task check
+task test
 ```
 
-First run creates a virtual environment and installs dependencies
-automatically.
+These commands validate the specification, declaration snapshots and
+feedback register, then run the test suite for the specification itself.
 
-Without Task:
-```bash
+<details>
+<summary>Run the same checks without Task</summary>
+
+```sh
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python scripts/validate_spec.py
 .venv/bin/python scripts/check_feedback.py
 .venv/bin/python -m pytest tests/
 ```
 
-### Check the three CLIs together
+</details>
+
+### Test generated applications
+
+Install the [language tools](acceptance/README.md#running-the-tests) for
+the cases you want to run. The shared suite builds disposable applications
+from pinned sources and checks how they behave through upgrades and recovery.
+
+```sh
+task test:platforms
+task test:consumers
+```
+
+For one language, run `task test:consumers -- -k rust`. Substitute `go` or
+`python` to change the selection. To test a proposed revision, follow the
+[candidate instructions](acceptance/README.md#running-the-tests).
+
+<details>
+<summary>Compare three local CLI builds</summary>
 
 Run `task build` in ckeletin-go and `cargo build --locked -p cli` in
 ckeletin-rust. Install ckeletin-py's requirements in its own `.venv`.
-From the spec checkout, set the paths to those builds and run the CLI suite.
+From the spec checkout, point the suite at those builds.
 
-```bash
+```sh
 CKELETIN_GO=/path/to/ckeletin-go/ckeletin-go \
 CKELETIN_RUST=/path/to/ckeletin-rust/target/debug/ckeletin-rust \
 CKELETIN_PYTHON=/path/to/ckeletin-py/.venv/bin/python \
@@ -98,70 +139,14 @@ CKELETIN_PY_SOURCE=/path/to/ckeletin-py \
 .venv/bin/python -m pytest -q acceptance/family_cli.py
 ```
 
-The suite runs each CLI in a temporary project and inspects its catalog, build identity, output selection, errors and audit records. It also checks a failed stdout write. Run it separately from the generated application suite.
+</details>
 
-### Test generated applications
+## Feedback cycle
 
-Run `task test:consumers` for the [consumer lifecycle suite](acceptance/README.md).
-It scaffolds a demo in each language, checks nested commands and saved data,
-then exercises successful, repeated, interrupted and broken framework updates. To run one
-language, use `task test:consumers -- -k go`, `-k rust` or `-k python`.
+When an implementation exposes a problem, start with a small example that
+another language can reproduce. Follow the [contribution guide](CONTRIBUTING.md)
+to record the evidence, decide whether the rule should change and test the
+decision. A requirement needs at least two implementations to demonstrate
+that it can work.
 
-[CKSPEC-TEST-005](spec/03-testing.yaml) requires the proposed revision to
-pass in a generated application before acceptance. The implementation PR
-jobs use a [pinned shared action](.github/actions/consumer/action.yml) and
-the spec workflow replays [known revisions](acceptance/consumer/sources.json).
-[CKSPEC-UPD-005](spec/07-framework-updates.yaml) protects application work
-and requires a runnable recovery path. The language implementations choose
-their own commands and rollback procedures.
-
-## Changelog Management
-
-Uses [changie](https://github.com/peiman/changie) for changelog
-enforcement (CKSPEC-CL requirements).
-
-```bash
-task changelog:added -- "New feature description"
-task changelog:fixed -- "Bug fix description"
-task release -- minor
-```
-
-Or directly: `changie changelog added "..."`, `changie bump minor`.
-
-## Structure
-
-```
-spec/
-  _schema.yaml             — Requirement format definition
-  01-architecture.yaml     — 4-layer architecture
-  02-enforcement.yaml      — Automated enforcement
-  03-testing.yaml          — TDD, coverage, DI, consumer acceptance
-  04-output.yaml           — 3-stream model, JSON, shadow logging
-  05-agent-readiness.yaml  — AGENTS.md, provider guides, CLI interface
-  06-changelog.yaml        — Keep a Changelog, SemVer
-  07-framework-updates.yaml — Updates, project defaults and recovery
-conformance/
-  <implementation>.yaml    — one auto-generated report per implementation
-                             (e.g. ckeletin-go.yaml, ckeletin-rust.yaml)
-research/                  — Source research behind requirements
-principles.md              — Derives from the Manifesto
-```
-
-## Conformance Language
-
-Uses [RFC 2119](https://datatracker.ietf.org/doc/html/rfc2119)
-keywords: MUST, SHOULD, MAY. Normative only in ALL CAPS per
-[RFC 8174](https://www.rfc-editor.org/rfc/rfc8174).
-
-## Feedback Cycle
-
-Implementations open issues tagged `feedback/go`, `feedback/rust`,
-or `feedback/python` to propose spec changes. Another implementation
-reviews before merge. A requirement isn't proven until two
-implementations can satisfy it.
-
-## Principles
-
-Derives from the [Manifesto](https://github.com/peiman/manifesto).
-See [principles.md](principles.md) for how the manifesto applies to
-CLI scaffold specifications.
+[Manifesto](https://github.com/peiman/manifesto) · [Ckeletin principles](principles.md) · [Feedback register](feedback/register.json) · [Changelog](CHANGELOG.md)

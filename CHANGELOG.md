@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- [OUT-004](spec/04-output.yaml) in spec 0.17.0 keeps early parser help, version flags and usage errors independent of audit storage. Dispatched commands still require shadow logging. See [FB-021](feedback/register.json).
+
 - The Rust consumer suite adds commands to either the released binary layout or a separate command library. Both routes run the same application checks.
 
 - [CL-006](spec/06-changelog.yaml) requires human review of the final changelog before release. Anyone can draft it, and the reviewer can approve it unchanged. An edit after review requires fresh review.

@@ -193,14 +193,17 @@ On Unix, run `python -m acceptance.shadow go`. Replace `go` with `rust` or
 `python` for the other CLIs. A passing case earns partial evidence. A concrete
 mismatch records a violation. Build and setup failures earn no credit.
 
-Parser output remains an open gap ([FB-021](../feedback/register.json)).
-Search the consumer log for `FB-021` to see the exit code and byte counts
-for help, an invalid flag and the Go and Rust version flags. Each probe
-starts with a fresh audit destination. The initial local probe observed
-output with zero audit bytes in every case. A nonempty log could contain
-only startup events, so these measurements earn no credit. The OUT-002
-exception covers the format of usage errors. It does not exempt these
-writes from OUT-004.
+[FB-021](../feedback/register.json) distinguishes parser exits from command
+execution. In both output modes, the suite runs built-in help, an invalid
+flag and the Go and Rust version flags. It checks that no log appears at a
+fresh destination, that an existing command log stays byte-for-byte intact
+and that blocking the destination leaves stdout, stderr and exit status
+unchanged. The Rust and Python `version` subcommands take the command path.
+Their output must match the audit data and a blocked log must produce an
+error. Search the consumer job log for `FB-021` to see each case.
+
+These checks sample generated commands. They do not establish that every
+command or every optional output path in an application follows OUT-004.
 
 ### Build identity
 

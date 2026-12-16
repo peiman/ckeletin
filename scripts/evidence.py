@@ -119,7 +119,8 @@ def assess(lang, root, spec, lifecycle):
             "partial", "Compared generated list, validation and catalog output with audit records in text "
             "and JSON, including closed pipes and blocked audit startup. "
             + ("Checked Markdown artifact delivery. " if lang == "go" else "")
-            + "See FB-021 in the job log for parser output. Byte counts alone do not verify delivery.", url=lifecycle["url"])
+            + "Parser exits preserved output and status without touching audit logs (FB-021). "
+            "Other commands and optional paths remain unverified.", url=lifecycle["url"])
     elif lifecycle and lifecycle.get("shadow") == "failed":
         observations["CKSPEC-OUT-004"] = finding(
             "failed", "Generated command output or failure handling violated the audit contract.",
