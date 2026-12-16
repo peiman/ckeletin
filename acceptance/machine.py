@@ -1,4 +1,4 @@
-"""OUT-002 on the full catalog of each disposable application."""
+"""OUT-002 and OUT-003 on the full catalog of each disposable application."""
 
 import json
 import os
@@ -11,6 +11,7 @@ import pytest
 
 from .consumer import golang, python_cli, rust
 from .consumer.project import environment, replace
+from .envelope import Envelopes, EnvelopeViolation
 from .lifecycle import initialize
 from .streams import Case, record_cases
 
@@ -33,7 +34,7 @@ def _invalid_constant(value):
     raise Violation(f"Non-JSON constant {value}")
 
 
-def check_json(result, command, code=0):
+def check_json(result, command, code=0, *, envelopes=None):
     """A declared failure must preserve its chosen code, not just exit nonzero."""
     if result.returncode < 0:
         raise AssertionError(f"{command} terminated by signal {-result.returncode}")
@@ -45,8 +46,6 @@ def check_json(result, command, code=0):
         raise Violation(f"{command}: missing or invalid machine status")
     if (body["status"] == "success") != (result.returncode == 0):
         raise Violation(f"{command}: {body['status']} with exit {result.returncode}")
-    if body.get("command") != command:
-        raise AssertionError(f"{command}: unexpected command identity {body.get('command')!r}")
     if code == 42 and result.returncode != code:
         raise Violation(f"{command}: selected exit 42 became {result.returncode}")
     if (code is None and result.returncode == 0) or (code is not None and result.returncode != code):
@@ -54,6 +53,7 @@ def check_json(result, command, code=0):
     if result.stderr:
         # Silence is SHOULD. An unexpected diagnostic needs investigation.
         raise AssertionError(f"{command}: unexpected machine-mode stderr {result.stderr[:120]!r}")
+    (envelopes if envelopes is not None else Envelopes()).observe(body, command, code)
     return body
 
 
@@ -119,7 +119,7 @@ def settings(language, mode):
     return f'[options]\n"app.output_format" = "{mode}"\n'
 
 
-def precedence(work, language, invoke, default):
+def precedence(work, language, invoke, default, envelopes=None):
     other = "text" if default == "json" else "json"
     path = work / "options.toml"
     path.write_text(settings(language, other))
@@ -138,7 +138,7 @@ def precedence(work, language, invoke, default):
                 options += ["--output", flag]
             result = invoke([*options, *command.split(), *args], env)
             if expected == "json":
-                check_json(result, command, code)
+                check_json(result, command, code, envelopes=envelopes)
             else:
                 check_text(result, command, code)
             print("OUT-002", language, label, expected, command, code, flush=True)
@@ -161,14 +161,15 @@ def exercise(work, language):
         return subprocess.run([*program, *args], cwd=project, env=env, text=True,
                               capture_output=True, timeout=300)
 
-    catalog = check_json(invoke(["--output", "json", "catalog"]), "catalog").get("data")
+    envelopes = Envelopes()
+    catalog = check_json(invoke(["--output", "json", "catalog"]), "catalog", envelopes=envelopes)["data"]
     cases = plan(language, catalog, upstream)
     for case in cases:
         args = ["--output", "json", *case.command.split(), *case.args]
         code = 42 if case.failure else 0
         if case.command == "config validate":
             code = 1
-        check_json(invoke(args), case.command, code)
+        check_json(invoke(args), case.command, code, envelopes=envelopes)
         print("OUT-002", language, "command", case.command, code, flush=True)
 
     if language == "go":
@@ -194,10 +195,10 @@ def exercise(work, language):
             if result.stdout or not result.stderr.strip():
                 raise Violation("Expected a text configuration error")
         else:
-            check_json(result, "customer list", None)
+            check_json(result, "customer list", None, envelopes=envelopes)
         print("OUT-002", language, "broken config", env, flag, result.returncode, flush=True)
 
-    precedence(work, language, invoke, "json")
+    precedence(work, language, invoke, "json", envelopes)
     # Prove both directions. An ignored JSON option could otherwise pass
     # because the demo already defaults to JSON. Go and Rust embed defaults.
     defaults = project / "ckeletin-project.toml"
@@ -208,8 +209,10 @@ def exercise(work, language):
     else:
         replace(defaults, '"app.output_format" = "json"', '"app.output_format" = "text"')
     program = adapter.build(project)
-    precedence(work, language, invoke, "text")
-    print("OUT-002", language, len({c.command for c in cases}), "JSON command paths passed", flush=True)
+    precedence(work, language, invoke, "text", envelopes)
+    paths = {case.command for case in cases}
+    print("OUT-002", language, len(paths), "JSON command paths passed", flush=True)
+    return envelopes.finish(language, paths)
 
 
 @pytest.mark.parametrize("language", ADAPTERS)
@@ -217,19 +220,28 @@ def test_machine_mode(tmp_path, language):
     exercise(tmp_path, language)
 
 
+def _record(marker):
+    if "GITHUB_OUTPUT" in os.environ:
+        with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+            print(marker, file=out)
+
+
 def main(language):
     with tempfile.TemporaryDirectory() as tmp:
         try:
-            exercise(Path(tmp), language)
+            scope = exercise(Path(tmp), language)
+        except EnvelopeViolation as exc:
+            _record("out003=failed")
+            print(f"OUT-003 violation: {exc}", file=sys.stderr)
+            return 1
         except Violation as exc:
-            if "GITHUB_OUTPUT" in os.environ:
-                with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-                    print("violation=true", file=out)
+            _record("violation=true")
             print(f"OUT-002 violation: {exc}", file=sys.stderr)
             return 1
         except (AssertionError, KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError) as exc:
-            print(f"OUT-002 inconclusive: {exc}", file=sys.stderr)
+            print(f"OUT-002/OUT-003 inconclusive: {exc}", file=sys.stderr)
             return 1
+    _record(f"out003={scope}")
     return 0
 
 

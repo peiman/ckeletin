@@ -182,10 +182,10 @@ Semantic Versioning
 def test_native_boundary_and_consumer_credit_are_independent(tmp_path):
     doc = publication(tmp_path)
     spec = deepcopy(MANIFEST)
-    for rid in ("CKSPEC-TEST-002", "CKSPEC-OUT-002", "CKSPEC-AGENT-006"):
+    for rid in ("CKSPEC-TEST-002", "CKSPEC-OUT-002", "CKSPEC-OUT-003", "CKSPEC-AGENT-006"):
         spec["requirements"].append(dict(spec["requirements"][0], id=rid))
         doc["requirements"][rid] = doc["requirements"][RID]
-    doc["summary"].update(total=4, declared=4)
+    doc["summary"].update(total=5, declared=5)
     name = "Consumer (python)"
     case = {"name": "Confirm lifecycle cases", "conclusion": "success"}
     floor = {"name": "Check statement coverage boundary", "conclusion": "success"}
@@ -197,6 +197,7 @@ def test_native_boundary_and_consumer_credit_are_independent(tmp_path):
         results = health.conformance("py", doc, spec, tmp_path, check)["requirements"]
         assert results["CKSPEC-TEST-002"]["status"] == ("partial" if credited else "unverified")
         assert results["CKSPEC-OUT-002"]["status"] == "unverified"
+        assert results["CKSPEC-OUT-003"]["status"] == "unverified"
         assert results["CKSPEC-AGENT-006"]["status"] == "partial"
 
 
@@ -292,6 +293,8 @@ def test_output_credit_needs_a_unique_observation_and_violation_marker(tmp_path,
         ("failure", [failed, marker], "unverified"),
         ("failure", [failed, dict(marker, conclusion="success")], "failed"),
     ]:
+        if rule == "OUT-002":
+            steps.append({"name": "Record OUT-003 violation", "conclusion": "skipped"})
         if rule in {"OUT-001", "OUT-004"}:
             other = "OUT-004" if rule == "OUT-001" else "OUT-001"
             steps.append({"name": f"Record {other} violation", "conclusion": "skipped"})
@@ -313,3 +316,37 @@ def test_output_evidence_is_never_inferred_from_lifecycle_or_ambiguous_markers()
                          ("failure", [case, mixed, audit]), ("failure", [case, audit, audit])]:
         result = health.outcome([dict(job, conclusion=state, steps=steps)], name, 41, 2)
         assert result["streams"] == result["shadow"] == "unverified"
+
+
+def test_envelope_credit_requires_consistent_markers_in_the_same_attempt(tmp_path):
+    doc = publication(tmp_path)
+    rid = "CKSPEC-OUT-003"
+    doc["requirements"][rid] = doc["requirements"].pop(RID)
+    spec = deepcopy(MANIFEST)
+    spec["requirements"][0]["id"] = rid
+    name = "Consumer (python)"
+    job = {"name": name, "run_id": 41, "run_attempt": 2, "id": 152, "status": "completed"}
+    labels = ["Check generated machine mode", "Record OUT-002 violation", "Record OUT-003 verification",
+              "Record OUT-003 partial evidence", "Record OUT-003 violation"]
+    for states, expected in [
+        (["success", "skipped", "success", "skipped", "skipped"], "verified"),
+        (["success", "skipped", "skipped", "success", "skipped"], "partial"),
+        (["success", "skipped", "success", "success", "skipped"], "unverified"),
+        (["success", "skipped", "success", "skipped"], "unverified"),
+        (["success", "skipped", "skipped", "skipped", "skipped"], "unverified"),
+        (["failure", "skipped", "skipped", "skipped", "success"], "failed"),
+        (["failure", "success", "skipped", "skipped", "success"], "unverified"),
+        (["failure", "skipped", "success", "skipped", "success"], "unverified"),
+        (["failure", "skipped", "skipped", "skipped", "skipped"], "unverified"),
+    ]:
+        steps = [{"name": label, "conclusion": state} for label, state in zip(labels, states)]
+        current = dict(job, conclusion=states[0], steps=steps)
+        check = health.outcome([current], name, 41, 2)
+        row = health.conformance("py", doc, spec, tmp_path, check)["requirements"][rid]
+        assert row["status"] == expected
+        if expected != "unverified":
+            assert row["url"] == check["url"]
+        if states[0] == "failure":
+            assert check["machine"] == "unverified"
+        duplicate = dict(current, steps=[*steps, steps[2]])
+        assert health.outcome([duplicate, dict(current, run_attempt=1)], name, 41, 2)["envelope"] == "unverified"
