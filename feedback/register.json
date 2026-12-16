@@ -187,6 +187,15 @@
       "status": "done",
       "decision": "update",
       "rationale": "Keep declarations deterministic. Check consistency before aggregation and report current observations separately."
+    },
+    {
+      "id": "FB-021",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-OUT-004",
+      "summary": "Generated Go, Rust and Python CLIs displayed help and invalid-flag errors without an audit entry. The Go and Rust version flags also bypassed logging. These paths run before the command loads logging preferences.",
+      "status": "discussing",
+      "decision": "discuss",
+      "rationale": "Keep OUT-004 unchanged while deciding how to honor the audit destination and explicit opt-outs before command resolution. Check what happens when the log is unavailable, whether help can still run, and how to avoid storing sensitive argument values in diagnostics. OUT-002 permits native usage errors but does not settle their audit behavior. See the shadow logging probe in acceptance/README.md."
     }
   ]
 }
