@@ -12,8 +12,8 @@ import pytest
 from .consumer import golang, python_cli, rust
 from .consumer.project import environment, replace
 from .envelope import Envelopes, EnvelopeViolation
+from .inventory import expected_exit, plan
 from .lifecycle import initialize
-from .streams import Case, record_cases
 
 ADAPTERS = {"go": golang, "python": python_cli, "rust": rust}
 ENV_KEYS = {"go": "DEMO_APP_OUTPUT_FORMAT", "python": "CKELETIN_APP_OUTPUT_FORMAT", "rust": "DEMO_JSON"}
@@ -34,7 +34,7 @@ def _invalid_constant(value):
     raise Violation(f"Non-JSON constant {value}")
 
 
-def check_json(result, command, code=0, *, envelopes=None):
+def check_json(result, command, code=0, *, envelopes=None, scenario=None):
     """A declared failure must preserve its chosen code, not just exit nonzero."""
     if result.returncode < 0:
         raise AssertionError(f"{command} terminated by signal {-result.returncode}")
@@ -53,7 +53,7 @@ def check_json(result, command, code=0, *, envelopes=None):
     if result.stderr:
         # Silence is SHOULD. An unexpected diagnostic needs investigation.
         raise AssertionError(f"{command}: unexpected machine-mode stderr {result.stderr[:120]!r}")
-    (envelopes if envelopes is not None else Envelopes()).observe(body, command, code)
+    (envelopes if envelopes is not None else Envelopes()).observe(body, command, code if scenario is None else scenario)
     return body
 
 
@@ -67,42 +67,6 @@ def check_text(result, command, code):
             raise AssertionError(f"{command}: unexpected demo text")
     elif result.stdout or "expected a numeric ID" not in result.stderr:
         raise AssertionError(f"{command}: unexpected validation diagnostic")
-
-
-def _paths(node, prefix=""):
-    if not isinstance(node, dict) or not isinstance(node.get("commands"), list):
-        raise AssertionError("Invalid catalog node")
-    for child in node["commands"]:
-        name = child.get("name") if isinstance(child, dict) else None
-        if not isinstance(name, str) or not name or len(name.split()) != 1 or name.strip() != name:
-            raise AssertionError("Invalid catalog command name")
-        path = f"{prefix} {name}".strip()
-        yield path, not child.get("commands")
-        yield from _paths(child, path)
-
-
-def plan(language, catalog, upstream):
-    """Each executable path needs an explicit safe invocation or a declared exemption."""
-    paths = list(_paths(catalog))
-    if len({name for name, _ in paths}) != len(paths):
-        raise AssertionError("Duplicate command path")
-    leaves = {name for name, leaf in paths if leaf}
-    cases = list(record_cases(catalog)) + [Case("catalog")]
-    exempt = set()
-    if language == "go":
-        cases += [Case("ping"), Case("docs config"), Case("config validate", ("--file", "missing.yaml"), True)]
-        exempt.add("completion")
-    elif language == "rust":
-        cases += [Case("ping"), Case("version")]
-    else:
-        # The Python release command only checks the local subject. The
-        # updater reads a disposable local repository and must stay dry.
-        cases += [Case(name) for name in ("hello", "version", "check", "conform", "release")]
-        cases.append(Case("update", ("--upstream", str(upstream), "--ref", "main", "--dry-run")))
-    expected = {case.command for case in cases} | exempt
-    if leaves != expected:
-        raise AssertionError(f"Unmatched catalog paths: {sorted(leaves ^ expected)}")
-    return cases
 
 
 def preference(language, mode):
@@ -163,13 +127,12 @@ def exercise(work, language):
 
     envelopes = Envelopes()
     catalog = check_json(invoke(["--output", "json", "catalog"]), "catalog", envelopes=envelopes)["data"]
-    cases = plan(language, catalog, upstream)
+    cases = [case for case in plan(language, catalog, upstream, project) if case.command != "completion"]
     for case in cases:
         args = ["--output", "json", *case.command.split(), *case.args]
-        code = 42 if case.failure else 0
-        if case.command == "config validate":
-            code = 1
-        check_json(invoke(args), case.command, code, envelopes=envelopes)
+        code = expected_exit(case)
+        scenario = case.args if case.command == "config validate" else None
+        check_json(invoke(args), case.command, code, envelopes=envelopes, scenario=scenario)
         print("OUT-002", language, "command", case.command, code, flush=True)
 
     if language == "go":

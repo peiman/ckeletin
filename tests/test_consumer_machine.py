@@ -61,18 +61,18 @@ def catalog():
 ])
 def test_unknown_or_ambiguous_commands_stop_before_execution(tmp_path, extra):
     tree = catalog()
-    cases = machine.plan("rust", tree, tmp_path)
+    cases = machine.plan("rust", tree, tmp_path, tmp_path)
     assert len({c.command for c in cases}) == 7
     tree["commands"].append(extra)
     with pytest.raises(AssertionError):
-        machine.plan("rust", tree, tmp_path)
+        machine.plan("rust", tree, tmp_path, tmp_path)
 
 
 def test_missing_command_cannot_shrink_the_matrix(tmp_path):
     tree = catalog()
     tree["commands"].pop()
     with pytest.raises(AssertionError, match="ping"):
-        machine.plan("rust", tree, tmp_path)
+        machine.plan("rust", tree, tmp_path, tmp_path)
 
 
 @pytest.mark.parametrize("default", ["json", "text"])
@@ -116,3 +116,25 @@ def test_only_observed_failures_mark_the_job(tmp_path, monkeypatch, capsys, erro
     assert path.read_text().strip() == expected
     diagnostic = capsys.readouterr().err
     assert str(error) in diagnostic and "Traceback" not in diagnostic
+
+
+def test_go_inventory_exercises_reports_and_native_scripts(tmp_path):
+    tree = catalog()
+    tree["commands"].pop(-2)  # Only Rust has version in this catalog.
+    tree["commands"].extend([node("docs", node("config")), node("config", node("validate")), node("completion")])
+    cases = machine.plan("go", tree, tmp_path, tmp_path)
+    assert [case.args for case in cases if case.command == "completion"] == [("bash",)]
+    validation = [case for case in cases if case.command == "config validate"]
+    assert {case.args[-1]: machine.expected_exit(case) for case in validation} == {
+        "valid.yaml": 0, "warning.yaml": 1, "invalid.yaml": 1, "missing.yaml": 1,
+    }
+    assert {p.name for p in tmp_path.iterdir()} == {"valid.yaml", "warning.yaml", "invalid.yaml"}
+
+
+def test_different_validation_failures_may_have_different_codes_for_the_same_exit():
+    seen = machine.Envelopes()
+    for name in ("invalid", "warning", "invalid"):
+        cmd = "config validate"
+        body = {"status": "error", "command": cmd, "data": None, "error": {"message": "failed", "code": name}}
+        proc = CompletedProcess([], 1, json.dumps(body), "")
+        machine.check_json(proc, cmd, 1, envelopes=seen, scenario=("--file", name))

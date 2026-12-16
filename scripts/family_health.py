@@ -63,6 +63,10 @@ def outcome(jobs, name, run, attempt):
         # the check, so contradictory or missing markers cannot earn credit.
         if not confirmed(f"Record {other} violation", "skipped"):
             return "unverified"
+        if rule == "OUT-004":
+            # Older jobs ran a sample under the same step name.
+            if not confirmed("Record OUT-004 verification", "success" if state == "success" else "skipped"):
+                return "unverified"
         if scope is None:
             return scoped_observation(check, rule)
         return observation(check, f"Record {rule} violation", scope)
@@ -86,7 +90,7 @@ def outcome(jobs, name, run, attempt):
             "machine": output_observation(machine, "OUT-002", "OUT-003", "verified"),
             "envelope": output_observation(machine, "OUT-003", "OUT-002", None),
             "streams": output_observation(shadow, "OUT-001", "OUT-004", "partial"),
-            "shadow": output_observation(shadow, "OUT-004", "OUT-001", "partial"),
+            "shadow": output_observation(shadow, "OUT-004", "OUT-001", "verified"),
             "identity": observation("Check generated build identity", "Record OUT-006 violation"),
             "infrastructure": observation("Check infrastructure independence", "Record ARCH-005 violation"),
             "directed": scoped_observation("Check directed dependencies", "ARCH-002"),

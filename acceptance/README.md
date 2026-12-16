@@ -206,8 +206,8 @@ violation. A passing lifecycle test alone earns no OUT-001 credit.
 
 Run `task test:consumers -- -k machine_mode` or, for one generated project,
 `python -m acceptance.machine rust`. The [OUT-002 check](machine.py) reads
-the command catalog and compares its executable paths with explicit test
-cases. A missing, duplicate or unfamiliar command stops the check. The
+the command catalog and compares its executable paths with [explicit test
+cases](inventory.py). A missing, duplicate or unfamiliar command stops the check. The
 runner never turns an arbitrary catalog entry into a shell command.
 
 Every demo includes `catalog`, `customer add`, `customer list`,
@@ -259,23 +259,26 @@ releases and the quality of error messages still need separate review.
 
 ### Shadow logging
 
-For [CKSPEC-OUT-004](../spec/04-output.yaml), the Linux consumer job runs the
-generated application in text and JSON modes. It checks the record commands
-above and the command catalog. Each invocation
-gets a fresh audit destination. The check compares the displayed data, command,
-error details and outcome with timestamped, levelled records. It reassembles
-long Go results at UTF-8 byte offsets and checks Rust’s first-run notice.
-For Go documentation it compares the file and inline Markdown with the
-destination, byte count and SHA-256 digest recorded after delivery.
+The [OUT-004 check](shadow.py) uses the [same inventory](inventory.py)
+as machine mode. It includes every executable path in the generated catalog,
+including Go shell completion. Run `task test:consumers -- -k shadow_logging`
+or, on Unix, `python -m acceptance.shadow go`. Replace `go` with `rust` or
+`python` for the other CLIs. Search the Linux consumer job log for `OUT-004`.
 
-A pipe with no reader forces the actual stdout or stderr write to fail.
-An audit event must never claim that write succeeded. A diagnostic delivered
-to a different stream is checked separately. Blocking creation of the log
-must yield a structured JSON error and a normal nonzero exit.
+Each invocation gets a fresh audit destination. The check compares delivered
+text and JSON with timestamped, levelled records for the invoked command.
+It matches diagnostics to failure records and tests exit 42. A pipe with
+no reader forces a write to fail. The log must never claim that write
+succeeded. Output delivered to the other stream still needs its own record.
+Blocking the log destination must produce a structured error and a normal
+nonzero exit on every command path.
 
-On Unix, run `python -m acceptance.shadow go`. Replace `go` with `rust` or
-`python` for the other CLIs. A passing case earns partial evidence. A concrete
-mismatch records a violation. Build and setup failures earn no credit.
+| Demo | Additional observations |
+| --- | --- |
+| Go | Match the `ping` status and result separately. Reassemble long output at UTF-8 byte offsets. Check valid, warning, invalid and missing files with `config validate`, including reports under `error.details`. |
+| Go artifacts | Compare the destination, format, byte count and SHA-256 digest with inline and saved Markdown and with Bash, Zsh, Fish and PowerShell scripts. The shell scripts are never executed. |
+| Rust | Match the first-run status notice to its own event, including the `ping` and `version` commands. |
+| Python | The caller's log must contain only the result of `check`, even when that command runs nested CLI tests. The local release verdict and updater dry run use disposable sources. |
 
 [FB-021](../feedback/register.json) distinguishes parser exits from command
 execution. In both output modes, the suite runs built-in help, an invalid
@@ -286,8 +289,11 @@ unchanged. The Rust and Python `version` subcommands take the command path.
 Their output must match the audit data and a blocked log must produce an
 error. Search the consumer job log for `FB-021` to see each case.
 
-These checks sample generated commands. They do not establish that every
-command or every optional output path in an application follows OUT-004.
+Family health requires the completed catalog check and its own verification
+marker. An observed mismatch fails OUT-004. Incomplete runs, earlier samples
+and ambiguous evidence earn no verification. The result covers the generated
+commands and cases at the pinned revisions. It leaves other argument
+combinations, optional notices and downstream applications untested.
 
 ### Build identity
 

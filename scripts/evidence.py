@@ -145,13 +145,14 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-OUT-001"] = finding(
             "failed", "Observed mixed output on a generated command. See the stream mismatch in the job.",
             url=lifecycle["url"])
-    if lifecycle and lifecycle.get("shadow") == "partial":
+    if lifecycle and lifecycle.get("shadow") == "verified":
         observations["CKSPEC-OUT-004"] = finding(
-            "partial", "Compared generated add, list, validation and catalog output with audit records in text "
-            "and JSON, including closed pipes and blocked audit startup. "
-            + ("Checked Markdown artifact delivery. " if lang == "go" else "")
-            + "Parser exits preserved output and status without touching audit logs (FB-021). "
-            "Other commands and optional paths remain unverified.", url=lifecycle["url"])
+            "verified", "Matched text and JSON delivery to audit records on every generated command path. "
+            "Checked closed pipes, blocked audit startup and parser exits (FB-021). "
+            + {"go": "Checked configuration reports, Markdown and four shell completion scripts.",
+               "py": "Checked the quality gate, local release verdict and updater dry run.",
+               "rust": "Matched the first-run notice and dispatched version output."}[lang],
+            url=lifecycle["url"])
     elif lifecycle and lifecycle.get("shadow") == "failed":
         observations["CKSPEC-OUT-004"] = finding(
             "failed", "Generated command output or failure handling violated the audit contract.",

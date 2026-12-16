@@ -12,7 +12,7 @@ class Envelopes:
         self.bare_errors = 0
         self.codes = {}
 
-    def observe(self, body, command, expected_exit):
+    def observe(self, body, command, scenario):
         missing = {"command", "status", "data", "error"} - body.keys()
         if missing:
             raise EnvelopeViolation(f"{command}: missing fields {sorted(missing)}")
@@ -25,13 +25,13 @@ class Envelopes:
         elif body["status"] == "error":
             if body["data"] is not None:
                 raise EnvelopeViolation(f"{command}: expected null data on failure")
-            self._error(body["error"], command, expected_exit)
+            self._error(body["error"], command, scenario)
             self.failures += 1
         else:
             raise EnvelopeViolation(f"{command}: invalid status")
         self.paths.add(command)
 
-    def _error(self, error, command, expected_exit):
+    def _error(self, error, command, scenario):
         if isinstance(error, str) and error.strip():
             # A bare string is permitted but cannot demonstrate structured errors.
             self.bare_errors += 1
@@ -43,9 +43,9 @@ class Envelopes:
         code = error["code"]
         if code is not None and type(code) is not int and not (isinstance(code, str) and code.strip()):
             raise EnvelopeViolation(f"{command}: expected an error identifier or null")
-        # Each fixture repeats one failure per path and expected exit across
-        # mode selectors (bad ID, missing file or invalid configuration).
-        if self.codes.setdefault((command, expected_exit), code) != code:
+        # Compare the same failure across mode selectors. Different config
+        # reports can have distinct codes even when they share an exit.
+        if self.codes.setdefault((command, scenario), code) != code:
             raise EnvelopeViolation(f"{command}: error code changed for the same failure")
 
     def finish(self, language, expected_paths):
