@@ -38,3 +38,11 @@ lock = "go.mod"
 
 def break_build(tree):
     (tree / "pkg/config/lifecycle.go").write_text("package config\nvar _ = missingDemoSymbol\n")
+
+
+def reference_scripts(project):
+    """Compare native artifacts with the generator independently of the CLI writers."""
+    output = project.parent / "reference-scripts"
+    output.mkdir()
+    run(project, "go", "run", FIXTURES / "reference/completion.go", output)
+    return {path.name: path.read_bytes() for path in output.iterdir()}

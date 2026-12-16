@@ -135,12 +135,14 @@ def assess(lang, root, spec, lifecycle):
             "failed": "A generated command returned an invalid envelope or an inconsistent error code.",
         }[scope]
         observations["CKSPEC-OUT-003"] = finding(scope, reason, url=lifecycle["url"])
-    if lifecycle and lifecycle.get("streams") == "partial":
+    if lifecycle and lifecycle.get("streams") == "verified":
         observations["CKSPEC-OUT-001"] = finding(
-            "partial", "Compared stdout, stderr and fresh audit records for customer add/list/validate "
-            "and invoice validate in text and JSON, including exit 42. "
-            + ("Matched the first-run status notice to its audit event. " if lang == "rust" else "")
-            + "Other commands and optional diagnostics remain unverified.", url=lifecycle["url"])
+            "verified", "Checked stdout, stderr and fresh audit records on every generated command path "
+            "with text and JSON selected, including rejected IDs and exit 42. "
+            + {"go": "Separated ping progress and validation diagnostics. Compared Markdown and native shell scripts.",
+               "py": "Checked the quality gate, local release verdict and updater dry run.",
+               "rust": "Separated the first-run notice from each text result and matched its audit event."}[lang],
+            url=lifecycle["url"])
     elif lifecycle and lifecycle.get("streams") == "failed":
         observations["CKSPEC-OUT-001"] = finding(
             "failed", "Observed mixed output on a generated command. See the stream mismatch in the job.",
