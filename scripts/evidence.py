@@ -114,6 +114,17 @@ def assess(lang, root, spec, lifecycle):
     if lang == "rust":
         observations["CKSPEC-TEST-002"] = finding(
             "unverified", "The Rust gate measures lines. The requirement specifies statements.")
+    if lifecycle and lifecycle.get("machine") == "verified":
+        observations["CKSPEC-OUT-002"] = finding(
+            "verified", "Checked JSON status and process exit on every non-exempt leaf of the generated demo "
+            "catalog. Tested both output defaults, file and environment overrides, explicit flags, invalid "
+            "configuration and command-selected exit 42."
+            + (" Checked the declared Bash completion exemption." if lang == "go" else ""),
+            url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("machine") == "failed":
+        observations["CKSPEC-OUT-002"] = finding(
+            "failed", "Generated command output, mode precedence or exit code violated the machine-mode contract.",
+            url=lifecycle["url"])
     if lifecycle and lifecycle.get("streams") == "partial":
         observations["CKSPEC-OUT-001"] = finding(
             "partial", "Compared stdout, stderr and fresh audit records for customer add/list/validate "
@@ -198,7 +209,6 @@ def assess(lang, root, spec, lifecycle):
             url=lifecycle["url"])
         for key, reason in {
             "AGENT-006": "The demo listed nested commands. Flag and command completeness still need review.",
-            "OUT-002": "Demo command output and errors parsed. Other commands and cases remain untested.",
             "OUT-003": "Demo envelopes checked. Full schema coverage across commands remains unverified.",
         }.items():
             observations["CKSPEC-" + key] = finding("partial", reason, url=lifecycle["url"])

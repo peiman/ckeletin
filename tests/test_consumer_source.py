@@ -79,4 +79,5 @@ def test_full_candidate_checks_identity_and_audit(checkout, monkeypatch, languag
     assert PINS[language]["next"] == sha
     assert "acceptance/build_identity.py" in calls[0]
     assert "acceptance/shadow.py" in calls[0]
+    assert "acceptance/machine.py" in calls[0]
     assert calls[0][-2:] == ["-k", case]

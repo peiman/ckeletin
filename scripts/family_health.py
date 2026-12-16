@@ -79,6 +79,7 @@ def outcome(jobs, name, run, attempt):
         return result
 
     return {"status": state or "unknown", "url": f"{RUNS}/{run}/job/{int(job['id'])}",
+            "machine": observation("Check generated machine mode", "Record OUT-002 violation"),
             "streams": output_observation("OUT-001", "OUT-004"),
             "shadow": output_observation("OUT-004", "OUT-001"),
             "identity": observation("Check generated build identity", "Record OUT-006 violation"),

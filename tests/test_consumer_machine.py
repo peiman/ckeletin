@@ -1,0 +1,115 @@
+"""OUT-002 needs an actual invocation for every catalog leaf."""
+
+import json
+from subprocess import CompletedProcess
+
+import pytest
+
+from acceptance import machine
+
+
+def result(status="success", code=0, command="customer list", stderr=""):
+    return CompletedProcess([], code, json.dumps({"status": status, "command": command}), stderr)
+
+
+@pytest.mark.parametrize("stdout", [
+    "", "null", "[]", "true", "1", "{}", '{"status":',
+    '{"status":"maybe"}', '{"status":"success","status":"success","command":"customer list"}',
+    '{"status":"success","command":"customer list","data":NaN}',
+    'notice\n{"status":"success","command":"customer list"}',
+    '{"status":"success","command":"customer list"}{}',
+])
+def test_one_unambiguous_json_result(stdout):
+    with pytest.raises(machine.Violation):
+        machine.check_json(CompletedProcess([], 0, stdout, ""), "customer list")
+
+
+@pytest.mark.parametrize("status,code", [("success", 42), ("error", 0), ("error", 1), ("success", 0)])
+def test_exit_must_agree_and_preserve_the_selected_code(status, code):
+    with pytest.raises(machine.Violation):
+        machine.check_json(result(status, code), "customer list", 42)
+
+
+def test_machine_status_does_not_require_one_universal_error_code():
+    machine.check_json(result(), "customer list")
+    machine.check_json(result("error", 42), "customer list", 42)
+    machine.check_json(result("error", 2), "customer list", None)
+
+
+@pytest.mark.parametrize("proc", [
+    result(stderr="warning"), result(command="other"), result(code=-9), result("error", 1),
+])
+def test_inconclusive_cases_do_not_prove_a_violation(proc):
+    with pytest.raises(AssertionError) as raised:
+        machine.check_json(proc, "customer list")
+    assert not isinstance(raised.value, machine.Violation)
+
+
+def node(name, *children):
+    return {"name": name, "commands": list(children)}
+
+
+def catalog():
+    return node("demo", node("customer", node("list"), node("validate"), node("add")),
+                node("invoice", node("validate")), node("catalog"), node("version"), node("ping"))
+
+
+@pytest.mark.parametrize("extra", [
+    None, {}, 3, node(""), node("extra path"), node("ping"), node("publish"), node("other", node("ping")),
+])
+def test_unknown_or_ambiguous_commands_stop_before_execution(tmp_path, extra):
+    tree = catalog()
+    cases = machine.plan("rust", tree, tmp_path)
+    assert len({c.command for c in cases}) == 7
+    tree["commands"].append(extra)
+    with pytest.raises(AssertionError):
+        machine.plan("rust", tree, tmp_path)
+
+
+def test_missing_command_cannot_shrink_the_matrix(tmp_path):
+    tree = catalog()
+    tree["commands"].pop()
+    with pytest.raises(AssertionError, match="ping"):
+        machine.plan("rust", tree, tmp_path)
+
+
+@pytest.mark.parametrize("default", ["json", "text"])
+def test_ignoring_the_requested_format_on_errors_is_detected(tmp_path, default):
+    def invoke(args, env):
+        # A faulty CLI always uses the project default on failure.
+        failure = args[-1] == "bad"
+        if failure:
+            mode = default
+        elif "--output" in args:
+            mode = args[args.index("--output") + 1]
+        elif env:
+            mode = env
+        elif "--config" in args:
+            mode = "text" if default == "json" else "json"
+        else:
+            mode = default
+        if mode == "json":
+            return result("error", 42, "invoice validate") if failure else result()
+        return CompletedProcess([], 42, "", "expected a numeric ID") if failure else CompletedProcess([], 0, "OK", "")
+
+    with pytest.raises(machine.Violation):
+        machine.precedence(tmp_path, "go", invoke, default)
+
+
+@pytest.mark.parametrize("error,expected", [
+    (machine.Violation("wrong exit"), "violation=true"),
+    (AssertionError("new path"), ""),
+    (OSError("cannot build"), ""),
+])
+def test_only_observed_failures_mark_the_job(tmp_path, monkeypatch, capsys, error, expected):
+    def fail(work, language):
+        raise error
+
+    path = tmp_path / "marker"
+    path.touch()
+    monkeypatch.setenv("GITHUB_OUTPUT", str(path))
+    monkeypatch.setattr(machine, "exercise", fail)
+    assert machine.main("rust") == 1
+    assert path.read_text().strip() == expected
+    diagnostic = capsys.readouterr().err
+    assert str(error) in diagnostic and "Traceback" not in diagnostic

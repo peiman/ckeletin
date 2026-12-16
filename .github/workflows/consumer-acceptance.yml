@@ -129,6 +129,13 @@ jobs:
       - name: Record OUT-006 violation
         if: failure() && steps.identity.outputs.violation == 'true'
         run: echo "Generated version output disagrees with the build inputs. See the mismatch above."
+      - name: Check generated machine mode
+        id: machine
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: python -m acceptance.machine "${{ matrix.case }}"
+      - name: Record OUT-002 violation
+        if: failure() && steps.machine.outputs.violation == 'true'
+        run: echo "Machine output, mode selection or the process exit violated OUT-002. See the failed case above."
       - name: Check generated streams and shadow logging
         id: shadow
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
