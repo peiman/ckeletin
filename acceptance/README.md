@@ -173,6 +173,25 @@ the result unverified. Only a forbidden path on the original source
 records a failure. The family report requires the matching result step
 from this workflow attempt.
 
+### Build identity
+
+For [CKSPEC-OUT-006](../spec/04-output.yaml), the Linux consumer job compares
+the generated CLI's text and JSON with independent inputs. Go uses a local
+version tag and the UTC time window around `task build`. Rust and Python use
+the package version and commit date. Each case checks the actual commit,
+including the abbreviated identifier in Rust, and the reported tree state.
+
+The same project runs clean, with an untracked file, with an edit to a tracked
+file, and after restoring the file. Keeping build artifacts between runs
+exposes stale metadata. Removing Git metadata must leave explicit unknowns
+for unavailable fields. Python also runs without its version file.
+These observations cover the generated demo at the pinned revision. They
+do not qualify release binaries or other platforms.
+
+Run one case with `python -m acceptance.build_identity go`, replacing `go`
+with `rust` or `python` as needed. Only an observed mismatch records a
+violation. A setup or build failure leaves the requirement unverified.
+
 ### Changelog review
 
 Before releasing, have a person read the final `CHANGELOG.md`. They may
@@ -229,7 +248,8 @@ reproduce a run locally from the spec directory, use the full commit ID.
 python -m acceptance.candidate peiman/ckeletin-go "$HEAD_SHA" /path/to/ckeletin-go
 ```
 
-The check runs in the three upstream repositories. Generated applications do
+The full candidate suite includes build identity. Native mode only runs the
+platform demo. Upstream workflows select the action by commit. Applications do
 not need to run the family matrix.
 
 ## What must survive

@@ -114,6 +114,13 @@ def assess(lang, root, spec, lifecycle):
     if lang == "rust":
         observations["CKSPEC-TEST-002"] = finding(
             "unverified", "The Rust gate measures lines. The requirement specifies statements.")
+    if lifecycle and lifecycle.get("identity") == "verified":
+        observations["CKSPEC-OUT-006"] = finding(
+            "verified", "Generated text and JSON agreed with version, commit, date and tracked changes "
+            "across clean, untracked, modified and restored trees and missing Git metadata.", url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("identity") == "failed":
+        observations["CKSPEC-OUT-006"] = finding(
+            "failed", "Generated version output disagreed with the observed build inputs.", url=lifecycle["url"])
     if lifecycle and lifecycle.get("directed") == "verified" and lang in {"go", "py", "rust"}:
         observations["CKSPEC-ARCH-002"] = finding(
             "verified", "Checked all six reverse directions across the four layers. The static graph "

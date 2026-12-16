@@ -264,3 +264,30 @@ def test_invalid_or_future_review_stays_unverified(tmp_path):
                     {"reviewed_on": "2999-01-01"}, {"reviewed_on": "20240101"}):
         (tmp_path / "changelog-review.json").write_text(json.dumps({**record, **invalid}))
         assert health.changelog_review(tmp_path)["status"] == "unverified"
+
+
+def test_identity_credit_needs_a_unique_observation_and_violation_marker(tmp_path):
+    doc = publication(tmp_path)
+    rid = "CKSPEC-OUT-006"
+    doc["requirements"][rid] = doc["requirements"].pop(RID)
+    spec = deepcopy(MANIFEST)
+    spec["requirements"][0]["id"] = rid
+    name = "Consumer (python)"
+    case = {"name": "Check generated build identity", "conclusion": "success"}
+    marker = {"name": "Record OUT-006 violation", "conclusion": "skipped"}
+    job = {"name": name, "run_id": 41, "run_attempt": 2, "id": 152, "status": "completed"}
+    failed = dict(case, conclusion="failure")
+    for result, steps, expected in [
+        ("success", [case, marker], "verified"),
+        ("success", [case], "unverified"),
+        ("success", [marker], "unverified"),
+        ("success", [case, case, marker], "unverified"),
+        ("success", [dict(case, conclusion="skipped"), marker], "unverified"),
+        ("failure", [failed, marker], "unverified"),
+        ("failure", [failed, dict(marker, conclusion="success")], "failed"),
+    ]:
+        check = health.outcome([dict(job, conclusion=result, steps=steps)], name, 41, 2)
+        row = health.conformance("py", doc, spec, tmp_path, check)["requirements"][rid]
+        assert row["status"] == expected
+        if expected != "unverified":
+            assert row["url"] == check["url"]

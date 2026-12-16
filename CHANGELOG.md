@@ -16,6 +16,7 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- Family health checks [build identity](acceptance/README.md#build-identity) in generated Go, Rust and Python applications, including tracked edits, restored files and missing Git metadata.
 - Family health checks [CLI framework isolation](acceptance/README.md#cli-framework-isolation) on all three implementations. Go must demonstrate a separate standard-library renderer and pass a consumer test using both JSON APIs. Rust must show that its executable compiles and rejects a direct clap import.
 - Family health checks [directed dependencies](acceptance/README.md#directed-dependencies) independently of ARCH-005. Verification requires all six reverse directions. Rust revisions with a combined CLI can earn partial evidence for both architecture checks.
 - Family health checks [infrastructure independence](acceptance/README.md#infrastructure-independence) in Go, Rust and Python. Each run must detect injected dependencies on both business logic and commands before it can verify ARCH-005.

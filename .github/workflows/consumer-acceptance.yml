@@ -122,6 +122,13 @@ jobs:
       - name: Record ARCH-003 violation
         if: failure() && steps.isolation.outputs.arch003 == 'failed'
         run: echo "The pinned source exposes the CLI framework outside the command boundary. See the path above."
+      - name: Check generated build identity
+        id: identity
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: python -m acceptance.build_identity "${{ matrix.case }}"
+      - name: Record OUT-006 violation
+        if: failure() && steps.identity.outputs.violation == 'true'
+        run: echo "Generated version output disagrees with the build inputs. See the mismatch above."
 
   platform:
     name: Platform (${{ matrix.language }}, ${{ matrix.os }})

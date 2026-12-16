@@ -51,7 +51,7 @@ def outcome(jobs, name, run, attempt):
         matches = [step for step in job.get("steps", []) if step.get("name") == label]
         return len(matches) == 1 and matches[0].get("conclusion") == conclusion
 
-    def architecture(check, marker, scope="verified"):
+    def observation(check, marker, scope="verified"):
         if state == "success" and confirmed(check) and confirmed(marker, "skipped"):
             return scope
         if state == "failure" and confirmed(check, "failure") and confirmed(marker):
@@ -66,13 +66,14 @@ def outcome(jobs, name, run, attempt):
             scope = "verified"
         elif confirmed(partial) and confirmed(full, "skipped"):
             scope = "partial"
-        result = architecture(check, f"Record {rule} violation", scope)
+        result = observation(check, f"Record {rule} violation", scope)
         if result == "failed" and not (confirmed(full, "skipped") and confirmed(partial, "skipped")):
             return "unverified"
         return result
 
     return {"status": state or "unknown", "url": f"{RUNS}/{run}/job/{int(job['id'])}",
-            "infrastructure": architecture("Check infrastructure independence", "Record ARCH-005 violation"),
+            "identity": observation("Check generated build identity", "Record OUT-006 violation"),
+            "infrastructure": observation("Check infrastructure independence", "Record ARCH-005 violation"),
             "directed": scoped_architecture("Check directed dependencies", "ARCH-002"),
             "isolation": scoped_architecture("Check CLI framework isolation", "ARCH-003"),
             "cases_confirmed": confirmed("Confirm lifecycle cases"),
