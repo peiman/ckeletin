@@ -185,7 +185,7 @@ def test_nested_test_commands_cannot_substitute_for_the_python_check_result():
         check_result(*args, [dict(row, command="hello"), row])
 
 
-@pytest.mark.parametrize("scope,exit_code,marker", [("verified", 0, "out004=verified"), (None, 1, "")])
+@pytest.mark.parametrize("scope,exit_code,marker", [("verified", 0, "out001=verified\nout004=verified"), (None, 1, "")])
 def test_shadow_marker_needs_completed_coverage(tmp_path, monkeypatch, scope, exit_code, marker):
     from acceptance import shadow
 

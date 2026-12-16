@@ -149,6 +149,9 @@ jobs:
         id: shadow
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
         run: python -m acceptance.shadow "${{ matrix.case }}"
+      - name: Record OUT-001 verification
+        if: steps.shadow.outputs.out001 == 'verified'
+        run: echo "Checked results, diagnostics and audit separation on every generated command in both modes."
       - name: Record OUT-001 violation
         if: failure() && steps.shadow.outputs.violation == 'OUT-001'
         run: echo "Generated result, status or audit output crossed streams. See the failed observation above."

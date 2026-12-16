@@ -1,11 +1,12 @@
-"""Negative controls for OUT-001 on the generated record commands."""
+"""Negative controls for OUT-001 on the generated command catalog."""
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
 from acceptance import shadow
-from acceptance.streams import Case, StreamViolation, check_streams, record_cases
+from acceptance.streams import Case, Streams, StreamViolation, check_streams, record_cases
 
 
 LIST = Case("customer list")
@@ -90,3 +91,91 @@ def test_failed_checks_report_only_observed_violations(tmp_path, monkeypatch, ca
     assert path.read_text().strip() == marker
     diagnostic = capsys.readouterr().err
     assert str(error) in diagnostic and "Traceback" not in diagnostic
+
+
+def test_ping_status_belongs_on_stderr():
+    ping = Case("ping")
+    result, status = "✔ Pong! Pong\n", "preparing output\n"
+    check_streams("go", "text", ping, result, status)
+    for out, err in [(status + result, ""), (result, status + result), (result + LOG, status)]:
+        with pytest.raises(StreamViolation):
+            check_streams("go", "text", ping, out, err)
+    for err in ("", status * 2, status + "warning\n"):
+        with pytest.raises(AssertionError) as caught:
+            check_streams("go", "text", ping, result, err)
+        assert not isinstance(caught.value, StreamViolation)
+
+
+@pytest.mark.parametrize("command,data,result", [
+    ("catalog", {"commands": [{"name": "customer"}, {"name": "hello"}]}, "customer, hello\n"),
+    ("hello", {"message": "a greeting"}, "a greeting\n"),
+    ("check", {}, "ok\n"),
+])
+def test_matching_shadow_cannot_hide_mixed_output(command, data, result):
+    streams = Streams("python")
+    case = Case(command)
+    streams.observe("json", case, json.dumps({"command": command, "status": "success", "data": data}), "")
+    mixed = "progress\n" + result
+    row = {"command": command, "level": "info", "error": None, "rendered": mixed}
+    shadow.check_result("python", "text", command, mixed, "", [row])
+    for out, err in [(mixed, ""), ("", result), (result, LOG)]:
+        with pytest.raises(StreamViolation):
+            streams.observe("text", case, out, err)
+    streams.observe("text", case, result, "")
+    streams.finish([case])
+
+
+def test_a_log_cannot_replace_the_json_response():
+    with pytest.raises(StreamViolation):
+        check_streams("rust", "json", Case("version"), LOG, "")
+
+
+def test_validation_warning_is_report_data_and_failure_is_a_diagnostic():
+    case = Case("config validate", ("--file", "warning.yaml"), failure=True)
+    details = {"config_file": "warning.yaml", "valid": True, "warnings": ["unknown key"], "errors": []}
+    envelope = {"command": case.command, "status": "error", "data": None,
+                "error": {"message": "validation completed with warnings", "details": details}}
+    report = ("Validating: warning.yaml\n\n⚠️  Warnings (1):\n  1. unknown key\n\n"
+              "✅ Configuration is valid (with warnings)\n")
+    diagnostic = "Error: validation completed with warnings\n"
+    streams = Streams("go")
+    streams.observe("json", case, json.dumps(envelope), "")
+    for out, err in [(report + diagnostic, ""), ("", report + diagnostic)]:
+        with pytest.raises(StreamViolation):
+            streams.observe("text", case, out, err)
+    streams.observe("text", case, report, diagnostic)
+
+
+@pytest.mark.parametrize("mode", ["json", "text"])
+def test_completion_is_a_native_script_even_in_json_mode(mode):
+    case = Case("completion", ("fish",))
+    script = b"complete -c demo\n"
+    streams = Streams("go")
+    for out, err in [(LOG.encode() + script, b""), (script, script)]:
+        with pytest.raises(StreamViolation):
+            streams.artifact(mode, case, SimpleNamespace(stdout=out, stderr=err), script)
+    streams.artifact(mode, case, SimpleNamespace(stdout=script, stderr=b""), script)
+
+
+def test_saved_markdown_is_the_inline_reference():
+    streams = Streams("go")
+    for args, out in [((), "progress\n# Demo\n"), (("--output-file",), "# Demo\n")]:
+        with pytest.raises(StreamViolation):
+            streams.artifact("text", Case("docs config", args), SimpleNamespace(stdout=out, stderr=""), b"# Demo\n")
+
+
+def test_credit_requires_each_input_mode_and_artifact_once():
+    streams = Streams("go")
+    cases = [LIST, INVALID, Case("docs config"), Case("completion", ("bash",))]
+    for case in cases + [Case("docs config", ("--output-file",)),
+                         Case("completion", ("fish",)), Case("completion", ("zsh",))]:
+        for mode in ("text", "json"):
+            streams.record(mode, case)
+    last = Case("completion", ("powershell",))
+    streams.record("text", last)
+    with pytest.raises(AssertionError, match="Incomplete"):
+        streams.finish(cases)
+    with pytest.raises(AssertionError, match="Duplicate"):
+        streams.record("text", last)
+    streams.record("json", last)
+    streams.finish(cases)
