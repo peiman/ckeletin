@@ -268,7 +268,8 @@ def test_invalid_or_future_review_stays_unverified(tmp_path):
 
 @pytest.mark.parametrize("rule,step,credit", [
     ("OUT-006", "Check generated build identity", "verified"),
-    ("OUT-004", "Check generated shadow logging", "partial"),
+    ("OUT-001", "Check generated streams and shadow logging", "partial"),
+    ("OUT-004", "Check generated streams and shadow logging", "partial"),
 ])
 def test_output_credit_needs_a_unique_observation_and_violation_marker(tmp_path, rule, step, credit):
     doc = publication(tmp_path)
@@ -290,8 +291,24 @@ def test_output_credit_needs_a_unique_observation_and_violation_marker(tmp_path,
         ("failure", [failed, marker], "unverified"),
         ("failure", [failed, dict(marker, conclusion="success")], "failed"),
     ]:
+        if rule in {"OUT-001", "OUT-004"}:
+            other = "OUT-004" if rule == "OUT-001" else "OUT-001"
+            steps.append({"name": f"Record {other} violation", "conclusion": "skipped"})
         check = health.outcome([dict(job, conclusion=result, steps=steps)], name, 41, 2)
         row = health.conformance("py", doc, spec, tmp_path, check)["requirements"][rid]
         assert row["status"] == expected
         if expected != "unverified":
             assert row["url"] == check["url"]
+
+
+def test_output_evidence_is_never_inferred_from_lifecycle_or_ambiguous_markers():
+    name = "Consumer (go)"
+    job = {"name": name, "run_id": 41, "run_attempt": 2, "id": 152, "status": "completed"}
+    lifecycle = {"name": "Confirm lifecycle cases", "conclusion": "success"}
+    case = {"name": "Check generated streams and shadow logging", "conclusion": "failure"}
+    mixed = {"name": "Record OUT-001 violation", "conclusion": "success"}
+    audit = {"name": "Record OUT-004 violation", "conclusion": "success"}
+    for state, steps in [("success", [lifecycle]), ("failure", [case, mixed]),
+                         ("failure", [case, mixed, audit]), ("failure", [case, audit, audit])]:
+        result = health.outcome([dict(job, conclusion=state, steps=steps)], name, 41, 2)
+        assert result["streams"] == result["shadow"] == "unverified"

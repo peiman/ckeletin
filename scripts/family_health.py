@@ -58,6 +58,13 @@ def outcome(jobs, name, run, attempt):
             return "failed"
         return "unverified"
 
+    def output_observation(rule, other):
+        # Both requirements share a build. A single observed mismatch stops
+        # the check, so contradictory or missing markers cannot earn credit.
+        if not confirmed(f"Record {other} violation", "skipped"):
+            return "unverified"
+        return observation("Check generated streams and shadow logging", f"Record {rule} violation", "partial")
+
     def scoped_architecture(check, rule):
         full = f"Record {rule} verification"
         partial = f"Record {rule} partial evidence"
@@ -72,7 +79,8 @@ def outcome(jobs, name, run, attempt):
         return result
 
     return {"status": state or "unknown", "url": f"{RUNS}/{run}/job/{int(job['id'])}",
-            "shadow": observation("Check generated shadow logging", "Record OUT-004 violation", "partial"),
+            "streams": output_observation("OUT-001", "OUT-004"),
+            "shadow": output_observation("OUT-004", "OUT-001"),
             "identity": observation("Check generated build identity", "Record OUT-006 violation"),
             "infrastructure": observation("Check infrastructure independence", "Record ARCH-005 violation"),
             "directed": scoped_architecture("Check directed dependencies", "ARCH-002"),

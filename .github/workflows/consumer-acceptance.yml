@@ -129,12 +129,15 @@ jobs:
       - name: Record OUT-006 violation
         if: failure() && steps.identity.outputs.violation == 'true'
         run: echo "Generated version output disagrees with the build inputs. See the mismatch above."
-      - name: Check generated shadow logging
+      - name: Check generated streams and shadow logging
         id: shadow
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
         run: python -m acceptance.shadow "${{ matrix.case }}"
+      - name: Record OUT-001 violation
+        if: failure() && steps.shadow.outputs.violation == 'OUT-001'
+        run: echo "Generated result, status or audit output crossed streams. See the failed observation above."
       - name: Record OUT-004 violation
-        if: failure() && steps.shadow.outputs.violation == 'true'
+        if: failure() && steps.shadow.outputs.violation == 'OUT-004'
         run: echo "Generated output and audit evidence disagree. See the failed observation above."
 
   platform:

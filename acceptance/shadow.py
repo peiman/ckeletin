@@ -1,4 +1,4 @@
-"""Observe OUT-004 on the generated command path with real files and pipes."""
+"""Observe OUT-001 and OUT-004 on the generated command path with real files and pipes."""
 
 from datetime import datetime
 import hashlib
@@ -14,6 +14,7 @@ import pytest
 from .consumer import golang, python_cli, rust
 from .consumer.project import environment
 from .lifecycle import prepare
+from .streams import Case, StreamViolation, check_streams, record_cases
 
 ADAPTERS = {"go": golang, "python": python_cli, "rust": rust}
 
@@ -80,8 +81,7 @@ def joined_output(rows, command):
     return "".join(parts)
 
 
-def check_result(language, mode, command, stdout, stderr, rows):
-    error = command == "customer validate"
+def check_result(language, mode, command, stdout, stderr, rows, *, error=False):
     raw = stderr if error and mode == "text" else stdout
     require(raw.strip(), "Missing user output")
     if mode == "json":
@@ -186,15 +186,25 @@ def exercise(work, language):
                                   stdout=broken if closed == "stdout" else subprocess.PIPE,
                                   stderr=broken if closed == "stderr" else subprocess.PIPE)
 
-    commands = ["customer list", "customer validate", "catalog"]
+    catalog = invoke("json", ["catalog"])
+    if catalog.returncode != 0:
+        raise AssertionError("Could not discover the generated commands")
+    try:
+        records = list(record_cases(json.loads(catalog.stdout)["data"]))
+    except (ValueError, KeyError, TypeError) as exc:
+        raise AssertionError("Invalid catalog response during command discovery") from exc
+    cases = [*records, Case("catalog")]
+    blocked_commands = ["customer list"]
     if language != "go":
-        commands.append("version")  # Dispatched command, unlike the version flag.
+        cases.append(Case("version"))  # Dispatched command, unlike the version flag.
+        blocked_commands.append("version")
     for mode in ("json", "text"):
-        for command in commands:
-            failure = command == "customer validate"
-            args = command.split() + (["bad"] if failure else [])
+        for case in cases:
+            command, failure = case.command, case.failure
+            args = [*command.split(), *case.args]
             run = invoke(mode, args)
-            require(run.returncode == (42 if failure else 0), f"Unexpected exit for {command}")
+            if run.returncode != (42 if failure else 0):
+                raise AssertionError(f"Unexpected exit for {args}: {run.returncode}")
             rows = read_rows()
             stderr = run.stderr
             if language == "rust" and mode == "text":
@@ -203,8 +213,13 @@ def exercise(work, language):
                 status = one([r for r in rows if r.get("message") == "output.message"], command)
                 require(status.get("text") == notice, "First-run notice was not shadowed")
                 rows.remove(status)
-            check_result(language, mode, command, run.stdout, stderr, rows)
-            print(language, mode, command, "matched", flush=True)
+            if case in records:
+                check_streams(language, mode, case, run.stdout, stderr)
+            check_result(language, mode, command, run.stdout, stderr, rows, error=failure)
+            if case in records:
+                print("OUT-001", language, mode, *args, "stdout, stderr and audit matched", flush=True)
+            else:
+                print(language, mode, command, "matched", flush=True)
 
             closed = "stderr" if failure and mode == "text" else "stdout"
             rejected = invoke(mode, args, closed)
@@ -276,7 +291,7 @@ def exercise(work, language):
         check_parser(flag, blocked, touched=False, expected=initial)
         print("FB-021", language, mode, flag, "fresh, existing and blocked logs passed", flush=True)
 
-    for command in [c for c in commands if c in ("customer list", "version")]:
+    for command in blocked_commands:
         result = invoke("json", command.split(), fresh=False)
         envelope = parse(result.stdout)
         require(0 < result.returncode < 126 and result.returncode != 101 and not result.stderr,
@@ -293,12 +308,22 @@ def test_shadow_logging(tmp_path, language):
     exercise(tmp_path, language)
 
 
-if __name__ == "__main__":
+def main(language):
     with tempfile.TemporaryDirectory() as tmp:
         try:
-            exercise(Path(tmp), sys.argv[1])
-        except Violation:
+            exercise(Path(tmp), language)
+        except (Violation, StreamViolation) as exc:
+            rule = "OUT-001" if isinstance(exc, StreamViolation) else "OUT-004"
             if "GITHUB_OUTPUT" in os.environ:
                 with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-                    print("violation=true", file=out)
-            raise
+                    print(f"violation={rule}", file=out)
+            print(f"{rule} violation: {exc}", file=sys.stderr)
+            return 1
+        except (AssertionError, OSError, subprocess.SubprocessError, ValueError) as exc:
+            print(f"Output checks inconclusive: {exc}", file=sys.stderr)
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1]))

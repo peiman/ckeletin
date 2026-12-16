@@ -114,9 +114,19 @@ def assess(lang, root, spec, lifecycle):
     if lang == "rust":
         observations["CKSPEC-TEST-002"] = finding(
             "unverified", "The Rust gate measures lines. The requirement specifies statements.")
+    if lifecycle and lifecycle.get("streams") == "partial":
+        observations["CKSPEC-OUT-001"] = finding(
+            "partial", "Compared stdout, stderr and fresh audit records for customer add/list/validate "
+            "and invoice validate in text and JSON, including exit 42. "
+            + ("Matched the first-run status notice to its audit event. " if lang == "rust" else "")
+            + "Other commands and optional diagnostics remain unverified.", url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("streams") == "failed":
+        observations["CKSPEC-OUT-001"] = finding(
+            "failed", "Observed mixed output on a generated command. See the stream mismatch in the job.",
+            url=lifecycle["url"])
     if lifecycle and lifecycle.get("shadow") == "partial":
         observations["CKSPEC-OUT-004"] = finding(
-            "partial", "Compared generated list, validation and catalog output with audit records in text "
+            "partial", "Compared generated add, list, validation and catalog output with audit records in text "
             "and JSON, including closed pipes and blocked audit startup. "
             + ("Checked Markdown artifact delivery. " if lang == "go" else "")
             + "Parser exits preserved output and status without touching audit logs (FB-021). "
@@ -188,7 +198,6 @@ def assess(lang, root, spec, lifecycle):
             url=lifecycle["url"])
         for key, reason in {
             "AGENT-006": "The demo listed nested commands. Flag and command completeness still need review.",
-            "OUT-001": "Demo JSON and stderr checked. Full audit and stream separation remain unverified.",
             "OUT-002": "Demo command output and errors parsed. Other commands and cases remain untested.",
             "OUT-003": "Demo envelopes checked. Full schema coverage across commands remains unverified.",
         }.items():
