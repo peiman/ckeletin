@@ -58,14 +58,16 @@ def outcome(jobs, name, run, attempt):
             return "failed"
         return "unverified"
 
-    def output_observation(rule, other):
+    def output_observation(check, rule, other, scope):
         # Both requirements share a build. A single observed mismatch stops
         # the check, so contradictory or missing markers cannot earn credit.
         if not confirmed(f"Record {other} violation", "skipped"):
             return "unverified"
-        return observation("Check generated streams and shadow logging", f"Record {rule} violation", "partial")
+        if scope is None:
+            return scoped_observation(check, rule)
+        return observation(check, f"Record {rule} violation", scope)
 
-    def scoped_architecture(check, rule):
+    def scoped_observation(check, rule):
         full = f"Record {rule} verification"
         partial = f"Record {rule} partial evidence"
         scope = "unverified"
@@ -78,14 +80,17 @@ def outcome(jobs, name, run, attempt):
             return "unverified"
         return result
 
+    machine = "Check generated machine mode"
+    shadow = "Check generated streams and shadow logging"
     return {"status": state or "unknown", "url": f"{RUNS}/{run}/job/{int(job['id'])}",
-            "machine": observation("Check generated machine mode", "Record OUT-002 violation"),
-            "streams": output_observation("OUT-001", "OUT-004"),
-            "shadow": output_observation("OUT-004", "OUT-001"),
+            "machine": output_observation(machine, "OUT-002", "OUT-003", "verified"),
+            "envelope": output_observation(machine, "OUT-003", "OUT-002", None),
+            "streams": output_observation(shadow, "OUT-001", "OUT-004", "partial"),
+            "shadow": output_observation(shadow, "OUT-004", "OUT-001", "partial"),
             "identity": observation("Check generated build identity", "Record OUT-006 violation"),
             "infrastructure": observation("Check infrastructure independence", "Record ARCH-005 violation"),
-            "directed": scoped_architecture("Check directed dependencies", "ARCH-002"),
-            "isolation": scoped_architecture("Check CLI framework isolation", "ARCH-003"),
+            "directed": scoped_observation("Check directed dependencies", "ARCH-002"),
+            "isolation": scoped_observation("Check CLI framework isolation", "ARCH-003"),
             "cases_confirmed": confirmed("Confirm lifecycle cases"),
             "boundary_confirmed": confirmed("Check statement coverage boundary")}
 

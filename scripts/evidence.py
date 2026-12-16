@@ -125,6 +125,16 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-OUT-002"] = finding(
             "failed", "Generated command output, mode precedence or exit code violated the machine-mode contract.",
             url=lifecycle["url"])
+    if lifecycle and lifecycle.get("envelope") in ("verified", "partial", "failed"):
+        scope = lifecycle["envelope"]
+        reason = {
+            "verified": "Checked full command paths, required keys and explicit nulls on every generated "
+                        "JSON command. Checked structured errors and code stability on repeated failures.",
+            "partial": "Checked command paths and envelope fields. A permitted bare error string left "
+                       "structured error coverage incomplete.",
+            "failed": "A generated command returned an invalid envelope or an inconsistent error code.",
+        }[scope]
+        observations["CKSPEC-OUT-003"] = finding(scope, reason, url=lifecycle["url"])
     if lifecycle and lifecycle.get("streams") == "partial":
         observations["CKSPEC-OUT-001"] = finding(
             "partial", "Compared stdout, stderr and fresh audit records for customer add/list/validate "
@@ -207,11 +217,9 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-TEST-005"] = finding(
             "partial", "Consumer lifecycle passed. Pre-merge enforcement requires separate evidence.",
             url=lifecycle["url"])
-        for key, reason in {
-            "AGENT-006": "The demo listed nested commands. Flag and command completeness still need review.",
-            "OUT-003": "Demo envelopes checked. Full schema coverage across commands remains unverified.",
-        }.items():
-            observations["CKSPEC-" + key] = finding("partial", reason, url=lifecycle["url"])
+        observations["CKSPEC-AGENT-006"] = finding(
+            "partial", "The demo listed nested commands. Flag and command completeness still need review.",
+            url=lifecycle["url"])
     if (lang in {"py", "go"} and lifecycle and lifecycle["status"] == "success"
             and lifecycle.get("boundary_confirmed") is True):
         observations["CKSPEC-TEST-002"] = finding(

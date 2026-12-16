@@ -136,6 +136,15 @@ jobs:
       - name: Record OUT-002 violation
         if: failure() && steps.machine.outputs.violation == 'true'
         run: echo "Machine output, mode selection or the process exit violated OUT-002. See the failed case above."
+      - name: Record OUT-003 verification
+        if: steps.machine.outputs.out003 == 'verified'
+        run: echo "Checked the full path and envelope fields on every generated JSON command."
+      - name: Record OUT-003 partial evidence
+        if: steps.machine.outputs.out003 == 'partial'
+        run: echo "At least one command returned a permitted bare error string."
+      - name: Record OUT-003 violation
+        if: failure() && steps.machine.outputs.out003 == 'failed'
+        run: echo "A generated JSON response violated the envelope contract. See the failed case above."
       - name: Check generated streams and shadow logging
         id: shadow
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"

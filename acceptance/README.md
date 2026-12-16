@@ -235,6 +235,28 @@ machine mode is a SHOULD. A build failure or an unexpected fixture response
 leaves OUT-002 unverified. A demonstrated mode, status or exit violation
 marks it failed. Envelope schema coverage is tracked separately under OUT-003.
 
+### Standardized output envelope
+
+The same invocation runs the [OUT-003 check](envelope.py) on every JSON
+response above, including catalog discovery and failures after dispatch.
+It compares `command` with the full path invoked, so `customer validate`
+and `invoice validate` cannot both report `validate`. The path excludes
+the program name and arguments. Parser exits before dispatch and the Go
+completion script are outside this check.
+
+Every envelope must include `status`, `command`, `data` and `error`.
+Success requires `"error": null`. Failure requires `"data": null`.
+The check leaves payloads and extra fields open. Structured errors need a
+nonblank `message` and an explicit `code`, which may be null. The check
+compares codes when the same failure repeats across mode settings.
+
+Family health credits OUT-003 separately from OUT-002. A complete run with
+structured errors earns verification. A permitted bare error string limits
+the result to partial evidence. An observed envelope violation fails OUT-003.
+An interrupted run or ambiguous evidence leaves it unverified. These results
+cover the generated commands at the pinned revisions. Code stability across
+releases and the quality of error messages still need separate review.
+
 ### Shadow logging
 
 For [CKSPEC-OUT-004](../spec/04-output.yaml), the Linux consumer job runs the
@@ -342,7 +364,7 @@ reproduce a run locally from the spec directory, use the full commit ID.
 python -m acceptance.candidate peiman/ckeletin-go "$HEAD_SHA" /path/to/ckeletin-go
 ```
 
-The full candidate suite includes build identity, stream separation, machine mode and shadow logging. Native mode only runs the
+The full candidate suite includes build identity, stream separation, machine mode, output envelopes and shadow logging. Native mode only runs the
 platform demo. Upstream workflows select the action by commit. Applications do
 not need to run the family matrix.
 

@@ -9,7 +9,9 @@ from acceptance import machine
 
 
 def result(status="success", code=0, command="customer list", stderr=""):
-    return CompletedProcess([], code, json.dumps({"status": status, "command": command}), stderr)
+    error = {"code": None, "message": "invalid ID"} if status == "error" else None
+    body = {"status": status, "command": command, "data": None if error else {}, "error": error}
+    return CompletedProcess([], code, json.dumps(body), stderr)
 
 
 @pytest.mark.parametrize("stdout", [
@@ -37,7 +39,7 @@ def test_machine_status_does_not_require_one_universal_error_code():
 
 
 @pytest.mark.parametrize("proc", [
-    result(stderr="warning"), result(command="other"), result(code=-9), result("error", 1),
+    result(stderr="warning"), result(code=-9), result("error", 1),
 ])
 def test_inconclusive_cases_do_not_prove_a_violation(proc):
     with pytest.raises(AssertionError) as raised:
@@ -98,6 +100,7 @@ def test_ignoring_the_requested_format_on_errors_is_detected(tmp_path, default):
 
 @pytest.mark.parametrize("error,expected", [
     (machine.Violation("wrong exit"), "violation=true"),
+    (machine.EnvelopeViolation("missing error"), "out003=failed"),
     (AssertionError("new path"), ""),
     (OSError("cannot build"), ""),
 ])
