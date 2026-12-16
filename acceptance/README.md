@@ -175,32 +175,34 @@ from this workflow attempt.
 
 ### Three-stream output separation
 
-For [CKSPEC-OUT-001](../spec/04-output.yaml), the [stream checks](streams.py)
-read each generated CLI’s catalog and select the disposable demo’s four
-record commands. A missing or duplicate path stops the check. Catalog
-discovery alone never authorizes running an arbitrary command.
-
-| Command | Success | Exit 42 |
-| --- | --- | --- |
-| `customer list` | Read the seeded customer | — |
-| `customer add` | Add `456` | Reject `bad` |
-| `customer validate` | Accept `456` | Reject `bad` |
-| `invoice validate` | Accept `456` | Reject `bad` |
-
-Each CLI runs the seven cases in text and JSON. The fixture defines what
-belongs on each stream independently of the audit log. Text successes go
-to stdout. Text errors go to stderr with empty stdout. Each JSON invocation
-returns a single result on stdout, including failures. These demo cases
-expect quiet stderr in JSON mode. Rust’s first-run notice in text mode must
-reach stderr and match its own audit event. The [shadow check](shadow.py)
-then compares each result with a fresh audit file.
-
 Run `task test:consumers -- -k shadow_logging` and look for `OUT-001`.
-The shared run gives **partial** evidence for the sampled commands. Other
-commands and optional diagnostics remain unverified. A demonstrated stream
-leak flags OUT-001. A shadow mismatch flags OUT-004. An unfamiliar warning,
-a changed fixture or a build failure stops the check without assigning a
-violation. A passing lifecycle test alone earns no OUT-001 credit.
+The [stream checks](streams.py) exercise every executable path in each
+generated CLI in text and JSON modes. The [inventory](inventory.py)
+assigns safe inputs to each path. Missing, duplicate or unfamiliar commands
+stop the run. The runner never executes arbitrary catalog entries.
+
+The fixture checks stdout and stderr **before** comparing the audit log.
+A log can faithfully copy progress mixed into a result. Known results and
+diagnostics have separate expectations. For dynamic text such as a catalog
+or version, the fixture renders the expected text from the JSON response.
+Each JSON invocation must produce one result on stdout, including failures.
+Go shell completion delivers a native script in both modes.
+
+| Demo | What the check separates |
+| --- | --- |
+| All three | Catalog and seeded customer list results go to stdout. Adding or validating `456` succeeds. Passing `bad` to customer add, customer validate or invoice validate exits 42 with a text diagnostic on stderr and empty stdout. |
+| Go | `ping` sends progress to stderr. A readable configuration produces a report on stdout, including warnings or validation errors. The failure diagnostic goes to stderr in text mode. A missing file has no report. |
+| Go artifacts | Compare inline Markdown with the saved document and check the save receipt. Compare Bash, Zsh, Fish and PowerShell scripts byte for byte with [direct Cobra output](consumer/reference/completion.go) without executing them. |
+| Rust | Separate the first-run notice on stderr from each result, including `ping` and `version`. Match the notice to its own audit event. |
+| Python | Check `hello`, `version`, `check`, `conform`, the local `release` verdict and an `update` dry run against a disposable checkout. |
+
+A proven stream leak fails [OUT-001](../spec/04-output.yaml). A mismatch
+with the audit file fails [OUT-004](#shadow-logging). An unfamiliar warning,
+fixture change or interrupted run leaves the check unverified. Family health
+requires a separate verification marker for each rule in the same workflow
+attempt. Earlier samples of four record commands earn no catalog verification.
+Coverage applies to these inputs at the pinned revisions. Other argument
+combinations and optional diagnostics remain untested.
 
 ### Machine-readable output
 
