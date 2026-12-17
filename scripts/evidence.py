@@ -218,6 +218,21 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-ARCH-003"] = finding(
             "failed", "Found a forbidden CLI framework dependency. See the job for the path.",
             url=lifecycle["url"])
+    if lifecycle and lifecycle.get("features") == "partial":
+        scope = {
+            "go": "Checked dev-tagged Go imports and challenged the linter with a peer and Viper.",
+            "py": "Checked static feature imports and challenged relative and third-party imports. "
+                  "Dynamic imports remain outside the graph.",
+            "rust": "Checked production crate dependencies and detected two renamed target-specific edges. "
+                    "A module import within domain compiled without a Cargo edge. Serde usage needs review.",
+        }
+        observations["CKSPEC-ARCH-004"] = finding(
+            "partial", scope[lang] + " Whether shared logic was extracted still needs design review.",
+            url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("features") == "failed":
+        observations["CKSPEC-ARCH-004"] = finding(
+            "failed", "Observed a forbidden dependency from business logic in the original source.",
+            url=lifecycle["url"])
     if lifecycle and lifecycle.get("infrastructure") == "verified":
         observations["CKSPEC-ARCH-005"] = finding(
             "verified", "No static local dependency path from infrastructure to business or command "
