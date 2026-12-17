@@ -241,6 +241,12 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-ARCH-005"] = finding(
             "failed", "Found a forbidden dependency in the pinned source. See the job for the path.",
             url=lifecycle["url"])
+    if lifecycle and lifecycle["status"] == "success" and lifecycle.get("entry_confirmed") is True:
+        observations["CKSPEC-ARCH-006"] = finding(
+            "partial", "Adding two commands left the generated entry unchanged. Both returned 0 and 42. "
+            "Native checks caught arithmetic, configuration and status edits. The behavior behind "
+            "the calls and the case for excluding startup from coverage still need review.",
+            url=lifecycle["url"])
     if lifecycle and lifecycle.get("locations") == "verified":
         scope = {
             "go": "Checked dev-tagged public paths to internal packages and planted a raw-string import.",

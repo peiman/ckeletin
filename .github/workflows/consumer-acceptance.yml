@@ -134,6 +134,15 @@ jobs:
       - name: Record ARCH-004 violation
         if: failure() && steps.features.outputs.arch004 == 'failed'
         run: echo "The original source contains a forbidden business dependency. See the edge above."
+      - name: Check entry bootstrap
+        id: entry
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: |
+          python -m acceptance.entry "${{ matrix.case }}"
+          grep -Fx 'arch006=partial' "$GITHUB_OUTPUT"
+      - name: Record ARCH-006 partial evidence
+        if: steps.entry.outputs.arch006 == 'partial'
+        run: echo "The entry forwarded command status and rejected three edits. Startup responsibilities still need review."
       - name: Check package locations
         id: locations
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"

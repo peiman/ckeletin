@@ -131,13 +131,14 @@ requirements:
     - tests/test_layers.py::LayersTest.test_framework_importing_logic_is_broken
   CKSPEC-ARCH-006:
     status: declared
-    evidence: framework/checks/layers.py::entry_is_bootstrap allows app/__main__.py to import
-      app.commands.dispatch and to define entry.
+    evidence: framework/checks/layers.py::entry_is_bootstrap checks the dispatch import, entry
+      function and guarded exit against the scaffold syntax tree.
     enforcement_level: script
     tests:
     - framework/checks/layers.py::entry_is_bootstrap
     violation_tests:
     - tests/test_layers.py::LayersTest.test_entry_import_is_rejected
+    - tests/test_layers.py::LayersTest.test_entry_checks_the_function_and_exit_guard
   CKSPEC-ARCH-007:
     status: declared
     evidence: framework/checks/layers.py::root_python_files checks loose modules and source
