@@ -99,6 +99,20 @@ These are fixture results for the pinned gates. They do not measure the
 coverage of a user's project. Older Go and Python jobs with only the
 boundary test provide partial evidence.
 
+### Dependency injection
+
+Run `task test:consumers -- -k dependency_injection` for [TEST-003](../spec/03-testing.yaml).
+Each probe calls the pinned JSON renderer with a recording writer, a writer
+that fails and a second recording writer. It checks both envelopes, the
+failure and recovery. A temporary edit that discards the output must trigger
+the specific missing-writer diagnostic. A build failure cannot satisfy it.
+
+The native checks must accept the pinned source and catch a planted mockery
+import in Go, a locked mockall package in Rust or an aliased unittest.mock
+import in Python. These are local policies. The spec leaves the choice of
+tools to each implementation. Evidence stays **partial** because other
+external dependencies and the suitability of test doubles need review.
+
 ### Four-layer architecture
 
 Run `task test:consumers -- -k layer_roles` for [ARCH-001](../spec/01-architecture.yaml).

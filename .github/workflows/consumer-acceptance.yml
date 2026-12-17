@@ -96,6 +96,15 @@ jobs:
       - name: Record TEST-002 verification
         if: steps.coverage.outputs.test002 == 'verified'
         run: echo "The statement floor and the standard validation command passed both controls."
+      - name: Check dependency injection
+        id: injection
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: |
+          python -m acceptance.injection "${{ matrix.case }}"
+          grep -Fx test003=partial "$GITHUB_OUTPUT"
+      - name: Record TEST-003 partial evidence
+        if: steps.injection.outputs.test003 == 'partial'
+        run: echo "The JSON writer and the native mock dependency check passed their controls."
       - name: Check four-layer architecture
         id: layers
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
