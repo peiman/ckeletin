@@ -39,6 +39,7 @@ runs:
         cargo install just --version 1.52.0 --locked
         if [[ "$SUITE" == lifecycle ]]; then
           cargo install cargo-deny --version 0.19.8 --locked
+          cargo install cargo-llvm-cov --version 0.8.7 --locked
         fi
     - name: Use Git Bash for shell-based initializers
       if: runner.os == 'Windows'
