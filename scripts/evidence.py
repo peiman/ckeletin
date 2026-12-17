@@ -264,6 +264,15 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-ARCH-007"] = finding(
             "failed", "Found misplaced source or a public dependency on private code in the pin.",
             url=lifecycle["url"])
+    if lifecycle and lifecycle.get("defaults") == "verified":
+        observations["CKSPEC-UPD-004"] = finding(
+            "verified", "The project JSON default survived a framework update. File, environment and "
+            "flag overrides worked before and after. Removing the default restored text output. "
+            "Configuration rejected an unknown option.", url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("defaults") == "failed":
+        observations["CKSPEC-UPD-004"] = finding(
+            "failed", "Observed a project defaults ownership, precedence, fallback or unknown option violation.",
+            url=lifecycle["url"])
     if lifecycle and lifecycle["status"] == "success" and lifecycle.get("cases_confirmed") is True:
         observations["CKSPEC-UPD-005"] = finding(
             "verified", "test_consumer exercised dirty files, replay, rejection and recovery.",

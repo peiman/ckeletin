@@ -81,6 +81,21 @@ The lifecycle job checks the test results for a unique passing update and
 replay case. A skipped case or an unrelated successful job cannot verify
 `UPD-005`. Demo commands give partial evidence about the command catalog and output.
 
+### Project defaults
+
+Run `task test:consumers -- -k project_defaults` for all three languages or
+`python -m acceptance.defaults go` for one (`python` and `rust` also work).
+The [UPD-004 check](defaults.py) creates a disposable app from each `next`
+pin. It runs `customer list` before and after applying a synthetic framework
+revision through the real updater. The project file must live outside the
+framework, keep its contents and still select JSON. The check exercises
+file, environment and flag overrides individually and in conflict.
+
+Removing the project setting and rebuilding must restore text output.
+Adding an unknown key must let the CLI build and report the key at
+configuration load. A crash or unrelated error stops the check without
+earning credit. The lifecycle smoke test alone cannot verify UPD-004.
+
 ### Pre-merge consumer checks
 
 [TEST-005](../spec/03-testing.yaml) requires both a passing lifecycle on the
