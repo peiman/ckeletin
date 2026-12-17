@@ -102,6 +102,7 @@ def outcome(jobs, name, run, attempt):
             "identity": observation("Check generated build identity", "Record OUT-006 violation"),
             "infrastructure": observation("Check infrastructure independence", "Record ARCH-005 violation"),
             "features": marked_observation("Check business dependencies", "ARCH-004", "partial"),
+            "entry_confirmed": confirmed("Check entry bootstrap") and confirmed("Record ARCH-006 partial evidence"),
             "locations": marked_observation("Check package locations", "ARCH-007"),
             "directed": scoped_observation("Check directed dependencies", "ARCH-002"),
             "isolation": scoped_observation("Check CLI framework isolation", "ARCH-003"),

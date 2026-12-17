@@ -200,6 +200,25 @@ The graph cannot establish whether features duplicate logic that belongs
 in infrastructure. That decision needs design review. Runtime imports
 and untested build configurations remain outside this check.
 
+### Entry point minimality
+
+Run `task test:consumers -- -k entry_bootstrap` or
+`python -m acceptance.entry go` (also `python` or `rust`).
+The [ARCH-006 check](entry.py) generates a project, adds customer and invoice
+commands and checks that the entry file stays byte-for-byte unchanged.
+Both commands must return 0 for a valid identifier and 42 for an invalid one.
+
+The Go and Rust tests and the Python layer check inspect the syntax of
+their own scaffold. Each must accept the original and reject three separate
+edits that calculate a value, read a mode from the environment or change
+the exit status. The last edit must also change the observed status from
+42 to 43. The check restores the source after each trial.
+
+The result is **partial**. A reviewer still needs to trace what the startup
+calls do and judge whether the entry is small enough to exclude from coverage.
+A changed bootstrap can be legitimate. An unexpected shape, broken tool or
+missed control stops the check and leaves the requirement unverified.
+
 ### Package locations and public imports
 
 Run `task test:consumers -- -k package_location` or
