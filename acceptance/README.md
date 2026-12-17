@@ -297,6 +297,40 @@ and ambiguous evidence earn no verification. The result covers the generated
 commands and cases at the pinned revisions. It leaves other argument
 combinations, optional notices and downstream applications untested.
 
+### Output isolation from business logic
+
+Run `task test:consumers -- -k output_isolation` or
+`python -m acceptance.output_isolation go` (also `rust` or `python`).
+The [OUT-005 check](output_isolation.py) builds a disposable project from
+each candidate pin. Small [drivers](consumer/isolation) call the business
+functions without dispatching a command. They check return values and
+rejected inputs. The process must finish successfully with empty stdout
+and stderr. Build output is captured separately.
+
+| Demo | Direct calls | Native check |
+| --- | --- | --- |
+| Go | Run ping with valid and invalid colors, record progress through an injected reporter, then add, list and validate customer records. Send the logger to a separate discard sink. | `task validate:output` |
+| Rust | Call domain ping, format its result and a customer record in memory, and validate good and bad IDs. | `cargo clippy --locked -p domain --lib` with the crate’s print lints |
+| Python | Call the greeting and add, list and validate records using the generated environment. | `framework.checks.layers.direct_writes` |
+
+The runner injects a stdout write on success and a stderr write on invalid
+input, one at a time. Each control must produce the exact expected line
+on just that stream and trigger a native diagnostic at the inserted file
+and line. The runner restores the original file after each control.
+
+Only output from a successful, unmodified business run fails OUT-005.
+A build error, unexpected return value, missed control or unrelated lint
+failure stops verification. Family health also requires the same job’s
+verification of stream separation, mode selection and audit delivery
+(OUT-001, OUT-002 and OUT-004). Those checks exercise the CLI with its
+renderer in place.
+
+Evidence covers the listed calls and native rules at the tested revisions.
+It cannot rule out every indirect write, renamed function, conditional
+path or future application. Go’s allowlist includes terminal detection and
+the default progress handler. The ping driver checks the reporting boundary
+with an in-memory recorder.
+
 ### Build identity
 
 For [CKSPEC-OUT-006](../spec/04-output.yaml), the Linux consumer job compares

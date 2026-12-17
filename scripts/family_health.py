@@ -86,11 +86,15 @@ def outcome(jobs, name, run, attempt):
 
     machine = "Check generated machine mode"
     shadow = "Check generated streams and shadow logging"
+    business = observation("Check business output isolation", "Record OUT-005 violation")
+    if not confirmed("Record OUT-005 verification", "success" if state == "success" else "skipped"):
+        business = "unverified"
     return {"status": state or "unknown", "url": f"{RUNS}/{run}/job/{int(job['id'])}",
             "machine": output_observation(machine, "OUT-002", "OUT-003", "verified"),
             "envelope": output_observation(machine, "OUT-003", "OUT-002", None),
             "streams": output_observation(shadow, "OUT-001", "OUT-004", "verified"),
             "shadow": output_observation(shadow, "OUT-004", "OUT-001", "verified"),
+            "business": business,
             "identity": observation("Check generated build identity", "Record OUT-006 violation"),
             "infrastructure": observation("Check infrastructure independence", "Record ARCH-005 violation"),
             "directed": scoped_observation("Check directed dependencies", "ARCH-002"),

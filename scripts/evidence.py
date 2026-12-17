@@ -159,6 +159,19 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-OUT-004"] = finding(
             "failed", "Generated command output or failure handling violated the audit contract.",
             url=lifecycle["url"])
+    if lifecycle and lifecycle.get("business") == "verified" and all(
+            lifecycle.get(key) == "verified" for key in ("machine", "streams", "shadow")):
+        checks = {"go": "Go ping with a recording reporter and customer operations",
+                  "py": "Python greeting and customer operations",
+                  "rust": "Rust ping, formatting and ID validation"}
+        observations["CKSPEC-OUT-005"] = finding(
+            "verified", checks[lang] + " returned data without writing to either process stream. "
+            "Observed both injected writes and matched native diagnostics. Verified CLI routing, mode "
+            "and audit separately for the generated commands.", url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("business") == "failed":
+        observations["CKSPEC-OUT-005"] = finding(
+            "failed", "A business driver produced output without CLI dispatch or rendering.",
+            url=lifecycle["url"])
     if lifecycle and lifecycle.get("identity") == "verified":
         observations["CKSPEC-OUT-006"] = finding(
             "verified", "Generated text and JSON agreed with version, commit, date and tracked changes "

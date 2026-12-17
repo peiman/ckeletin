@@ -161,6 +161,16 @@ jobs:
       - name: Record OUT-004 violation
         if: failure() && steps.shadow.outputs.violation == 'OUT-004'
         run: echo "Generated output and audit evidence disagree. See the failed observation above."
+      - name: Check business output isolation
+        id: business
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: python -m acceptance.output_isolation "${{ matrix.case }}"
+      - name: Record OUT-005 verification
+        if: steps.business.outputs.out005 == 'verified'
+        run: echo "Business calls returned data silently. Both injected writes were observed and rejected."
+      - name: Record OUT-005 violation
+        if: failure() && steps.business.outputs.out005 == 'failed'
+        run: echo "Business code emitted output without a renderer."
 
   platform:
     name: Platform (${{ matrix.language }}, ${{ matrix.os }})
