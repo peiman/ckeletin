@@ -274,6 +274,12 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-AGENT-006"] = finding(
             "partial", "The demo listed nested commands. Flag and command completeness still need review.",
             url=lifecycle["url"])
+    if lifecycle and lifecycle["status"] == "success" and lifecycle.get("injection_confirmed") is True:
+        observations["CKSPEC-TEST-003"] = finding(
+            "partial", "The JSON renderer used two supplied writers and surfaced a write failure between them. "
+            "The probe caught a bypass and the native check detected a planted mock dependency. "
+            "Other external dependencies and the design of test doubles still need review.",
+            url=lifecycle["url"])
     if lifecycle and lifecycle["status"] == "success" and lifecycle.get("boundary_confirmed") is True:
         boundary = "Rejected 849/1000 and accepted 850/1000 statements. "
         if lifecycle.get("coverage_confirmed") is True:

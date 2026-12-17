@@ -521,13 +521,14 @@ requirements:
     - test/conformance/coverage_floor_test.go::TestStatementCoverageScope
   CKSPEC-TEST-003:
     status: declared
-    evidence: Semgrep rule ckeletin-no-mock-frameworks detects gomock/mockery/ testify-mock
-      imports in Go files. Violation test creates a file with a gomock import and verifies
-      semgrep catches it.
-    enforcement_level: sast
+    evidence: Parse Go test imports for gomock, mockery and testify/mock even when Semgrep
+      skips tests. Check the complementary Semgrep rule against explicit files and require
+      the expected diagnostics.
+    enforcement_level: test
     tests:
-    - test -f .semgrep.yml
+    - go test -count=1 -run '^TestMockImport' ./test/conformance
     violation_tests:
+    - test/conformance/mock_imports_test.go::TestMockImportNames
     - test/conformance/violation_test.go::TestViolation_TEST003_MockFrameworkImport
   CKSPEC-TEST-004:
     status: declared

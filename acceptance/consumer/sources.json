@@ -7,20 +7,20 @@
     "before_023": "a3cd15687db6f9ee6320c6131543a8417baff8f7",
     "release_023": "bd5af23599e3a3bb83ad9258e9540bd78867de03",
     "latest": "92c351e7a04a7c0ed92228e3197286da757e06e0",
-    "next": "029917b2f193ca911e96b4b467f3336318b342f9",
+    "next": "b3296599101f62c287b51d0162dc2af6f26a0af5",
     "older": "0e0b9f19fe174b560cf81c1ec01df7add3663973"
   },
   "rust": {
     "start": "ad56d1b220f6467ec61ee79b38a7ef3dcdc0bea2",
     "latest": "7143ac9f75dd15918430d88a2741b15e00de23f2",
-    "next": "78ec832aa34a93cfca30de0e610351bd896c969a",
+    "next": "de8d61f788cfb26bcc81efbea9fee08961ad0fc5",
     "older": "a7a6c083162e25aa6f065502a4489a833ec45ec7",
     "pre_framework": "9f0e25b0aa3025c0dfea9a8193fd8e69ba1bac5a",
     "adopted": "b5d480ea4d7fb3f9c3838235679ce8f0e8e0c0d5"
   },
   "py": {
     "latest": "90dd5a2c1e00a6eff4a2eba84d301cc5fada0340",
-    "next": "048401c7a724d6bb3ccadb6754b23e403b961363",
+    "next": "91d40f08f15f29f52b9050b2421462546e7c526d",
     "start": "daa7f537b96c9e531ec77af7cc3f9c589a2e02b9"
   },
   "muster": {
