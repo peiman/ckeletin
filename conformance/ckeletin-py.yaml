@@ -7,7 +7,7 @@
 
 implementation: ckeletin-py
 spec_version: 0.17.0
-report_date: '2026-12-16'
+report_date: '2026-12-17'
 scope: declarations
 spec_sha256: 95149a5d49ab25fbf0499254c7c070bf703fd5ec1819750b29f596781ff73134
 requirements:
@@ -110,14 +110,16 @@ requirements:
     - tests/test_layers.py::LayersTest.test_argparse_in_logic_is_broken
   CKSPEC-ARCH-004:
     status: declared
-    evidence: framework/checks/layers.py::stray_packages allows only app.logic as business
-      logic, so there is no sibling package to import. Intra-package imports have no build-graph
-      edge.
+    evidence: framework/checks/layers.py rejects stray packages and checks business imports.
+      Each feature under app.logic may import its own submodules, framework and the standard
+      library.
     enforcement_level: script
     tests:
     - framework/checks/layers.py::stray_packages
+    - framework/checks/layers.py::business_imports
     violation_tests:
     - tests/test_layers.py::LayersTest.test_second_package_is_rejected
+    - tests/test_layers.py::LayersTest.test_business_imports_are_checked_between_features
   CKSPEC-ARCH-005:
     status: declared
     evidence: .importlinter forbids framework to import app.logic, app.commands, and app.public.
