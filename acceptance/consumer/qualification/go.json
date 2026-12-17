@@ -1,0 +1,64 @@
+{
+  "pr": 279,
+  "head": "e672c210748dc07d7549530df96fe8ca291415b5",
+  "merge": "b3296599101f62c287b51d0162dc2af6f26a0af5",
+  "job": 154511913394,
+  "run": 50109496826,
+  "attempt": 1,
+  "action": "35521a5d7000b14365cf28e2c6369e01d9588793",
+  "log_sha256": "531f970f7df9aa653bceb61a39e8176fd7164cde637a54c03c1f0c8a447b3f7a",
+  "cases": {
+    "test_consumer[go]": [
+      "go start 4462436e8503d09b9bc9d94b4076f393bfa8d406",
+      "first build and identity passed",
+      "commands, persistence, default, catalog and exit 42 passed",
+      "go next e672c210748dc07d7549530df96fe8ca291415b5",
+      "committed edit matching upstream development protected",
+      "dry left the consumer unchanged",
+      "preview left the consumer unchanged",
+      "dirty project and framework refusals passed",
+      "successful update preserved the project",
+      "same-revision update is idempotent",
+      "interrupted replacement recovered, prior consumer verified",
+      "broken candidate rejected, prior consumer verified",
+      "PASSED"
+    ],
+    "test_go_fresh_candidate": [
+      "go next e672c210748dc07d7549530df96fe8ca291415b5",
+      "first build and identity passed",
+      "commands, persistence, default, catalog and exit 42 passed",
+      "PASSED"
+    ],
+    "test_go_same_version": [
+      "go latest 92c351e7a04a7c0ed92228e3197286da757e06e0",
+      "first build and identity passed",
+      "commands, persistence, default, catalog and exit 42 passed",
+      "PASSED"
+    ],
+    "test_go_patch_candidate": [
+      "go latest 92c351e7a04a7c0ed92228e3197286da757e06e0",
+      "first build and identity passed",
+      "commands, persistence, default, catalog and exit 42 passed",
+      "go next e672c210748dc07d7549530df96fe8ca291415b5",
+      "released Go updater 0.2.24 to candidate passed",
+      "PASSED"
+    ]
+  },
+  "suite": {
+    "id": 5906869637,
+    "repository_name": "ckeletin-go",
+    "ref": "refs/heads/main",
+    "before_sha": "029917b2f193ca911e96b4b467f3336318b342f9",
+    "after_sha": "b3296599101f62c287b51d0162dc2af6f26a0af5",
+    "pushed_at": "2026-12-17T18:30:00+01:00",
+    "result": "pass",
+    "rule_source": {
+      "type": "ruleset",
+      "id": 29391111,
+      "name": "Require consumer acceptance on main"
+    },
+    "rule_type": "required_status_checks",
+    "enforcement": "active",
+    "evaluation": "pass"
+  }
+}
