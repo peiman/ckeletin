@@ -63,7 +63,7 @@ tasks:
     desc: Exercise disposable Go, Rust and Python consumers through framework updates
     deps: [setup]
     cmds:
-      - '{{.PYTHON}} -m pytest -sv acceptance/lifecycle.py acceptance/released.py acceptance/downstream.py acceptance/build_identity.py acceptance/shadow.py acceptance/machine.py acceptance/output_isolation.py acceptance/coverage_boundary.py acceptance/injection.py acceptance/layers.py acceptance/business.py acceptance/entry.py acceptance/package_location.py {{.CLI_ARGS}}'
+      - '{{.PYTHON}} -m pytest -sv acceptance/lifecycle.py acceptance/released.py acceptance/downstream.py acceptance/build_identity.py acceptance/shadow.py acceptance/machine.py acceptance/output_isolation.py acceptance/coverage_boundary.py acceptance/defaults.py acceptance/injection.py acceptance/layers.py acceptance/business.py acceptance/entry.py acceptance/package_location.py {{.CLI_ARGS}}'
 
   changelog:added:
     desc: "Add an Added entry (usage: task changelog:added -- 'description')"
