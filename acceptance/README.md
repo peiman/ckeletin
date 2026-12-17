@@ -200,6 +200,27 @@ The graph cannot establish whether features duplicate logic that belongs
 in infrastructure. That decision needs design review. Runtime imports
 and untested build configurations remain outside this check.
 
+### Package locations and public imports
+
+Run `task test:consumers -- -k package_location` or
+`python -m acceptance.package_location go` (also `python` or `rust`).
+The [ARCH-007 check](package_location.py) walks the original source archive
+before installing dependencies or building it. It compares exact directory
+names, including files outside the build graph. Each native check must
+pass on clean code and identify a planted root file, a lookalike directory
+and a forbidden dependency in separate trials.
+
+| Pin | What the check covers |
+| --- | --- |
+| Go | Allow only `main.go` and `main_test.go` at root. Trace public paths into `internal/` in the dev graph. Plant a grouped raw-string import in a public package. |
+| Python | Allow only the entry and initializer directly under `app/`. Check static paths from public modules into logic, commands and the entry. Plant absolute and relative imports and a loose module. |
+| Rust | Check Cargo member paths and framework fixtures. The pin has no public crate. Add a temporary public crate and run the locked framework test before and after adding a renamed Windows-only domain dependency. |
+
+A misplaced file or forbidden dependency in the original fails the rule.
+A missed control, tool failure or missing result leaves it unverified.
+Verification applies to the tested layout and static imports. Runtime loading,
+other build configurations and consumer-defined exceptions are outside this result.
+
 ### Three-stream output separation
 
 Run `task test:consumers -- -k shadow_logging` and look for `OUT-001`.

@@ -86,21 +86,23 @@ def outcome(jobs, name, run, attempt):
 
     machine = "Check generated machine mode"
     shadow = "Check generated streams and shadow logging"
-    business = observation("Check business output isolation", "Record OUT-005 violation")
-    if not confirmed("Record OUT-005 verification", "success" if state == "success" else "skipped"):
-        business = "unverified"
-    features = observation("Check business dependencies", "Record ARCH-004 violation", "partial")
-    if not confirmed("Record ARCH-004 partial evidence", "success" if state == "success" else "skipped"):
-        features = "unverified"
+
+    def marked_observation(check, rule, scope="verified"):
+        label = "partial evidence" if scope == "partial" else "verification"
+        if not confirmed(f"Record {rule} {label}", "success" if state == "success" else "skipped"):
+            return "unverified"
+        return observation(check, f"Record {rule} violation", scope)
+
     return {"status": state or "unknown", "url": f"{RUNS}/{run}/job/{int(job['id'])}",
             "machine": output_observation(machine, "OUT-002", "OUT-003", "verified"),
             "envelope": output_observation(machine, "OUT-003", "OUT-002", None),
             "streams": output_observation(shadow, "OUT-001", "OUT-004", "verified"),
             "shadow": output_observation(shadow, "OUT-004", "OUT-001", "verified"),
-            "business": business,
+            "business": marked_observation("Check business output isolation", "OUT-005"),
             "identity": observation("Check generated build identity", "Record OUT-006 violation"),
             "infrastructure": observation("Check infrastructure independence", "Record ARCH-005 violation"),
-            "features": features,
+            "features": marked_observation("Check business dependencies", "ARCH-004", "partial"),
+            "locations": marked_observation("Check package locations", "ARCH-007"),
             "directed": scoped_observation("Check directed dependencies", "ARCH-002"),
             "isolation": scoped_observation("Check CLI framework isolation", "ARCH-003"),
             "cases_confirmed": confirmed("Confirm lifecycle cases"),

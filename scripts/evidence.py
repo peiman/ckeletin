@@ -241,6 +241,20 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-ARCH-005"] = finding(
             "failed", "Found a forbidden dependency in the pinned source. See the job for the path.",
             url=lifecycle["url"])
+    if lifecycle and lifecycle.get("locations") == "verified":
+        scope = {
+            "go": "Checked dev-tagged public paths to internal packages and planted a raw-string import.",
+            "py": "Checked static public imports and planted logic, command and entry imports.",
+            "rust": "Checked Cargo member paths. No public crate on this pin. A temporary public "
+                    "crate rejected a renamed, target-specific private dependency.",
+        }
+        observations["CKSPEC-ARCH-007"] = finding(
+            "verified", "Scanned source locations and detected misplaced files. " + scope[lang],
+            url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("locations") == "failed":
+        observations["CKSPEC-ARCH-007"] = finding(
+            "failed", "Found misplaced source or a public dependency on private code in the pin.",
+            url=lifecycle["url"])
     if lifecycle and lifecycle["status"] == "success" and lifecycle.get("cases_confirmed") is True:
         observations["CKSPEC-UPD-005"] = finding(
             "verified", "test_consumer exercised dirty files, replay, rejection and recovery.",
