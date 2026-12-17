@@ -25,11 +25,13 @@ def customize(project):
     path.write_text('[defaults]\n"app.output_format" = "json"\n')
 
 
-def update(project, upstream, mode, *, ref="main", discard=False):
+def update(project, upstream, mode, *, ref="main", discard=False, commit=True):
     tasks = {"apply": "", "preview": ":check-compatibility", "dry": ":dry-run"}
     args = ["version=" + ref] if ref else []
     if discard:
         args.append("discard_local=1")
+    if not commit:
+        args.append("commit=false")
     return run(project, "task", "--silent", "ckeletin:update" + tasks[mode], *args, check=False)
 
 

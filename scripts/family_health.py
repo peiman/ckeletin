@@ -100,6 +100,7 @@ def outcome(jobs, name, run, attempt):
             "envelope": output_observation(machine, "OUT-003", "OUT-002", None),
             "streams": output_observation(shadow, "OUT-001", "OUT-004", "verified"),
             "shadow": output_observation(shadow, "OUT-004", "OUT-001", "verified"),
+            "update_status": marked_observation("Check machine-readable update status", "UPD-003"),
             "updater": marked_observation("Check framework update contract", "UPD-002"),
             "defaults": marked_observation("Check project defaults", "UPD-004"),
             "business": marked_observation("Check business output isolation", "OUT-005"),
