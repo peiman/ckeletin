@@ -11,6 +11,7 @@ import tarfile
 import sys
 
 from scripts.aggregate_conformance import archive, parse_report, validate_publication, validate_sources
+from scripts import qualification
 from scripts.evidence import assess, changelog_review
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -84,6 +85,7 @@ def outcome(jobs, name, run, attempt):
             return "unverified"
         return result
 
+    released_cases = confirmed("Confirm lifecycle and released updater cases")
     machine = "Check generated machine mode"
     shadow = "Check generated streams and shadow logging"
 
@@ -109,7 +111,8 @@ def outcome(jobs, name, run, attempt):
             "locations": marked_observation("Check package locations", "ARCH-007"),
             "directed": scoped_observation("Check directed dependencies", "ARCH-002"),
             "isolation": scoped_observation("Check CLI framework isolation", "ARCH-003"),
-            "cases_confirmed": confirmed("Confirm lifecycle cases"),
+            "cases_confirmed": released_cases or confirmed("Confirm lifecycle cases"),
+            "released_cases_confirmed": released_cases,
             "coverage_confirmed": confirmed("Record TEST-002 verification"),
             "boundary_confirmed": confirmed("Check statement coverage boundary")}
 
@@ -138,12 +141,26 @@ def framework_tag(tags):
 
 
 def stable_release(releases):
-    return next((r["tag_name"] for r in releases if not r.get("prerelease")
-                 and not r.get("draft") and not r["tag_name"].startswith("framework-")), None)
+    stable = [r for r in releases if not r.get("prerelease") and not r.get("draft")
+              and not r["tag_name"].startswith("framework-")]
+    if not stable:
+        return None
+    return max(stable, key=lambda r: r.get("published_at") or "")["tag_name"]
 
 
-def implementation(lang, pin, spec, fetch, lifecycle):
+def implementation(lang, pins, spec, fetch, lifecycle):
     repo = "ckeletin-" + lang
+    pin = pins["next"]
+    releases = read(fetch, repo + "/releases?per_page=100")
+    release = "unknown" if releases is None else stable_release(releases) or "No release"
+    tags = read(fetch, repo + "/tags?per_page=100")
+    baseline = framework_tag(tags or []) if lang == "go" else release
+    if lifecycle["status"] == "success" and lifecycle.get("released_cases_confirmed") is True:
+        try:
+            proof = qualification.recorded(lang, pins, baseline, tags, fetch)
+            lifecycle = dict(lifecycle, qualification=proof)
+        except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as error:
+            print(f"{repo}: pre-merge evidence unavailable ({type(error).__name__})", file=sys.stderr)
     raw = read(fetch, f"{repo}/contents/conformance-report.json?ref={pin}")
     verdict = {"status": "unknown", "label": "Unavailable"}
     if raw is not None:
@@ -157,13 +174,10 @@ def implementation(lang, pin, spec, fetch, lifecycle):
             verdict = {"status": "unknown", "label": "Source unavailable", "reason": str(error)}
         except (KeyError, ValueError, TypeError) as error:
             verdict = {"status": "failure", "label": "Invalid publication", "reason": str(error)}
-    releases = read(fetch, repo + "/releases?per_page=100")
-    release = "unknown" if releases is None else stable_release(releases) or "No release"
     result = {"name": LANGUAGES[lang], "pin": pin, "repo": repo,
               "conformance": verdict, "release": release}
     if lang == "go":
-        tags = read(fetch, repo + "/tags?per_page=100")
-        result["framework"] = "unknown" if tags is None else framework_tag(tags) or "No tag"
+        result["framework"] = "unknown" if tags is None else baseline or "No tag"
     return result
 
 
@@ -202,7 +216,7 @@ def collect(run, attempt, revision, fetch=api):
         "workflow_head": jobs[0]["head_sha"] if jobs else None,
         "checks": checks,
         "implementations": [
-            implementation(k, pins[k]["next"], spec, fetch, checks[f"Consumer ({name.lower()})"])
+            implementation(k, pins[k], spec, fetch, checks[f"Consumer ({name.lower()})"])
             for k, name in LANGUAGES.items()
         ],
     }

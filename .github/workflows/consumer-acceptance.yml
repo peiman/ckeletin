@@ -84,7 +84,7 @@ jobs:
         run: cargo install cargo-llvm-cov --version 0.8.7 --locked
       - name: Exercise a generated project
         run: python -m pytest -sv --junitxml=cases.xml "${{ matrix.suite }}" -k "${{ matrix.select }}"
-      - name: Confirm lifecycle cases
+      - name: Confirm lifecycle and released updater cases
         if: matrix.suite == 'acceptance/lifecycle.py'
         run: python -m scripts.consumer_cases "${{ matrix.case }}" cases.xml
       - name: Check statement coverage boundary
