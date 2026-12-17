@@ -113,8 +113,9 @@ requirements:
   CKSPEC-ARCH-001:
     status: declared
     evidence: main.go starts the command layer (cmd and its output adapter). Business logic
-      lives in internal/ping, internal/dev and internal/progress. Shared services include
-      configuration, logging and JSON rendering. Presentation packages use render directly.
+      lives in internal/ping and internal/dev. Infrastructure includes internal/progress,
+      configuration, logging and shared JSON rendering. Public libraries live under pkg/.
+      Presentation packages use render directly.
     enforcement_level: linter
     tests:
     - task validate:layering
