@@ -111,9 +111,6 @@ def assess(lang, root, spec, lifecycle):
         "010": "Validated publication and totals. Reproduction from the native mapping is untested here.",
     }.items():
         observations["CKSPEC-ENF-" + suffix] = finding("partial", reason, path="conformance-report.json")
-    if lang == "rust":
-        observations["CKSPEC-TEST-002"] = finding(
-            "unverified", "The Rust gate measures lines. The requirement specifies statements.")
     if lifecycle and lifecycle.get("machine") == "verified":
         observations["CKSPEC-OUT-002"] = finding(
             "verified", "Checked JSON status and process exit on every non-exempt leaf of the generated demo "
@@ -277,11 +274,21 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-AGENT-006"] = finding(
             "partial", "The demo listed nested commands. Flag and command completeness still need review.",
             url=lifecycle["url"])
-    if (lang in {"py", "go"} and lifecycle and lifecycle["status"] == "success"
-            and lifecycle.get("boundary_confirmed") is True):
-        observations["CKSPEC-TEST-002"] = finding(
-            "partial", "The gate rejected 849/1000 and accepted 850/1000 statements. "
-            "Pipeline inclusion and coverage exclusions need separate evidence.", url=lifecycle["url"])
+    if lifecycle and lifecycle["status"] == "success" and lifecycle.get("boundary_confirmed") is True:
+        boundary = "Rejected 849/1000 and accepted 850/1000 statements. "
+        if lifecycle.get("coverage_confirmed") is True:
+            scope = {
+                "go": "task check counted the framework, demo, TUI and check packages without path exclusions.",
+                "rust": "just check counted executable statements across two crates. Packing missed statements "
+                        "onto one line per crate defeated a line-only test. The scope is documented in the README.",
+                "py": "The generated app check passed with all app and framework modules and no excluded lines, "
+                      "then rejected an untested module.",
+            }
+            observations["CKSPEC-TEST-002"] = finding("verified", boundary + scope[lang], url=lifecycle["url"])
+        elif lang in {"py", "go"}:
+            observations["CKSPEC-TEST-002"] = finding(
+                "partial", boundary + "Pipeline inclusion and coverage exclusions need separate evidence.",
+                url=lifecycle["url"])
     rows = {}
     for req in spec["requirements"]:
         rid = req["id"]

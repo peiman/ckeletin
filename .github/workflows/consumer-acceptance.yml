@@ -63,11 +63,13 @@ jobs:
         with:
           go-version: '1.26.12'
           cache: false
-      - name: Install Task and the formatter used by the scaffold tests
+      - name: Install Go project tools
         if: matrix.select == 'go'
         run: |
           go install github.com/go-task/task/v3/cmd/task@v3.51.1
           go install golang.org/x/tools/cmd/goimports@v0.45.0
+          go install gotest.tools/gotestsum@v1.13.0
+          go install github.com/wadey/gocovmerge@v0.0.0-20160331181800-b5bfa59ec0ad
       - uses: dtolnay/rust-toolchain@1.96.0
         if: matrix.select == 'rust'
         with:
@@ -77,14 +79,23 @@ jobs:
         run: |
           cargo install just --version 1.52.0 --locked
           cargo install cargo-deny --version 0.19.8 --locked
+      - name: Install Rust coverage tooling
+        if: matrix.case == 'rust'
+        run: cargo install cargo-llvm-cov --version 0.8.7 --locked
       - name: Exercise a generated project
         run: python -m pytest -sv --junitxml=cases.xml "${{ matrix.suite }}" -k "${{ matrix.select }}"
       - name: Confirm lifecycle cases
         if: matrix.suite == 'acceptance/lifecycle.py'
         run: python -m scripts.consumer_cases "${{ matrix.case }}" cases.xml
       - name: Check statement coverage boundary
-        if: matrix.case == 'go' || matrix.case == 'python'
-        run: python -m acceptance.coverage_boundary "${{ matrix.case }}"
+        id: coverage
+        if: matrix.suite == 'acceptance/lifecycle.py'
+        run: |
+          python -m acceptance.coverage_boundary "${{ matrix.case }}"
+          grep -Fx test002=verified "$GITHUB_OUTPUT"
+      - name: Record TEST-002 verification
+        if: steps.coverage.outputs.test002 == 'verified'
+        run: echo "The statement floor and the standard validation command passed both controls."
       - name: Check four-layer architecture
         id: layers
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"

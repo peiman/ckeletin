@@ -108,6 +108,7 @@ def outcome(jobs, name, run, attempt):
             "directed": scoped_observation("Check directed dependencies", "ARCH-002"),
             "isolation": scoped_observation("Check CLI framework isolation", "ARCH-003"),
             "cases_confirmed": confirmed("Confirm lifecycle cases"),
+            "coverage_confirmed": confirmed("Record TEST-002 verification"),
             "boundary_confirmed": confirmed("Check statement coverage boundary")}
 
 

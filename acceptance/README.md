@@ -81,9 +81,23 @@ The lifecycle job checks the test results for a unique passing update and
 replay case. A skipped case or an unrelated successful job cannot verify
 `UPD-005`. `TEST-005` also requires pre-merge enforcement, which a later
 run cannot establish. Demo commands give partial evidence about the command
-catalog and output. Go and Python exercise 849 and 850 covered statements
-out of 1,000. Pipeline inclusion and exclusions need separate evidence.
-Rust measures lines, leaving statement coverage unverified.
+catalog and output.
+
+### Statement coverage
+
+Run `task test:consumers -- -k coverage_gate` for [TEST-002](../spec/03-testing.yaml).
+Every gate must reject 849 of 1,000 covered statements and accept 850.
+A broken build or an unrelated test failure cannot establish the boundary.
+
+| Implementation | Standard validation and scope |
+|---|---|
+| Go | Run both fixtures through `task check` with the original Taskfiles and shell scripts. The small application includes framework code and paths formerly skipped by name, including a demo, terminal code and the check executor. Require the exact statement counts. |
+| Rust | Run `just check` with the project's coverage tool, recipes and a two-crate fixture. Pack the missed statements into one line per crate. Both runs exceed 99% line coverage. Only the second may pass. The implementation documents its source scope, development tools and test exclusions. |
+| Python | Require the exact-count test to pass once on a generated project. Run `python -m app check` before and after adding an untested module. Verify the raw coverage report includes every Python file under `app` and `framework` with zero excluded lines. |
+
+These are fixture results for the pinned gates. They do not measure the
+coverage of a user's project. Older Go and Python jobs with only the
+boundary test provide partial evidence.
 
 ### Four-layer architecture
 
@@ -457,8 +471,9 @@ It cannot authenticate the reviewer or judge whether the review was thorough.
 
 Use a Unix environment with Git, curl, rsync, Python 3.14 and the language tools
 for the selected cases. The workflow pins Go 1.26.12, Task 3.51.1, goimports 0.45.0,
-Rust 1.96.0
-(with Clippy, rustfmt and llvm-tools-preview), just 1.52.0 and cargo-deny 0.19.8.
+gotestsum 1.13.0, gocovmerge b5bfa59ec0ad, Rust 1.96.0 (with Clippy,
+rustfmt and llvm-tools-preview), just 1.52.0, cargo-deny 0.19.8 and
+cargo-llvm-cov 0.8.7.
 The generated applications install dependencies and Rust runs its complete
 project checks in multiple clean builds. Allow time and disk space for these.
 

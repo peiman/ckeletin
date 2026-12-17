@@ -431,14 +431,13 @@ requirements:
       ''Testing''/''Workflow'' + git history.'
   CKSPEC-TEST-002:
     status: declared
-    evidence: '`just coverage` enforces 85% line coverage via cargo-llvm-cov, gated by the
-      CI coverage job (.github/workflows/ci.yml). The build-time conformance generator (.ckeletin/conform)
-      is an excluded, documented denominator; this is line coverage and does not establish
-      statement coverage.'
+    evidence: '`just check` runs `just coverage`. LLVM line coverage and the source statement
+      count must each reach 85%. See README.md for counting rules, scope and exclusions.'
     enforcement_level: ci
-    violation_evidence: '`--fail-under-lines 85` in the `just coverage` recipe is a documented
-      cargo-llvm-cov gate that exits non-zero below threshold (tooling-enforced); run by the
-      CI coverage job, so a drop below 85% fails the build.'
+    tests:
+    - cargo test --locked -p cli --example statement_coverage
+    violation_tests:
+    - crates/cli/examples/statement_coverage.rs
   CKSPEC-TEST-003:
     status: declared
     evidence: Writer injection in Output. No mock frameworks in Cargo.lock.
