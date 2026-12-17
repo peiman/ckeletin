@@ -135,11 +135,14 @@ requirements:
     - crates/infrastructure/tests/violations/infra_imports_domain.rs
   CKSPEC-ARCH-006:
     status: declared
-    evidence: crates/cli/src/main.rs passes the binary name and package version to commands::run
-      and exits with its return code. Entry minimality remains subject to review.
-    enforcement_level: honor-system
-    violation_evidence: The Cargo metadata test checks dependency direction and target types.
-      A reviewer must assess what the entry function does.
+    evidence: The entry test compares the syntax of crates/cli/src/main.rs with the command
+      call, binary identity arguments and exit forwarding. The command implementation still
+      needs review.
+    enforcement_level: test
+    tests:
+    - cargo test --locked -p cli --test entry_boundary
+    violation_tests:
+    - crates/cli/tests/entry_boundary.rs
   CKSPEC-ARCH-007:
     status: declared
     evidence: The CLI integration test walks workspace sources including unbuilt files. It
