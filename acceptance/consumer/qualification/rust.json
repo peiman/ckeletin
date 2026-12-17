@@ -1,0 +1,50 @@
+{
+  "pr": 157,
+  "head": "7a5ef880593c6cb593d8180a89b8cf2a7098374e",
+  "merge": "de8d61f788cfb26bcc81efbea9fee08961ad0fc5",
+  "job": 154504782206,
+  "run": 50109108378,
+  "attempt": 1,
+  "action": "dcc6dbbfccab5c4c506fa959b7c7b86479c2afcf",
+  "log_sha256": "c221a7867765bbc372c260869654202d32d6543b81a7d644a849235781d828ca",
+  "cases": {
+    "test_consumer[rust]": [
+      "rust next 7a5ef880593c6cb593d8180a89b8cf2a7098374e",
+      "first build and identity passed",
+      "commands, persistence, default, catalog and exit 42 passed",
+      "committed edit matching upstream development protected",
+      "dry left the consumer unchanged",
+      "preview left the consumer unchanged",
+      "dirty project and framework refusals passed",
+      "successful update preserved the project",
+      "same-revision update is idempotent",
+      "interrupted replacement recovered, prior consumer verified",
+      "broken candidate rejected, prior consumer verified",
+      "PASSED"
+    ],
+    "test_recorded_upgrade[rust-release]": [
+      "rust latest 7143ac9f75dd15918430d88a2741b15e00de23f2",
+      "first build and identity passed",
+      "commands, persistence, default, catalog and exit 42 passed",
+      "rust next 7a5ef880593c6cb593d8180a89b8cf2a7098374e",
+      "PASSED"
+    ]
+  },
+  "suite": {
+    "id": 5906689923,
+    "repository_name": "ckeletin-rust",
+    "ref": "refs/heads/main",
+    "before_sha": "78ec832aa34a93cfca30de0e610351bd896c969a",
+    "after_sha": "de8d61f788cfb26bcc81efbea9fee08961ad0fc5",
+    "pushed_at": "2026-12-17T18:23:00+01:00",
+    "result": "pass",
+    "rule_source": {
+      "type": "ruleset",
+      "id": 29391015,
+      "name": "Require consumer acceptance on main"
+    },
+    "rule_type": "required_status_checks",
+    "enforcement": "active",
+    "evaluation": "pass"
+  }
+}

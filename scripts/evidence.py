@@ -268,9 +268,17 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-UPD-005"] = finding(
             "verified", "test_consumer exercised dirty files, replay, rejection and recovery.",
             url=lifecycle["url"])
-        observations["CKSPEC-TEST-005"] = finding(
-            "partial", "Consumer lifecycle passed. Pre-merge enforcement requires separate evidence.",
-            url=lifecycle["url"])
+        if proof := lifecycle.get("qualification"):
+            upgrade = "prepared patch" if lang == "go" else "upgrade"
+            observations["CKSPEC-TEST-005"] = finding(
+                "verified", f"PR #{proof['pr']} tested {proof['head'][:12]} before merge, including "
+                f"the {proof['release']} {upgrade}. Required check passed in rule suite {proof['suite']}. "
+                "The merged tree matches and the pinned lifecycle passed again.",
+                url=proof["url"], lifecycle_url=lifecycle["url"])
+        else:
+            observations["CKSPEC-TEST-005"] = finding(
+                "partial", "Consumer lifecycle passed. Pre-merge enforcement requires separate evidence.",
+                url=lifecycle["url"])
         observations["CKSPEC-AGENT-006"] = finding(
             "partial", "The demo listed nested commands. Flag and command completeness still need review.",
             url=lifecycle["url"])

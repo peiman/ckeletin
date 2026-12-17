@@ -79,9 +79,35 @@ stays visible even when the jobs pass.
 
 The lifecycle job checks the test results for a unique passing update and
 replay case. A skipped case or an unrelated successful job cannot verify
-`UPD-005`. `TEST-005` also requires pre-merge enforcement, which a later
-run cannot establish. Demo commands give partial evidence about the command
-catalog and output.
+`UPD-005`. Demo commands give partial evidence about the command catalog and output.
+
+### Pre-merge consumer checks
+
+[TEST-005](../spec/03-testing.yaml) requires both a passing lifecycle on the
+current pin and evidence from **before the merge**. Family health checks
+the implementation PR, its exact head, the shared action and the required
+GitHub Actions check. The merge must have the same tree as the tested head.
+The recorded rule evaluation must have passed under an active rule requiring
+that check. A later successful run alone earns partial credit.
+
+When advancing a `next` pin, use an account with read access to that
+repository's job logs and rule evaluations. Run
+`python -m scripts.record_qualification go 279` with the appropriate language
+(`go`, `rust` or `py`) and merged PR number. Review the
+[record](consumer/qualification/) alongside the pin. The command keeps a log
+digest, selected case output and the relevant rule evaluation. It checks out
+no code and publishes nothing. Capture while GitHub still retains the records.
+
+Public CI rechecks the PR, job, run, check, source trees, rule configuration
+and latest release tag against that record. It relies on the saved excerpts
+for the original log and rule evaluation. They can be reproduced with the
+same command while available. Missing or inconsistent evidence leaves the
+result partial. Each result applies to one merge.
+
+Go uses the latest `framework-v*` tag. The test exercises a disposable patch
+on the released updater, the same-version refusal and replay on a fresh
+candidate. The patch rehearsal does not publish a release. Python and Rust
+exercise an upgrade from their latest stable release to the exact candidate.
 
 ### Statement coverage
 

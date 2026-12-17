@@ -1,0 +1,50 @@
+{
+  "pr": 27,
+  "head": "2bfdb7a726e24dac06270d6a62ddaa7508b7e8b9",
+  "merge": "91d40f08f15f29f52b9050b2421462546e7c526d",
+  "job": 154500247029,
+  "run": 50108666978,
+  "attempt": 1,
+  "action": "35521a5d7000b14365cf28e2c6369e01d9588793",
+  "log_sha256": "d889403464c8764655352afc0a08338467b0d3e6d2fd647121b2eafbeb0b17b0",
+  "cases": {
+    "test_consumer[python]": [
+      "py next 2bfdb7a726e24dac06270d6a62ddaa7508b7e8b9",
+      "first build and identity passed",
+      "commands, persistence, default, catalog and exit 42 passed",
+      "committed edit matching upstream development protected",
+      "dry left the consumer unchanged",
+      "preview left the consumer unchanged",
+      "dirty project and framework refusals passed",
+      "successful update preserved the project",
+      "same-revision update is idempotent",
+      "interrupted replacement recovered, prior consumer verified",
+      "broken candidate rejected, prior consumer verified",
+      "PASSED"
+    ],
+    "test_recorded_upgrade[python-release]": [
+      "py latest 90dd5a2c1e00a6eff4a2eba84d301cc5fada0340",
+      "first build and identity passed",
+      "commands, persistence, default, catalog and exit 42 passed",
+      "py next 2bfdb7a726e24dac06270d6a62ddaa7508b7e8b9",
+      "PASSED"
+    ]
+  },
+  "suite": {
+    "id": 5906237807,
+    "repository_name": "ckeletin-py",
+    "ref": "refs/heads/main",
+    "before_sha": "048401c7a724d6bb3ccadb6754b23e403b961363",
+    "after_sha": "91d40f08f15f29f52b9050b2421462546e7c526d",
+    "pushed_at": "2026-12-17T18:06:19+01:00",
+    "result": "pass",
+    "rule_source": {
+      "type": "ruleset",
+      "id": 29391006,
+      "name": "Require consumer acceptance on main"
+    },
+    "rule_type": "required_status_checks",
+    "enforcement": "active",
+    "evaluation": "pass"
+  }
+}
