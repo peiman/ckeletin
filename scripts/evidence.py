@@ -179,6 +179,12 @@ def assess(lang, root, spec, lifecycle):
     elif lifecycle and lifecycle.get("identity") == "failed":
         observations["CKSPEC-OUT-006"] = finding(
             "failed", "Generated version output disagreed with the observed build inputs.", url=lifecycle["url"])
+    if lifecycle and lifecycle["status"] == "success" and lifecycle.get("layers_confirmed") is True:
+        feature = "hello" if lang == "py" else "ping"
+        observations["CKSPEC-ARCH-001"] = finding(
+            "verified", f"Mapped the pinned application packages and traced {feature} through entry, "
+            "command, business logic and shared rendering. Catalog used the same renderer. "
+            "The trace caught a business bypass with unchanged dependencies.", url=lifecycle["url"])
     if lifecycle and lifecycle.get("directed") == "verified" and lang in {"go", "py", "rust"}:
         observations["CKSPEC-ARCH-002"] = finding(
             "verified", "Checked all six reverse directions across the four layers. The static graph "

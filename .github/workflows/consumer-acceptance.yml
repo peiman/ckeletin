@@ -85,6 +85,15 @@ jobs:
       - name: Check statement coverage boundary
         if: matrix.case == 'go' || matrix.case == 'python'
         run: python -m acceptance.coverage_boundary "${{ matrix.case }}"
+      - name: Check four-layer architecture
+        id: layers
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: |
+          python -m acceptance.layers "${{ matrix.case }}"
+          grep -Fx arch001=verified "$GITHUB_OUTPUT"
+      - name: Record ARCH-001 verification
+        if: steps.layers.outputs.arch001 == 'verified'
+        run: echo "The feature and catalog traces matched the package graph and exposed the bypass."
       - name: Check infrastructure independence
         id: infrastructure
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"

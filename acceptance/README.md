@@ -85,6 +85,24 @@ catalog and output. Go and Python exercise 849 and 850 covered statements
 out of 1,000. Pipeline inclusion and exclusions need separate evidence.
 Rust measures lines, leaving statement coverage unverified.
 
+### Four-layer architecture
+
+Run `task test:consumers -- -k layer_roles` for [ARCH-001](../spec/01-architecture.yaml).
+The check maps application packages to distinct layers using the graphs
+described below. It checks that any public libraries have no path into the
+application. In a disposable copy, it traces Go and Rust `ping` and Python
+`hello` from entry through command and business logic to the JSON renderer.
+The separate `catalog` command must reach the same renderer. Both results
+must match the original CLI.
+
+The control replaces the business call with a value in the command layer.
+The dependency graph must stay identical while the trace loses the business
+step and the CLI returns the replacement value. Only a successful job with
+both traces and this control verifies the structure of the pinned examples.
+It does not establish the responsibility of every function. A different
+layout, including a valid empty layer under FB-003, needs its own evidence.
+Missing witnesses or tool failures leave the rule unverified.
+
 ### Infrastructure independence
 
 For [ARCH-005](../spec/01-architecture.yaml), the Linux jobs follow static
