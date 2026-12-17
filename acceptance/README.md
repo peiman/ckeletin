@@ -173,6 +173,33 @@ the result unverified. Only a forbidden path on the original source
 records a failure. The family report requires the matching result step
 from this workflow attempt.
 
+### Business logic isolation
+
+Run `task test:consumers -- -k business_isolation` or
+`python -m acceptance.business go` (also `python` or `rust`).
+The [ARCH-004 check](business.py) inspects the business dependencies in
+the pinned source, then plants a peer import and an external dependency
+in disposable copies. Each control must identify the exact source and
+target. The two controls run separately.
+
+| Implementation | What the check observes |
+| --- | --- |
+| Go | Read packages with the `dev` build tag and compare external imports against `go list std`. Inject imports from ping to dev and to Viper. Require the layering linter to name the injected file and dependency. |
+| Python | Inspect static imports with Grimp. Each direct child of `app.logic` owns its submodules. Permit parent package initialization, framework services and the standard library. Require the project check to locate both a relative peer import and a third-party import. |
+| Rust | Read production and build dependencies from Cargo, including aliases and target conditions. Exclude test-only dependencies. Introduce a second domain crate in a temporary workspace and detect a renamed peer and a renamed external crate under a Windows target condition. |
+
+The Rust reference has one domain crate. The probe compiles a module
+import inside it and confirms Cargo reports no new edge. This demonstrates
+the limit of the crate check. The graph also cannot distinguish Serde
+derives from behavioral use of Serde.
+
+A forbidden dependency in the original source fails ARCH-004. An incomplete
+graph, tool error or missed control stops the run without attributing a
+violation. A clean run earns **partial** evidence in that workflow attempt.
+The graph cannot establish whether features duplicate logic that belongs
+in infrastructure. That decision needs design review. Runtime imports
+and untested build configurations remain outside this check.
+
 ### Three-stream output separation
 
 Run `task test:consumers -- -k shadow_logging` and look for `OUT-001`.

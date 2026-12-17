@@ -202,7 +202,7 @@ def rust_layers(declared, kinds, normal):
     return layers
 
 
-def rust_reader(source):
+def rust_reader(source, *, production_only=False):
     layers = tomllib.loads((source / "ckeletin-project.toml").read_text())["layers"]
 
     def local(path):
@@ -218,8 +218,9 @@ def rust_reader(source):
             kinds[name] = {kind for target in pkg["targets"] for kind in target["kind"]}
             normal[name] = {local(dep["path"]) for dep in pkg["dependencies"] if "path" in dep
                             and not (dep["kind"] or dep["target"] or dep["optional"])}
-            graph[name] = {local(dep["path"]) for dep in pkg["dependencies"] if "path" in dep}
-            external[name] = {dep["name"] for dep in pkg["dependencies"] if "path" not in dep}
+            deps = [dep for dep in pkg["dependencies"] if not production_only or dep["kind"] != "dev"]
+            graph[name] = {local(dep["path"]) for dep in deps if "path" in dep}
+            external[name] = {dep["name"] for dep in deps if "path" not in dep}
         return graph, rust_layers(layers, kinds, normal), external
 
     return read

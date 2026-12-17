@@ -122,6 +122,18 @@ jobs:
       - name: Record ARCH-003 violation
         if: failure() && steps.isolation.outputs.arch003 == 'failed'
         run: echo "The pinned source exposes the CLI framework outside the command boundary. See the path above."
+      - name: Check business dependencies
+        id: features
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: |
+          python -m acceptance.business "${{ matrix.case }}"
+          grep -Fx 'arch004=partial' "$GITHUB_OUTPUT"
+      - name: Record ARCH-004 partial evidence
+        if: steps.features.outputs.arch004 == 'partial'
+        run: echo "Both injected dependencies were detected. Shared logic still needs design review."
+      - name: Record ARCH-004 violation
+        if: failure() && steps.features.outputs.arch004 == 'failed'
+        run: echo "The original source contains a forbidden business dependency. See the edge above."
       - name: Check generated build identity
         id: identity
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
