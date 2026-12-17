@@ -96,7 +96,7 @@ def customize(project):
     )
 
 
-def update(project, upstream, mode):
+def update(project, upstream, mode, *, ref="main", discard=False):
     modes = {"apply": [], "preview": ["--check"], "dry": ["--dry-run"]}
     return run(
         project,
@@ -106,8 +106,8 @@ def update(project, upstream, mode):
         "update",
         "--upstream",
         upstream,
-        "--ref",
-        "main",
+        *(["--ref", ref] if ref else []),
+        *(["--discard"] if discard else []),
         *modes[mode],
         check=False,
     )

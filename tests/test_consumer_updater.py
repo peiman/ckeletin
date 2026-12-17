@@ -1,0 +1,82 @@
+"""UPD-002 needs the default branch probe and the lifecycle baseline control."""
+
+import json
+from subprocess import CompletedProcess
+
+import pytest
+
+from acceptance import updater
+from acceptance.consumer import golang, python_cli, rust
+from scripts import family_health as health
+
+
+def result(adapter, before, after, discarded):
+    if adapter is python_cli:
+        data = dict(before=before, after=after, discarded=discarded, kept=True, stopped=False)
+        text = json.dumps({"data": data})
+    else:
+        text = "CKELETIN_UPDATE_RESULT=" + json.dumps({"from": before, "to": after, "discarded": discarded})
+    return CompletedProcess([], 0, text, "")
+
+
+@pytest.mark.parametrize("adapter", [golang, python_cli, rust])
+def test_report_uses_actual_versions_and_discard(adapter):
+    def verify(before, after, discarded):
+        updater.report(result(adapter, before, after, discarded), adapter, "1.0.0", "1.0.1", True)
+
+    verify("1.0.0", "1.0.1", True)
+    with pytest.raises(updater.Violation):
+        verify("1.0.1", "1.0.1", True)
+    with pytest.raises(updater.Violation):
+        verify("1.0.0", "v8.7.6", True)
+    with pytest.raises(updater.Violation):
+        verify("1.0.0", "1.0.1", False)
+
+
+@pytest.mark.parametrize("error", [AssertionError("build failed"), updater.Violation("wrong version")])
+def test_only_confirmed_mismatches_mark_failure(tmp_path, monkeypatch, error):
+    def fail(*args):
+        raise error
+
+    path = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(path))
+    monkeypatch.setattr(updater, "exercise", fail)
+    with pytest.raises(type(error)):
+        updater.check("go", tmp_path)
+    if isinstance(error, updater.Violation):
+        assert path.read_text() == "upd002=failed\n"
+    else:
+        assert not path.exists()
+
+
+@pytest.mark.parametrize("lang", ["go", "py", "rust"])
+def test_update_evidence_needs_both_controls_on_this_attempt(tmp_path, lang):
+    name = "Consumer (" + ("python" if lang == "py" else lang) + ")"
+    spec = {"content_sha256": "a" * 64, "requirements": [{"id": "CKSPEC-UPD-002", "level": "MUST"}]}
+    job = {"name": name, "id": 29, "run_id": 71, "run_attempt": 2, "status": "completed"}
+    case = {"name": "Confirm lifecycle and released updater cases", "conclusion": "success"}
+    check = {"name": "Check framework update contract", "conclusion": "success"}
+    marker = {"name": "Record UPD-002 verification", "conclusion": "success"}
+    violation = {"name": "Record UPD-002 violation", "conclusion": "skipped"}
+    passed = [case, check, marker, violation]
+    failed = [dict(check, conclusion="failure"), dict(marker, conclusion="skipped"),
+              dict(violation, conclusion="success")]
+    prior = dict(job, run_attempt=1, conclusion="success", steps=passed)
+    for steps, conclusion, expected in [
+        (passed, "success", "verified"),
+        (failed, "failure", "failed"),
+        (passed, "failure", "unverified"),
+        (passed[1:], "success", "unverified"),
+        ([case], "success", "unverified"),
+        (passed + [marker], "success", "unverified"),
+        ([case, check, violation], "success", "unverified"),
+        ([case, marker, violation], "success", "unverified"),
+        ([case, check, marker, failed[2]], "success", "unverified"),
+        (failed[:2], "failure", "unverified"),
+    ]:
+        current = dict(job, conclusion=conclusion, steps=steps)
+        outcome = health.outcome([prior, current], name, 71, 2)
+        row = health.assess(lang, tmp_path, spec, outcome)["requirements"]["CKSPEC-UPD-002"]
+        assert row["status"] == expected
+        if expected != "unverified":
+            assert row["url"].endswith("/job/29")

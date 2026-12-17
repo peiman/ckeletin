@@ -264,6 +264,15 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-ARCH-007"] = finding(
             "failed", "Found misplaced source or a public dependency on private code in the pin.",
             url=lifecycle["url"])
+    if lifecycle and lifecycle.get("updater") == "verified" and lifecycle.get("cases_confirmed") is True:
+        observations["CKSPEC-UPD-002"] = finding(
+            "verified", "The updater protected local differences and application files, reported the "
+            "framework versions and followed an explicit tag and a non-main default branch. Dry runs "
+            "and compatibility checks preserved the project.", url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("updater") == "failed":
+        observations["CKSPEC-UPD-002"] = finding(
+            "failed", "Observed a framework update, preservation or reporting violation.",
+            url=lifecycle["url"])
     if lifecycle and lifecycle.get("defaults") == "verified":
         observations["CKSPEC-UPD-004"] = finding(
             "verified", "The project JSON default survived a framework update. File, environment and "
