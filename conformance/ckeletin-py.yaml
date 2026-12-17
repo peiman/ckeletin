@@ -140,13 +140,17 @@ requirements:
     - tests/test_layers.py::LayersTest.test_entry_import_is_rejected
   CKSPEC-ARCH-007:
     status: declared
-    evidence: .importlinter forbids app.public to import app.logic. framework/checks/layers.py::root_python_files
-      rejects a source file at the repository root. framework/checks/layers.py::stray_packages
-      rejects an undesignated package.
+    evidence: framework/checks/layers.py::root_python_files checks loose modules and source
+      trees outside app, framework and tests. framework/checks/layers.py::stray_packages checks
+      the app package names.
     enforcement_level: linter
     tests:
+    - framework/checks/layers.py::root_python_files
+    - framework/checks/layers.py::stray_packages
     - framework/checks/layers.py::import_contracts
     violation_tests:
+    - tests/test_layers.py::LayersTest.test_misplaced_modules
+    - tests/test_layers.py::LayersTest.test_public_cannot_import_commands
     - tests/test_probe.py::PublicImportTest.test_planted_absolute_import_is_broken
   CKSPEC-CL-001:
     status: declared
