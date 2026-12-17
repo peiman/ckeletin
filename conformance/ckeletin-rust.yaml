@@ -440,12 +440,13 @@ requirements:
     - crates/cli/examples/statement_coverage.rs
   CKSPEC-TEST-003:
     status: declared
-    evidence: Writer injection in Output. No mock frameworks in Cargo.lock.
-    enforcement_level: script
+    evidence: Output takes a writer. The lockfile test checks exact package names for mockall,
+      mockito, wiremock and double. Other dependency boundaries need review.
+    enforcement_level: test
     tests:
-    - '! grep -qiE ''(mockall|mockito|wiremock|double)'' Cargo.lock'
-    violation_evidence: The check fails if a mock-framework crate enters Cargo.lock; the writer-injection
-      pattern (Output takes &mut dyn Write) is the DI mechanism in .ckeletin/crate/src/output.rs.
+    - cargo test --locked -p cli --test mock_dependencies
+    violation_tests:
+    - crates/cli/tests/mock_dependencies.rs
   CKSPEC-TEST-004:
     status: declared
     evidence: Enforced via AGENTS.md and CLAUDE.md. Cannot automate grouping.

@@ -396,8 +396,8 @@ requirements:
   CKSPEC-TEST-003:
     status: declared
     evidence: framework/checks/gate.py runs pytest. framework/checks/mocks.py::find_mock_violations
-      rejects unittest.mock and pytest_mock under tests/. The tests use real functions and
-      temporary directories.
+      rejects absolute imports of unittest.mock, pytest_mock and their submodules under tests/,
+      including aliases. The tests use real functions and temporary directories.
     enforcement_level: script
     tests:
     - framework/checks/mocks.py::find_mock_violations
