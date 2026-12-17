@@ -72,9 +72,12 @@ def customize(project):
     run(project, "cargo", "fmt", "-p", "cli", "-p", "domain", *extra)
 
 
-def update(project, upstream, mode):
+def update(project, upstream, mode, *, ref="main", discard=False):
     tasks = {"apply": "", "preview": "-check-compatibility", "dry": "-dry-run"}
-    return run(project, "just", "ckeletin-update" + tasks[mode], "main", check=False)
+    args = [ref] if ref else []
+    if discard:
+        args.append("discard_local=true")
+    return run(project, "just", "ckeletin-update" + tasks[mode], *args, check=False)
 
 
 def break_build(tree):

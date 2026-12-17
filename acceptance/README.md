@@ -81,6 +81,22 @@ The lifecycle job checks the test results for a unique passing update and
 replay case. A skipped case or an unrelated successful job cannot verify
 `UPD-005`. Demo commands give partial evidence about the command catalog and output.
 
+### Framework updates
+
+Run `task test:consumers -- -k update_contract` for all three languages or
+`python -m acceptance.updater go` for one (`python` and `rust` also work).
+The [UPD-002 check](updater.py) leaves `main` at the original version.
+The upstream default branch is `stable`. Its tag `v8.7.6` selects framework
+`0.9.1`, while the tip carries `0.9.2`. Both versions are synthetic.
+
+The test compares the installed tree and reported versions, checks that
+dry runs show local edits, and verifies that explicit discard can remove a
+committed edit while uncommitted work remains protected. A broken default
+candidate must produce its own diagnostic during the compatibility check.
+The check compares project files, index and HEAD before and after each
+preview or refusal. Verification also requires the lifecycle cases in
+the same workflow attempt, including the intervening edit described above.
+
 ### Project defaults
 
 Run `task test:consumers -- -k project_defaults` for all three languages or

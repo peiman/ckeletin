@@ -25,11 +25,12 @@ def customize(project):
     path.write_text('[defaults]\n"app.output_format" = "json"\n')
 
 
-def update(project, source, mode):
+def update(project, upstream, mode, *, ref="main", discard=False):
     tasks = {"apply": "", "preview": ":check-compatibility", "dry": ":dry-run"}
-    return run(
-        project, "task", "--silent", "ckeletin:update" + tasks[mode], "version=main", check=False
-    )
+    args = ["version=" + ref] if ref else []
+    if discard:
+        args.append("discard_local=1")
+    return run(project, "task", "--silent", "ckeletin:update" + tasks[mode], *args, check=False)
 
 
 managed = (framework, "go.mod", "go.sum", ".go-arch-lint.yml")

@@ -96,6 +96,18 @@ jobs:
       - name: Record TEST-002 verification
         if: steps.coverage.outputs.test002 == 'verified'
         run: echo "The statement floor and the standard validation command passed both controls."
+      - name: Check framework update contract
+        id: updater
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: |
+          python -m acceptance.updater "${{ matrix.case }}"
+          grep -Fx upd002=verified "$GITHUB_OUTPUT"
+      - name: Record UPD-002 verification
+        if: steps.updater.outputs.upd002 == 'verified'
+        run: echo "Verified update targets, local changes, version reports and compatibility restoration."
+      - name: Record UPD-002 violation
+        if: failure() && steps.updater.outputs.upd002 == 'failed'
+        run: echo "The generated updater violated the framework update contract."
       - name: Check project defaults
         id: defaults
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
