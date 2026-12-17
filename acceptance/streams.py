@@ -72,6 +72,8 @@ def _expected_json(language, case):
     if language == "rust":
         data = {"valid": True, "customers": [], **data}
     failure = {"message": "expected a numeric ID", "code": "invalid" if language == "python" else None}
+    if language == "python":
+        failure["details"] = None
     return {"command": case.command, "status": "error" if case.failure else "success",
             "data": None if case.failure else data, "error": failure if case.failure else None}
 

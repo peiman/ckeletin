@@ -28,13 +28,13 @@ def test_rejects_missing_and_incorrect_success_payloads():
 
 
 def test_failed_command_cannot_use_success_or_lose_the_error_code():
-    error = {"code": "invalid", "message": "expected a numeric ID"}
+    error = {"code": "invalid", "message": "expected a numeric ID", "details": None}
     row = {"command": "customer validate", "level": "error", "error": error}
     text = json.dumps({"command": row["command"], "status": "error", "error": error})
     args = ("python", "json", row["command"], text, "")
     check_result(*args, [row], error=True)
     for wrong in (dict(row, level="info"), dict(row, error=error["message"]),
-                  dict(row, error=dict(error, code=None))):
+                  dict(row, error=dict(error, code=None)), dict(row, error=dict(error, details={}))):
         with pytest.raises(Violation):
             check_result(*args, [wrong], error=True)
 
