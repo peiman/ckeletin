@@ -268,12 +268,13 @@ requirements:
       test or evidence, and that dangling file anchors are caught.
   CKSPEC-ENF-007:
     status: declared
-    evidence: '`just conform` (.ckeletin/conform/src/main.rs) emits feedback signals for missing
-      violation tests and above-honor-system claims lacking proof; surfaced in the report
-      summary (feedback_signals).'
+    evidence: The published report and just conform flag missing checks, prompt review below
+      structural or compile-time enforcement and flag absent violation tests above honor-system.
     enforcement_level: script
-    violation_evidence: The feedback vector and ENF-007 summary in .ckeletin/conform/src/main.rs
-      produce the signals; the CI conform job surfaces them on every run.
+    tests:
+    - cargo test -p ckeletin-conform feedback_tracks_mapping_gaps
+    violation_tests:
+    - .ckeletin/conform/src/main.rs
   CKSPEC-ENF-008:
     status: declared
     evidence: '`just conform` FAILS (exit non-zero) on any `met` requirement that has neither
