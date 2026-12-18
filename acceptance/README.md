@@ -85,6 +85,14 @@ replay case. A skipped case or an unrelated successful job cannot verify
 
 Use `task test:consumers -- -k update_notice` for all three languages or
 `python -m acceptance.update_notice go` for one (`python` and `rust` also work).
+The [ENF-005 check](completeness.py) runs each native generator on a
+clean copy and checks its IDs, spec version and digest against the family
+manifest. It removes one requirement, replaces another with an unknown ID
+without changing the count, then removes two requirements with no previous
+report on disk. Refusals must identify the missing IDs and leave the output
+untouched. Restoring the mapping must reproduce the clean result. A setup
+error or unrelated failure earns no additional credit.
+
 The [ENF-009 check](release_gate.py) reads the release workflows at the
 pins and checks that publication requires a successful conformance job.
 It runs the reference commands in disposable copies with a controlled

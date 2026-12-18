@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- [ENF-005](acceptance/completeness.py) checks that each report generator refuses omissions and same-count substitutions before writing output.
+
 - [ENF-009](acceptance/release_gate.py) now checks the publication dependency and exercises reference release gates against spec drift, fetch failure, stale evidence and the wrong subject.
 
 - The [ENF-007 check](acceptance/feedback.py) changes one declaration at a time to verify automatic feedback in Go, Rust and Python conformance reports.

@@ -99,6 +99,18 @@ jobs:
       - name: Record TEST-002 verification
         if: steps.coverage.outputs.test002 == 'verified'
         run: echo "The statement floor and the standard validation command passed both controls."
+      - name: Check generator completeness
+        id: completeness
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: |
+          python -m acceptance.completeness "${{ matrix.case }}"
+          grep -Fx enf005=verified "$GITHUB_OUTPUT"
+      - name: Record ENF-005 verification
+        if: steps.completeness.outputs.enf005 == 'verified'
+        run: echo "Complete mappings generated reports and incomplete mappings were refused."
+      - name: Record ENF-005 violation
+        if: failure() && steps.completeness.outputs.enf005 == 'failed'
+        run: echo "The generator accepted missing requirements or changed output on refusal."
       - name: Check release conformance gate
         id: release_gate
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"

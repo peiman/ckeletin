@@ -11,14 +11,9 @@ import pytest
 import yaml
 
 from .consumer.project import run, unpack
+from .consumer.reports import COMMANDS, FILES
 
 TARGET = "CKSPEC-ARCH-001"
-COMMANDS = {
-    "go": ("task", "generate:conformance-report"),
-    "rust": ("just", "conform-report"),
-    "python": (sys.executable, "-m", "framework.conform", "--write"),
-}
-FILES = {"go": "conformance-mapping.yaml", "rust": "conformance-mapping.toml", "python": "framework/mapping.py"}
 
 
 class Violation(AssertionError):
