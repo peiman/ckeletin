@@ -96,6 +96,18 @@ jobs:
       - name: Record TEST-002 verification
         if: steps.coverage.outputs.test002 == 'verified'
         run: echo "The statement floor and the standard validation command passed both controls."
+      - name: Check framework update notice
+        id: update_notice
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: |
+          python -m acceptance.update_notice "${{ matrix.case }}"
+          grep -Fx upd001=verified "$GITHUB_OUTPUT"
+      - name: Record UPD-001 verification
+        if: steps.update_notice.outputs.upd001 == 'verified'
+        run: echo "Verified update notices and observed remote access during ordinary checks."
+      - name: Record UPD-001 violation
+        if: failure() && steps.update_notice.outputs.upd001 == 'failed'
+        run: echo "An update notice or a request to the upstream contradicted the expected behavior."
       - name: Check machine-readable update status
         id: update_status
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"

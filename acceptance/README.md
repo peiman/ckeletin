@@ -81,6 +81,28 @@ The lifecycle job checks the test results for a unique passing update and
 replay case. A skipped case or an unrelated successful job cannot verify
 `UPD-005`. Demo commands give partial evidence about the command catalog and output.
 
+### Framework update notice
+
+Use `task test:consumers -- -k update_notice` for all three languages or
+`python -m acceptance.update_notice go` for one (`python` and `rust` also work).
+The [UPD-001 check](update_notice.py) runs `task check`, `just check` and
+`python -m app check`. Go and Rust use the small passing packages from
+[TEST-002](coverage_boundary.py) with the pinned quality gates. Python
+uses a generated project. The fixtures change the framework version while
+keeping the application version fixed.
+
+A disposable Git server records attempts to fetch its default branch.
+The tests turn off the notice cache so each comparison uses the selected
+version. A newer minor version with build metadata and a release following
+a prerelease must show both versions and the apply command. Equal or older
+versions, build metadata alone, a prerelease behind its release and two
+prereleases of the same core must stay quiet.
+
+The server must see no requests with `CI=true`, `CI=1` or the project's
+opt-out. The offline case makes the server reject a real request. The
+last case removes the remote. Both checks must still pass quietly.
+Verification also requires the lifecycle cases in the same workflow attempt.
+
 ### Framework updates
 
 Run `task test:consumers -- -k update_contract` for all three languages or
