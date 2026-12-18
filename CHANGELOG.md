@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- The [ENF-007 check](acceptance/feedback.py) changes one declaration at a time to verify automatic feedback in Go, Rust and Python conformance reports.
+
 - The [AGENT-007 check](acceptance/ownership.py) compares scaffold exports with their source archives. It checks project edits and distinguishes consumer enforcement from upstream conformance before and after a framework update.
 
 - Spec 0.17.1 corrects the [ENF-011 notes](spec/02-enforcement.yaml). A fixed search depth can include a foreign checkout. The requirement and its partial verification level are unchanged. See [FB-022](feedback/register.json).
