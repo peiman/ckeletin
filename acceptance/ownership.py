@@ -94,6 +94,8 @@ def gates(language, project):
         steps = release["conform"]["steps"]
         reference = [s for s in steps if s.get("run") == "just conform" or "cmp conformance/" in s.get("run", "")]
         if (len(reference) != 2 or any(s.get("if") != "github.repository == 'peiman/ckeletin-rust'" for s in reference)
+                or not any(s.get("if") == "!(github.repository == 'peiman/ckeletin-rust')"
+                           and "verified nothing" in s.get("run", "") for s in steps)
                 or release["publish"]["needs"] != "conform"
                 or not any("CARGO_PKG_VERSION" in s.get("name", "") for s in steps)):
             raise Violation("Expected reference guards and consumer tag validation")

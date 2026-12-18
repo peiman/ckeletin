@@ -264,6 +264,16 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-ARCH-007"] = finding(
             "failed", "Found misplaced source or a public dependency on private code in the pin.",
             url=lifecycle["url"])
+    if (lifecycle and lifecycle.get("release_gate") == "verified"
+            and lifecycle.get("ownership") == "verified" and lifecycle.get("cases_confirmed") is True):
+        observations["CKSPEC-ENF-009"] = finding(
+            "verified", "Checked publication dependencies and ran the reference gate. It rejected a changed or "
+            "unavailable spec, a stale report and the wrong subject. Derived gates announced their no-op. "
+            "No release was published.", url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("release_gate") == "failed":
+        observations["CKSPEC-ENF-009"] = finding(
+            "failed", "Publication wiring or a reference gate contradicted the release controls. "
+            "See the job for the affected check.", url=lifecycle["url"])
     if lifecycle and lifecycle.get("feedback") == "verified" and lifecycle.get("cases_confirmed") is True:
         observations["CKSPEC-ENF-007"] = finding(
             "verified", "The report flagged missing checks, weaker enforcement and missing violation tests. "
