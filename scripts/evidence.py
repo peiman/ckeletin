@@ -264,6 +264,17 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-ARCH-007"] = finding(
             "failed", "Found misplaced source or a public dependency on private code in the pin.",
             url=lifecycle["url"])
+    if lifecycle and lifecycle.get("nested") == "partial" and lifecycle.get("cases_confirmed") is True:
+        tools = {"go": "Package checks and formatting", "rust": "Cargo and the scaffold guard",
+                 "py": "The Python check command"}
+        observations["CKSPEC-ENF-011"] = finding(
+            "partial", f"{tools[lang]} ignored a repository, linked worktree and independent project. "
+            "An owned violation still failed. Other tools and layouts remain unverified.",
+            url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("nested") == "failed":
+        observations["CKSPEC-ENF-011"] = finding(
+            "failed", "A check reported or changed foreign code, or accepted an owned violation.",
+            url=lifecycle["url"])
     if lifecycle and lifecycle.get("update_notice") == "verified" and lifecycle.get("cases_confirmed") is True:
         observations["CKSPEC-UPD-001"] = finding(
             "verified", "Ordinary quality checks reported newer framework versions and the apply command. "
