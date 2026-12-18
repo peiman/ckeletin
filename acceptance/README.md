@@ -85,6 +85,16 @@ replay case. A skipped case or an unrelated successful job cannot verify
 
 Use `task test:consumers -- -k update_notice` for all three languages or
 `python -m acceptance.update_notice go` for one (`python` and `rust` also work).
+The [AGENT-007 check](ownership.py) compares the pinned archive with
+a fresh application. It accounts for framework and application trees,
+checks the removal of reference evidence and development files, and
+checks the new project identity. It edits the guides and changelog, then
+applies a local framework replacement. The edited files must survive.
+Before and after that update, reference checks must declare their subject
+without writing evidence, and project checks must reject a misplaced
+source file. The probe inspects release wiring without publishing a release.
+An unclassified path blocks the check and earns no credit.
+
 The [ENF-011 check](nested_checkouts.py) creates a Git repository, a linked
 worktree and an independent module inside a generated application. Each
 contains broken code. Go runs package checks and the formatter, Rust runs

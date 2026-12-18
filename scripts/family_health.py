@@ -100,6 +100,7 @@ def outcome(jobs, name, run, attempt):
             "envelope": output_observation(machine, "OUT-003", "OUT-002", None),
             "streams": output_observation(shadow, "OUT-001", "OUT-004", "verified"),
             "shadow": output_observation(shadow, "OUT-004", "OUT-001", "verified"),
+            "ownership": marked_observation("Check scaffold artifact ownership", "AGENT-007"),
             "nested": marked_observation("Check nested checkout boundaries", "ENF-011", "partial"),
             "update_notice": marked_observation("Check framework update notice", "UPD-001"),
             "update_status": marked_observation("Check machine-readable update status", "UPD-003"),
