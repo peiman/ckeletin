@@ -276,8 +276,8 @@ requirements:
     - tests/test_conform.py::ConformTest.test_enforcement_without_proof_fails
   CKSPEC-ENF-007:
     status: declared
-    evidence: framework/conform.py::feedback_for adds a signal from the mapping gap whenever
-      the rung is below compile-time, and when no check is named.
+    evidence: framework/conform.py::feedback_for flags missing checks, prompts review below
+      structural or compile-time enforcement and flags absent violation tests above honor-system.
     enforcement_level: script
     tests:
     - framework/conform.py::feedback_for

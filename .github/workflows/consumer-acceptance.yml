@@ -67,6 +67,7 @@ jobs:
         if: matrix.select == 'go'
         run: |
           go install github.com/go-task/task/v3/cmd/task@v3.51.1
+          go install github.com/mikefarah/yq/v4@v4.44.6
           go install golang.org/x/tools/cmd/goimports@v0.45.0
           go install gotest.tools/gotestsum@v1.13.0
           go install github.com/wadey/gocovmerge@v0.0.0-20160331181800-b5bfa59ec0ad
@@ -96,6 +97,18 @@ jobs:
       - name: Record TEST-002 verification
         if: steps.coverage.outputs.test002 == 'verified'
         run: echo "The statement floor and the standard validation command passed both controls."
+      - name: Check automatic feedback signals
+        id: feedback
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: |
+          python -m acceptance.feedback "${{ matrix.case }}"
+          grep -Fx enf007=verified "$GITHUB_OUTPUT"
+      - name: Record ENF-007 verification
+        if: steps.feedback.outputs.enf007 == 'verified'
+        run: echo "Report feedback tracked isolated mapping changes and cleared on restoration."
+      - name: Record ENF-007 violation
+        if: failure() && steps.feedback.outputs.enf007 == 'failed'
+        run: echo "Generated feedback did not match the controlled gaps."
       - name: Check scaffold artifact ownership
         id: ownership
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"

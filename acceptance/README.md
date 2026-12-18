@@ -85,6 +85,16 @@ replay case. A skipped case or an unrelated successful job cannot verify
 
 Use `task test:consumers -- -k update_notice` for all three languages or
 `python -m acceptance.update_notice go` for one (`python` and `rust` also work).
+The [ENF-007 check](feedback.py) runs each pinned reference generator in
+a disposable copy. It changes one automated requirement (ARCH-001) and
+checks the published feedback by ID. An empty check list triggers
+`missing-check`. Below the equally strong structural and compile-time
+levels, `review-enforcement` asks whether stronger enforcement is feasible.
+That decision still needs judgment. Above honor-system, a missing test
+triggers `missing-violation-test` even when written proof satisfies ENF-006.
+The check restores the control and checks that unrelated feedback stays
+unchanged. This tests the generators, without grading the synthetic claims.
+
 The [AGENT-007 check](ownership.py) compares the pinned archive with
 a fresh application. It accounts for framework and application trees,
 checks the removal of reference evidence and development files, and
@@ -600,7 +610,7 @@ It cannot authenticate the reviewer or judge whether the review was thorough.
 ## Running the tests
 
 Use a Unix environment with Git, curl, rsync, Python 3.14 and the language tools
-for the selected cases. The workflow pins Go 1.26.12, Task 3.51.1, goimports 0.45.0,
+for the selected cases. The workflow pins Go 1.26.12, Task 3.51.1, yq 4.44.6, goimports 0.45.0,
 gotestsum 1.13.0, gocovmerge b5bfa59ec0ad, Rust 1.96.0 (with Clippy,
 rustfmt and llvm-tools-preview), just 1.52.0, cargo-deny 0.19.8 and
 cargo-llvm-cov 0.8.7.

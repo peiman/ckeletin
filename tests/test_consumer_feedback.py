@@ -1,0 +1,68 @@
+"""Feedback must distinguish missing, stale and misattributed signals."""
+
+import pytest
+
+from acceptance import feedback
+from scripts import family_health as health
+
+
+def test_independent_signal_checks():
+    row = {"id": feedback.TARGET, "signals": ["missing-check"], "reason": "check missing"}
+    feedback.inspect_rows([row], ["missing-check"], {})
+    for malformed in (None, [], [row, row], [dict(row, id="wrong")], [dict(row, reason=" ")],
+                      [dict(row, signals=["review-enforcement"])], [dict(row, signals=["missing-check"] * 2)]):
+        with pytest.raises(feedback.Violation):
+            feedback.inspect_rows(malformed, ["missing-check"], {})
+    with pytest.raises(feedback.Violation):
+        feedback.inspect_rows([row], [], {})
+    with pytest.raises(feedback.Violation):
+        feedback.inspect_rows([], [], {"unrelated": row})
+
+
+@pytest.mark.parametrize("error", [AssertionError("setup failed"), feedback.Violation("wrong command")])
+def test_only_observed_violations_mark_failure(tmp_path, monkeypatch, error):
+    def fail(*args):
+        raise error
+
+    path = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(path))
+    monkeypatch.setattr(feedback, "exercise", fail)
+    with pytest.raises(type(error)):
+        feedback.check("go", tmp_path)
+    if isinstance(error, feedback.Violation):
+        assert path.read_text() == "enf007=failed\n"
+    else:
+        assert not path.exists()
+
+
+@pytest.mark.parametrize("lang", ["go", "py", "rust"])
+def test_feedback_evidence_requires_the_current_attempt(tmp_path, lang):
+    name = "Consumer (" + ("python" if lang == "py" else lang) + ")"
+    spec = {"content_sha256": "a" * 64, "requirements": [{"id": "CKSPEC-ENF-007", "level": "SHOULD"}]}
+    job = {"name": name, "id": 29, "run_id": 71, "run_attempt": 2, "status": "completed"}
+    case = {"name": "Confirm lifecycle and released updater cases", "conclusion": "success"}
+    check = {"name": "Check automatic feedback signals", "conclusion": "success"}
+    marker = {"name": "Record ENF-007 verification", "conclusion": "success"}
+    violation = {"name": "Record ENF-007 violation", "conclusion": "skipped"}
+    passed = [case, check, marker, violation]
+    failed = [dict(check, conclusion="failure"), dict(marker, conclusion="skipped"),
+              dict(violation, conclusion="success")]
+    prior = dict(job, run_attempt=1, conclusion="success", steps=passed)
+    for steps, conclusion, expected in [
+        (passed, "success", "verified"),
+        (failed, "failure", "failed"),
+        (passed, "failure", "unverified"),
+        (passed[1:], "success", "unverified"),
+        ([case], "success", "unverified"),
+        (passed + [marker], "success", "unverified"),
+        ([case, check, violation], "success", "unverified"),
+        ([case, marker, violation], "success", "unverified"),
+        ([case, check, marker, failed[2]], "success", "unverified"),
+        (failed[:2], "failure", "unverified"),
+    ]:
+        current = dict(job, conclusion=conclusion, steps=steps)
+        outcome = health.outcome([prior, current], name, 71, 2)
+        row = health.assess(lang, tmp_path, spec, outcome)["requirements"]["CKSPEC-ENF-007"]
+        assert row["status"] == expected
+        if expected != "unverified":
+            assert row["url"].endswith("/job/29")

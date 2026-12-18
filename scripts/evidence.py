@@ -264,6 +264,15 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-ARCH-007"] = finding(
             "failed", "Found misplaced source or a public dependency on private code in the pin.",
             url=lifecycle["url"])
+    if lifecycle and lifecycle.get("feedback") == "verified" and lifecycle.get("cases_confirmed") is True:
+        observations["CKSPEC-ENF-007"] = finding(
+            "verified", "The report flagged missing checks, weaker enforcement and missing violation tests. "
+            "Structural and compile-time controls stayed quiet and restoring the mapping cleared the signals.",
+            url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("feedback") == "failed":
+        observations["CKSPEC-ENF-007"] = finding(
+            "failed", "Automatic feedback did not match a controlled mapping change. "
+            "See the job for the affected signal.", url=lifecycle["url"])
     if lifecycle and lifecycle.get("ownership") == "verified" and lifecycle.get("cases_confirmed") is True:
         observations["CKSPEC-AGENT-007"] = finding(
             "verified", "Checked the scaffold inventory, project identity and preserved edits. "

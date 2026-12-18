@@ -303,9 +303,9 @@ requirements:
     - test/conformance/violation_test.go::TestViolation_ENF006_MissingViolationTestFlagged
   CKSPEC-ENF-007:
     status: declared
-    evidence: task conform automatically reports feedback signals when a requirement's enforcement_level
-      is above honor-system without a violation test or violation evidence. Signals are structural,
-      not volitional.
+    evidence: The published report and task conform flag absent checks, prompt review below
+      structural or compile-time enforcement and identify missing violation tests for claims
+      above honor-system.
     enforcement_level: script
     tests:
     - go test -tags conformance ./test/conformance -run '^TestViolation_ENF007_FeedbackSignalsProduced$'
