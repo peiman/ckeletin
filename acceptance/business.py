@@ -111,14 +111,18 @@ def second_domain(source):
     # to challenge the reader without claiming the original had two crates.
     config = source / "ckeletin-project.toml"
     original = config.read_bytes()
+    workspace = source / "Cargo.toml"
+    manifest = workspace.read_bytes()
     crate = source / "crates/archpeer"
     (crate / "src").mkdir(parents=True)
     try:
+        replace(workspace, '"crates/domain"', '"crates/domain", "crates/archpeer"')
         replace(config, 'domain = ["crates/domain"]', 'domain = ["crates/domain", "crates/archpeer"]')
         with injected(crate / "Cargo.toml", '[package]\nname="archpeer"\nversion="0.1.0"\nedition="2024"\n'), \
                 injected(crate / "src/lib.rs", "pub struct Peer;\n"):
             yield
     finally:
+        workspace.write_bytes(manifest)
         config.write_bytes(original)
         (crate / "src").rmdir()
         crate.rmdir()

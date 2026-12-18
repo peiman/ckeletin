@@ -127,3 +127,21 @@ def test_current_attempt_earns_at_most_partial_evidence(tmp_path, lang):
         if expected == "partial":
             assert "design review" in row["reason"]
             assert row["url"].endswith("/job/29")
+
+
+def test_temporary_domain_is_registered_then_removed(tmp_path):
+    import tomllib
+
+    cargo = tmp_path / "Cargo.toml"
+    original = '[workspace]\nmembers = ["crates/domain"]\n'
+    cargo.write_text(original)
+    config = tmp_path / "ckeletin-project.toml"
+    config.write_text('[layers]\ndomain = ["crates/domain"]\n')
+    with pytest.raises(RuntimeError, match="abort"):
+        with business.second_domain(tmp_path):
+            members = tomllib.loads(cargo.read_text())["workspace"]["members"]
+            assert members == ["crates/domain", "crates/archpeer"]
+            raise RuntimeError("abort")
+    assert cargo.read_text() == original
+    assert config.read_text() == '[layers]\ndomain = ["crates/domain"]\n'
+    assert not (tmp_path / "crates/archpeer").exists()
