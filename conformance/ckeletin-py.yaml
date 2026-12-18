@@ -302,6 +302,8 @@ requirements:
     - framework/release.py::release_gate
     violation_tests:
     - tests/test_scaffold.py::ScaffoldTest.test_derived_release_does_not_fail
+    - tests/test_conform.py::ConformTest.test_reference_release_rejects_a_noop
+    - tests/test_conform.py::ConformTest.test_release_refuses_drift
   CKSPEC-ENF-010:
     status: declared
     evidence: framework/conform.py::generate writes a deterministic report with no timestamp.
