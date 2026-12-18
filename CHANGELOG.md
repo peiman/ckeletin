@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- [ENF-009](acceptance/release_gate.py) now checks the publication dependency and exercises reference release gates against spec drift, fetch failure, stale evidence and the wrong subject.
+
 - The [ENF-007 check](acceptance/feedback.py) changes one declaration at a time to verify automatic feedback in Go, Rust and Python conformance reports.
 
 - The [AGENT-007 check](acceptance/ownership.py) compares scaffold exports with their source archives. It checks project edits and distinguishes consumer enforcement from upstream conformance before and after a framework update.

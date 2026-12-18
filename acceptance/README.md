@@ -85,6 +85,18 @@ replay case. A skipped case or an unrelated successful job cannot verify
 
 Use `task test:consumers -- -k update_notice` for all three languages or
 `python -m acceptance.update_notice go` for one (`python` and `rust` also work).
+The [ENF-009 check](release_gate.py) reads the release workflows at the
+pins and checks that publication requires a successful conformance job.
+It runs the reference commands in disposable copies with a controlled
+spec endpoint. A clean run must identify the reference. A changed or
+unavailable manifest, a stale report and a derived identity must each
+stop the gate. Go and Rust use inexpensive mapped commands to isolate
+the gate from the tools it normally invokes. The Go framework script has
+a separate fixture for tag creation and refusal. Verification also needs
+AGENT-007 evidence for derived projects in the same attempt. No publisher
+is run. This checks the supported release paths, not repository permissions
+or direct manual uploads.
+
 The [ENF-007 check](feedback.py) runs each pinned reference generator in
 a disposable copy. It changes one automated requirement (ARCH-001) and
 checks the published feedback by ID. An empty check list triggers
@@ -611,7 +623,7 @@ It cannot authenticate the reviewer or judge whether the review was thorough.
 
 Use a Unix environment with Git, curl, rsync, Python 3.14 and the language tools
 for the selected cases. The workflow pins Go 1.26.12, Task 3.51.1, yq 4.44.6, goimports 0.45.0,
-gotestsum 1.13.0, gocovmerge b5bfa59ec0ad, Rust 1.96.0 (with Clippy,
+Semgrep 1.161.0 for the Go patch gate, gotestsum 1.13.0, gocovmerge b5bfa59ec0ad, Rust 1.96.0 (with Clippy,
 rustfmt and llvm-tools-preview), just 1.52.0, cargo-deny 0.19.8 and
 cargo-llvm-cov 0.8.7.
 The generated applications install dependencies and Rust runs its complete

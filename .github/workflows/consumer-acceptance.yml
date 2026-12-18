@@ -68,6 +68,8 @@ jobs:
         run: |
           go install github.com/go-task/task/v3/cmd/task@v3.51.1
           go install github.com/mikefarah/yq/v4@v4.44.6
+          pipx install semgrep==1.161.0
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           go install golang.org/x/tools/cmd/goimports@v0.45.0
           go install gotest.tools/gotestsum@v1.13.0
           go install github.com/wadey/gocovmerge@v0.0.0-20160331181800-b5bfa59ec0ad
@@ -97,6 +99,18 @@ jobs:
       - name: Record TEST-002 verification
         if: steps.coverage.outputs.test002 == 'verified'
         run: echo "The statement floor and the standard validation command passed both controls."
+      - name: Check release conformance gate
+        id: release_gate
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: |
+          python -m acceptance.release_gate "${{ matrix.case }}"
+          grep -Fx enf009=verified "$GITHUB_OUTPUT"
+      - name: Record ENF-009 verification
+        if: steps.release_gate.outputs.enf009 == 'verified'
+        run: echo "Checked release dependencies and exercised reference gates without publishing."
+      - name: Record ENF-009 violation
+        if: failure() && steps.release_gate.outputs.enf009 == 'failed'
+        run: echo "The reference gate or publisher dependency failed a release control."
       - name: Check automatic feedback signals
         id: feedback
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"

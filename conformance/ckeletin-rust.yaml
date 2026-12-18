@@ -287,26 +287,15 @@ requirements:
       prove an unanchored `met` is flagged; the anchoring gate runs in the CI conform job.
   CKSPEC-ENF-009:
     status: declared
-    evidence: 'The tag-triggered release workflow (.github/workflows/release.yml) gates its
-      publish step on the conform job (`needs: conform`), so no release proceeds while conformance
-      fails. A tag-version reconciliation step asserts the pushed tag (vX.Y.Z) equals the
-      cli package CARGO_PKG_VERSION — preventing the historical incident where v0.2.0 was
-      cut from package version 0.1.0. A scheduled spec-drift job continuously checks the live
-      spec_version against the vendored one and opens an issue when upstream advances. The
-      gate declares its SUBJECT (ENF-009 v0.9.0): the conform recipes (.ckeletin/Justfile)
-      exit 0 with a subject announce when the upstream slug `peiman/ckeletin-rust` is absent
-      from Cargo.toml (a derived project), and the upstream-only spec-drift CI job is gated
-      on `github.repository == ''peiman/ckeletin-rust''` — so an inherited gate in a consumer
-      declares it verified nothing rather than blocking that project''s release or passing
-      silently as proven conformance.'
+    evidence: The publish job in .github/workflows/release.yml needs conform. A reference
+      tag requires the current manifest, the reference subject and a successful just conform.
+      Derived releases announce that reference conformance verified nothing. The tag must
+      match the package version.
     enforcement_level: ci
-    violation_evidence: '.github/workflows/release.yml gates release on the conform job; the
-      tag-version step fails the release when the tag and package version disagree; .github/workflows/ci.yml
-      runs `just conform`; the spec-drift detector job surfaces upstream advances so drift
-      is caught between releases. Subject declaration: the conform recipes in .ckeletin/Justfile
-      short-circuit (exit 0 + announce) on absence of the upstream slug, and spec-drift.yml
-      is `github.repository`-gated — proven by the conform_guard integration test that a derived
-      project''s `just conform` no-ops and declares its subject.'
+    tests:
+    - cargo test -p ckeletin --test conform_guard
+    violation_tests:
+    - .ckeletin/crate/tests/conform_guard.rs
   CKSPEC-ENF-010:
     status: declared
     evidence: A deterministic conformance-report.json (sorted keys, no timestamp) is published
