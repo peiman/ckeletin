@@ -371,3 +371,52 @@ def test_sampled_or_ambiguous_jobs_cannot_verify_the_catalog(rule, field, other,
         check = health.outcome([prior, dict(job, steps=[case, *markers, *extra])], name, 41, 2)
         assert check[field] == "unverified"
         assert check[independent] == "verified"
+
+
+@pytest.mark.parametrize("where,claim", [
+    ("report", {"status": "passed"}),
+    ("report", {"success": True}),
+    ("report", {"execution": {"passed": True}}),
+    ("row", {"result": "success"}),
+    ("row", {"notes": {"verified": True}}),
+    ("row", {"evidence": {"passed": True}}),
+    ("row", {"execution": {"verified": True}}),
+    ("feedback", {"passed": True}),
+    ("feedback", {"signals": [{"verified": True}]}),
+    ("summary", {"passed": True}),
+])
+def test_execution_claims_cannot_be_projected_away(tmp_path, monkeypatch, where, claim):
+    from scripts import aggregate_conformance as aggregation
+
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps(MANIFEST))
+    monkeypatch.setattr(aggregation, "MANIFEST", manifest)
+    source = tmp_path / "report.json"
+    doc = publication(tmp_path)
+    doc["feedback"] = [{"id": RID, "signals": ["review-enforcement"], "reason": "review"}]
+    source.write_text(json.dumps(doc))
+    registry = {"ckeletin-py": str(source)}
+    assert aggregate(str(tmp_path), "2026-12-15", registry=registry) == (["ckeletin-py"], [])
+    snapshot = tmp_path / "ckeletin-py.yaml"
+    saved = snapshot.read_bytes()
+    target = {"report": doc, "row": doc["requirements"][RID],
+              "summary": doc["summary"], "feedback": doc["feedback"][0]}[where]
+    target.update(claim)
+    source.write_text(json.dumps(doc))
+    assert health.conformance("py", doc, MANIFEST, tmp_path)["status"] == "failure"
+    assert aggregation.check_drift(str(tmp_path), registry)["ckeletin-py"] == "malformed"
+    assert aggregate(str(tmp_path), "2026-12-16", registry=registry) == ([], ["ckeletin-py"])
+    assert snapshot.read_bytes() == saved
+
+
+@pytest.mark.parametrize("where,field", [
+    ("report", "execution"), ("report", "report_date"), ("row", "execution"), ("row", "violation_evidence"),
+])
+def test_snapshots_cannot_add_execution_claims(tmp_path, where, field):
+    from scripts import aggregate_conformance as aggregation
+
+    data = aggregation.report_to_conformance(publication(tmp_path), "2026-12-15")
+    target = data if where == "report" else data["requirements"][RID]
+    target[field] = {"passed": True}
+    with pytest.raises(ValueError):
+        aggregation.validate_snapshot("ckeletin-py", data)
