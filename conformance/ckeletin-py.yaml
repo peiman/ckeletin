@@ -6,10 +6,10 @@
 # 'task generate:conformance' to refresh.
 
 implementation: ckeletin-py
-spec_version: 0.17.0
+spec_version: 0.17.1
 report_date: '2026-12-18'
 scope: declarations
-spec_sha256: 95149a5d49ab25fbf0499254c7c070bf703fd5ec1819750b29f596781ff73134
+spec_sha256: 30b66e15fb2ca6f5c7c32b938be1d1babd6541268ef5eb780da653ab7acb7956
 requirements:
   CKSPEC-AGENT-001:
     status: declared
@@ -313,14 +313,15 @@ requirements:
     - tests/test_conform.py::ConformTest.test_report_is_deterministic
   CKSPEC-ENF-011:
     status: declared
-    evidence: framework/walk.py::python_files skips a directory whose parent contains .git.
-      framework/checks/layers.py::import_contracts copies the tree without those directories
-      before running the linter.
+    evidence: framework/walk.py::python_files prunes Git checkouts and independent Python
+      projects. Import lint and coverage use a filtered copy when needed.
     enforcement_level: script
     tests:
     - framework/walk.py::python_files
+    - framework/checks/gate.py::coverage_failures
     violation_tests:
-    - tests/test_walk.py::WalkTest.test_nested_git_is_skipped
+    - tests/test_walk.py::WalkTest.test_only_project_sources_are_walked
+    - tests/test_walk.py::WalkTest.test_coverage_collects_only_owned_sources_and_tests
   CKSPEC-OUT-001:
     status: declared
     evidence: framework/output.py::render writes data to stdout, status to stderr, and the

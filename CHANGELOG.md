@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Spec 0.17.1 corrects the [ENF-011 notes](spec/02-enforcement.yaml). A fixed search depth can include a foreign checkout. The requirement and its partial verification level are unchanged. See [FB-022](feedback/register.json).
+
 - [OUT-004](spec/04-output.yaml) in spec 0.17.0 keeps early parser help, version flags and usage errors independent of audit storage. Dispatched commands still require shadow logging. See [FB-021](feedback/register.json).
 
 - The Rust consumer suite adds commands to either the released binary layout or a separate command library. Both routes run the same application checks.

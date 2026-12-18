@@ -1,6 +1,6 @@
 {
-  "spec_version": "0.17.0",
-  "content_sha256": "95149a5d49ab25fbf0499254c7c070bf703fd5ec1819750b29f596781ff73134",
+  "spec_version": "0.17.1",
+  "content_sha256": "30b66e15fb2ca6f5c7c32b938be1d1babd6541268ef5eb780da653ab7acb7956",
   "requirements": [
     {
       "id": "CKSPEC-AGENT-001",
@@ -265,7 +265,8 @@
       "level": "MUST",
       "verification": "partial",
       "domain": "Enforcement",
-      "since": "v0.10.0"
+      "since": "v0.10.0",
+      "modified": "v0.17.1"
     },
     {
       "id": "CKSPEC-OUT-001",
