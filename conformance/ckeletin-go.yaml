@@ -280,15 +280,12 @@ requirements:
     violation_evidence: If the ADR-014 audit table is removed, the grep check fails.
   CKSPEC-ENF-005:
     status: declared
-    evidence: task conform validates every requirement ID is present in conformance-mapping.yaml
-      before running checks. Missing IDs cause the generator to fail with a non-zero exit
-      code. The mapped count is computed from the mapping and is not restated here, so this
-      sentence cannot go stale. The ENF-008 drift guard rejects a handwritten count even when
-      the number matches.
+    evidence: The report generator compares the mapping version, digest and ID set with conformance/requirements.json
+      before writing any output. The release gate independently checks the latest published
+      manifest.
     enforcement_level: script
     tests:
-    - test -f conformance-mapping.yaml
-    - test -f .ckeletin/scripts/conform.sh
+    - go test -tags conformance ./test/conformance -run '^TestViolation_ENF005_IncompleteMapping$'
     violation_tests:
     - test/conformance/violation_test.go::TestViolation_ENF005_IncompleteMapping
   CKSPEC-ENF-006:
