@@ -96,6 +96,18 @@ jobs:
       - name: Record TEST-002 verification
         if: steps.coverage.outputs.test002 == 'verified'
         run: echo "The statement floor and the standard validation command passed both controls."
+      - name: Check nested checkout boundaries
+        id: nested
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: |
+          python -m acceptance.nested_checkouts "${{ matrix.case }}"
+          grep -Fx enf011=partial "$GITHUB_OUTPUT"
+      - name: Record ENF-011 partial evidence
+        if: steps.nested.outputs.enf011 == 'partial'
+        run: echo "Nested fixtures stayed intact and the owned violation failed."
+      - name: Record ENF-011 violation
+        if: failure() && steps.nested.outputs.enf011 == 'failed'
+        run: echo "A tool reported or changed nested code, or missed an owned violation."
       - name: Check framework update notice
         id: update_notice
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"

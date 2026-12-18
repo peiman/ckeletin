@@ -1,0 +1,150 @@
+"""ENF-011. Challenge the same consumer with foreign and owned violations."""
+
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+import pytest
+
+from .consumer import golang, python_cli, rust
+from .consumer.project import git, run, seed
+from .lifecycle import initialize
+
+
+class Violation(AssertionError):
+    """The tool named or changed nested code, or missed the owned violation."""
+
+
+NAMES = ("enf011-repo", "enf011-linked", "enf011-module")
+
+
+def observe(result, expected=None):
+    text = (result.stdout + result.stderr).replace("\\", "/")
+    assert result.returncode >= 0, text[-2000:]
+    if any(name in text for name in NAMES):
+        raise Violation(text[-3000:])
+    if expected and result.returncode == 0:
+        raise Violation(f"accepted owned violation: {expected}")
+    if expected:
+        assert expected in text, text[-3000:]
+    else:
+        assert result.returncode == 0, text[-3000:]
+
+
+def unchanged(snapshot):
+    for path, content in snapshot.items():
+        if not path.is_file() or path.read_bytes() != content:
+            raise Violation(f"nested file modified: {path}")
+
+
+def fixtures(work, base, language):
+    repo, linked, module = (base / name for name in NAMES)
+    repo.mkdir(parents=True)
+    git(repo, "init", "-b", "main")
+    origin = work / "foreign"
+    origin.mkdir()
+    (origin / "README").write_text("Independent checkout\n")
+    seed(origin)
+    git(origin, "worktree", "add", "--detach", str(linked), "HEAD")
+    assert (repo / ".git").is_dir() and (linked / ".git").is_file()
+    module.mkdir()
+    files = {}
+    for folder in (repo, linked, module):
+        if language == "go":
+            if folder == module:
+                files[folder / "go.mod"] = "module example.org/foreign\n"
+            files[folder / "leak.go"] = 'package foreign\nimport _ "example.org/demo/internal/private"\n'
+            files[folder / "broken.go"] = "package foreign\nfunc (\n"
+        elif language == "rust":
+            prefix = "[workspace]\n" if folder == module else ""
+            files[folder / "Cargo.toml"] = prefix + '[package]\nname = "ckeletin-rust"\nversion = "1.0.0"\n'
+            (folder / "src").mkdir()
+            files[folder / "src/lib.rs"] = "fn broken(\n"
+        else:
+            if folder == module:
+                files[folder / "pyproject.toml"] = '[project]\nname = "foreign"\nversion = "1.0.0"\n'
+            files[folder / "__init__.py"] = 'get("app.message")\n'
+            files[folder / "test_broken.py"] = "def broken(\n"
+    for path, text in files.items():
+        path.write_text(text)
+    return {path: path.read_bytes() for path in files}
+
+
+def exercise(language, work):
+    key, adapter, directory = {
+        "go": ("go", golang, "pkg"),
+        "rust": ("rust", rust, "crates"),
+        "python": ("py", python_cli, "app/logic"),
+    }[language]
+    project, _ = initialize(work, key, adapter, "next")
+    base = project / directory
+    if language == "go":
+        command = ["bash", ".ckeletin/scripts/validate-package-organization.sh"]
+        owned = base / "owned/leak.go"
+        extra = 'package owned\n\nimport _ "example.org/demo/internal/private"\n'
+        expected = "pkg/owned/leak.go: public package imports private example.org/demo/internal/private"
+    elif language == "rust":
+        command = ["cargo", "test", "--locked", "-p", "ckeletin", "--test", "scaffold_leftover_guard",
+                   "this_repos_real_tree_has_no_scaffold_leftovers", "--", "--exact", "--nocapture"]
+        owned = base / "cli/Cargo.toml"
+        extra = '\n[package.metadata.enf011]\nname = "ckeletin-rust"\n'
+        expected = "crates/cli/Cargo.toml:"
+    else:
+        command = [*python_cli.build(project), "check"]
+        owned = base / "owned.py"
+        extra = 'get("app.message")\n'
+        expected = "app/logic/owned.py:1: config get uses a raw string"
+
+    def gate(expected=None):
+        result = run(project, *command, check=False)
+        observe(result, expected)
+        if language == "rust":
+            assert "running 1 test" in result.stdout and "SKIP" not in result.stderr, result
+
+    gate()
+    snapshot = fixtures(work, base, language)
+    gate()
+    if language == "go":
+        for mode in ("check", "fix"):
+            observe(run(project, "bash", ".ckeletin/scripts/format-go.sh", mode, check=False))
+    unchanged(snapshot)
+    print("ENF-011", language, "repository, linked worktree and independent project ignored", flush=True)
+
+    original = owned.read_bytes() if owned.exists() else None
+    owned.parent.mkdir(exist_ok=True)
+    owned.write_bytes((original or b"") + extra.encode())
+    gate(expected)
+    if original is None:
+        owned.unlink()
+    else:
+        owned.write_bytes(original)
+    gate()
+    unchanged(snapshot)
+    print("ENF-011", language, "owned violation detected and clean result restored", flush=True)
+
+
+def record(status):
+    if output := os.environ.get("GITHUB_OUTPUT"):
+        with open(output, "a") as out:
+            print(f"enf011={status}", file=out)
+
+
+def check(language, work):
+    try:
+        exercise(language, work)
+    except Violation:
+        record("failed")
+        raise
+    record("partial")
+    print("ENF-011", language, "partial")
+
+
+@pytest.mark.parametrize("language", ["go", "python", "rust"])
+def test_nested_checkouts(tmp_path, language):
+    check(language, tmp_path)
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as work:
+        check(sys.argv[1], Path(work))

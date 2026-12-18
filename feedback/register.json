@@ -196,6 +196,15 @@
       "status": "done",
       "decision": "update",
       "rationale": "OUT-004 v0.17.0 keeps early help, version flags and usage errors independent of the audit destination. All three generated CLIs preserved parser output and status with a blocked log. Rust and Python also demonstrated that a dispatched version command is auditable. Keep that distinction explicit and test both sides in acceptance/shadow.py."
+    },
+    {
+      "id": "FB-022",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-ENF-011",
+      "summary": "Go read files in nested repositories, Python included an independent package and Rust scanned foreign manifests at the same depth as layer crates. The notes claimed the scanners already satisfied the rule.",
+      "status": "done",
+      "decision": "update",
+      "rationale": "Remove the blanket assurance. Fixed depth does not prove ownership. Keep the MUST and partial verification, and test that the same violation is ignored in a foreign checkout and detected in owned sources."
     }
   ]
 }

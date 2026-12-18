@@ -342,6 +342,7 @@ requirements:
     title: Tooling robustness to nested checkouts
     level: MUST
     since: v0.10.0
+    modified: v0.17.1
     verification: partial
     description: >
       Tooling that walks the project tree to enforce or verify conformance
@@ -358,14 +359,12 @@ requirements:
       (Principle 9) — the enforcement tooling itself must be robust, not just
       the rules it checks.
     notes: >
-      Surfaced by ckeletin-go #123 (reported by the daana-cli team): a
-      file-walking scanner descended into Claude Code's worktree directory and
-      broke on stale nested module checkouts. Stated as the class, not the
-      instance — a tool's worktree dir is one example; vendored copies and
-      nested modules are others. Both reference implementations already
-      satisfy it: ckeletin-go bounds its walk with an explicit exclusion
-      (#123); ckeletin-rust is immune by construction — its scanners are
-      bounded target-collectors (named files + designated layer directories),
-      not recursive tree-walks. verification is `partial`: a test confirms the
-      tool handles specific nested-checkout cases, but the general "never
-      breaks on any nested code" property is not fully machine-confirmable.
+      A scanner can cross a checkout boundary even at a fixed depth.
+      For example, a linked worktree may occupy a directory where the
+      scanner normally looks for a manifest. A worktree can have a .git
+      file where a standalone repository has a .git directory.
+      Test both forms alongside an independent module or vendored copy.
+      Keep a project-owned violation beside the foreign code to show that
+      the scanner still checks the project. These examples give partial
+      evidence. They cannot establish the behavior of every tool on every
+      possible layout. See FB-022 and the original ckeletin-go issue #123.

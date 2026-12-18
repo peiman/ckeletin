@@ -31,7 +31,7 @@ each project says it enforces a requirement.
 
 ## Requirements
 
-The [0.17.0 manifest](spec/requirements.json) indexes 48 requirements.
+The [0.17.1 manifest](spec/requirements.json) indexes 48 requirements.
 Each YAML file explains the rule, why it exists and how to verify it.
 
 | Domain | What to look for |

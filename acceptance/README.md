@@ -85,6 +85,15 @@ replay case. A skipped case or an unrelated successful job cannot verify
 
 Use `task test:consumers -- -k update_notice` for all three languages or
 `python -m acceptance.update_notice go` for one (`python` and `rust` also work).
+The [ENF-011 check](nested_checkouts.py) creates a Git repository, a linked
+worktree and an independent module inside a generated application. Each
+contains broken code. Go runs package checks and the formatter, Rust runs
+the scaffold guard through Cargo, and Python runs its check command. A
+project-owned violation must fail with its own diagnostic. Removing it must
+restore the clean result, with the nested sources unchanged. These cases
+give partial evidence for those tools and layouts. An unrelated tool error
+blocks the check and leaves the requirement unverified.
+
 The [UPD-001 check](update_notice.py) runs `task check`, `just check` and
 `python -m app check`. Go and Rust use the small passing packages from
 [TEST-002](coverage_boundary.py) with the pinned quality gates. Python
