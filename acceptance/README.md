@@ -81,10 +81,27 @@ The lifecycle job checks the test results for a unique passing update and
 replay case. A skipped case or an unrelated successful job cannot verify
 `UPD-005`. Demo commands give partial evidence about the command catalog and output.
 
-### Framework update notice
+### Published conformance reports
 
-Use `task test:consumers -- -k update_notice` for all three languages or
-`python -m acceptance.update_notice go` for one (`python` and `rust` also work).
+Use `task test:consumers -- -k test_publication` for all three languages or
+`python -m acceptance.publication go` for one (`python` and `rust` also work).
+The [ENF-010 check](publication.py) removes the published JSON in a clean
+copy of each pin. The native generator must reproduce its exact bytes,
+project a change to one mapping's evidence, and reproduce the original
+bytes when the mapping is restored.
+
+The native check must accept a synchronized report and reject a valid
+JSON report with one stale evidence string, leaving it untouched. Only
+this drift control substitutes inexpensive Go and Rust commands and
+serves the pinned manifest locally. The spec consumer also rejects
+execution claims in the report, summary and requirement rows before
+aggregation. Current declarations use the schema fields, with `checks`
+in place of `tests`, `summary` and optional `feedback` in place of
+the snapshot date. Unknown fields fail validation. A declaration gives
+no execution credit for the requirements it lists.
+
+### Generator, release and scaffold checks
+
 The [ENF-005 check](completeness.py) runs each native generator on a
 clean copy and checks its IDs, spec version and digest against the family
 manifest. It removes one requirement, replaces another with an unknown ID
@@ -133,6 +150,11 @@ project-owned violation must fail with its own diagnostic. Removing it must
 restore the clean result, with the nested sources unchanged. These cases
 give partial evidence for those tools and layouts. An unrelated tool error
 blocks the check and leaves the requirement unverified.
+
+### Framework update notice
+
+Use `task test:consumers -- -k update_notice` for all three languages or
+`python -m acceptance.update_notice go` for one (`python` and `rust` also work).
 
 The [UPD-001 check](update_notice.py) runs `task check`, `just check` and
 `python -m app check`. Go and Rust use the small passing packages from

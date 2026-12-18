@@ -9,6 +9,7 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- [ENF-010](acceptance/publication.py) compares published reports with fresh native output and tests drift detection. The shared consumer rejects undeclared fields that could hide execution claims.
 - [ENF-005](acceptance/completeness.py) checks that each report generator refuses omissions and same-count substitutions before writing output.
 
 - [ENF-009](acceptance/release_gate.py) now checks the publication dependency and exercises reference release gates against spec drift, fetch failure, stale evidence and the wrong subject.

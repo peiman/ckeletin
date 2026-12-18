@@ -3,7 +3,6 @@
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 import tempfile
@@ -11,7 +10,8 @@ import tempfile
 import pytest
 import yaml
 
-from .consumer.project import environment, run, unpack
+from .consumer.project import run, unpack
+from .consumer.reports import LIVE, prepare, reference_environment
 
 
 class Violation(AssertionError):
@@ -21,7 +21,6 @@ class Violation(AssertionError):
 TAG = "startsWith(github.ref, 'refs/tags/v')"
 RUST = "github.repository == 'peiman/ckeletin-rust'"
 PYTHON = "github.repository == 'peiman/ckeletin-py'"
-LIVE = "https://raw.githubusercontent.com/peiman/ckeletin/main/spec/requirements.json"
 COMMAND = {"go": "task conform", "rust": "just conform", "python": "python -m app release"}
 
 
@@ -103,24 +102,6 @@ def verdict(case, code, output, evidence, positive=False):
         raise RuntimeError(f"{case} failed for an unexpected reason: {output[-800:]}")
 
 
-def prepare(root, language):
-    # Keep every real requirement and anchor. Substitute the expensive
-    # mapped commands so the probe isolates the gate from their toolchains.
-    if language == "go":
-        path = root / "conformance-mapping.yaml"
-        data = yaml.safe_load(path.read_text())
-        for row in data["requirements"].values():
-            if row.get("checks"):
-                row["checks"] = ["test -f go.mod"]
-        path.write_text(yaml.safe_dump(data, sort_keys=False))
-        run(root, "task", "generate:conformance-report")
-    elif language == "rust":
-        path = root / "conformance-mapping.toml"
-        path.write_text(re.sub(r'^checks = \[".*\]$', 'checks = ["test -f Cargo.toml"]',
-                               path.read_text(), flags=re.MULTILINE))
-        run(root, "just", "conform-report")
-
-
 def exercise(language, work):
     root = unpack(work, "py" if language == "python" else language, "next")
     compare = workflow(root, language)
@@ -135,13 +116,8 @@ def exercise(language, work):
     manifest = Path(__file__).parents[1] / "spec/requirements.json"
     live = work / "live.json"
     fetched = work / "fetched"
-    curl = work / "curl"
-    curl.write_text(f'#!/bin/sh\ncase "$*" in *"{LIVE}") ;; *) exit 2 ;; esac\n'
-                    'touch "$PROBE/fetched"\ncat "$PROBE/live.json"\n')
-    curl.chmod(0o755)
-    env = environment(root)
-    env.update(PROBE=str(work), PATH=f"{work}:{Path(sys.executable).parent}:{env['PATH']}",
-               CKELETIN_REQUIRE_REFERENCE="1", GITHUB_REF="refs/tags/v1.0.0")
+    env = reference_environment(root, work)
+    env["GITHUB_REF"] = "refs/tags/v1.0.0"
 
     def check_case(case, expected, positive=False):
         fetched.unlink(missing_ok=True)
