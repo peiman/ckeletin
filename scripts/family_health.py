@@ -100,6 +100,7 @@ def outcome(jobs, name, run, attempt):
             "envelope": output_observation(machine, "OUT-003", "OUT-002", None),
             "streams": output_observation(shadow, "OUT-001", "OUT-004", "verified"),
             "shadow": output_observation(shadow, "OUT-004", "OUT-001", "verified"),
+            "publication": marked_observation("Check published reports", "ENF-010"),
             "completeness": marked_observation("Check generator completeness", "ENF-005"),
             "release_gate": marked_observation("Check release conformance gate", "ENF-009"),
             "feedback": marked_observation("Check automatic feedback signals", "ENF-007"),

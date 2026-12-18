@@ -111,6 +111,18 @@ jobs:
       - name: Record ENF-005 violation
         if: failure() && steps.completeness.outputs.enf005 == 'failed'
         run: echo "The generator accepted missing requirements or changed output on refusal."
+      - name: Check published reports
+        id: publication
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: |
+          python -m acceptance.publication "${{ matrix.case }}"
+          grep -Fx enf010=verified "$GITHUB_OUTPUT"
+      - name: Record ENF-010 verification
+        if: steps.publication.outputs.enf010 == 'verified'
+        run: echo "Reproduced the publication and rejected stale evidence and execution claims."
+      - name: Record ENF-010 violation
+        if: failure() && steps.publication.outputs.enf010 == 'failed'
+        run: echo "Publication, drift detection or declaration validation failed a control."
       - name: Check release conformance gate
         id: release_gate
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"

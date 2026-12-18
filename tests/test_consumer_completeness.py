@@ -1,10 +1,10 @@
-"""Omission evidence requires a specific, non-destructive refusal."""
+"""Generator evidence requires a specific observation in the current attempt."""
 
 from subprocess import CompletedProcess
 
 import pytest
 
-from acceptance import completeness
+from acceptance import completeness, publication
 from scripts import family_health as health
 
 
@@ -23,31 +23,36 @@ def test_a_failure_alone_does_not_prove_detection():
             completeness.refused(refusal, ids, previous, changed)
 
 
-@pytest.mark.parametrize("error", [AssertionError("setup failed"), completeness.Violation("wrong command")])
-def test_only_observed_violations_mark_failure(tmp_path, monkeypatch, error):
+@pytest.mark.parametrize("probe,key", [(completeness, "enf005"), (publication, "enf010")])
+@pytest.mark.parametrize("violation", [False, True])
+def test_only_observed_violations_mark_failure(tmp_path, monkeypatch, probe, key, violation):
+    error = probe.Violation("wrong result") if violation else RuntimeError("setup failed")
+
     def fail(*args):
         raise error
 
     path = tmp_path / "output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(path))
-    monkeypatch.setattr(completeness, "exercise", fail)
+    monkeypatch.setattr(probe, "exercise", fail)
     with pytest.raises(type(error)):
-        completeness.check("go", tmp_path)
-    if isinstance(error, completeness.Violation):
-        assert path.read_text() == "enf005=failed\n"
+        probe.check("go", tmp_path)
+    if violation:
+        assert path.read_text() == f"{key}=failed\n"
     else:
         assert not path.exists()
 
 
+@pytest.mark.parametrize("rule,step", [("ENF-005", "Check generator completeness"),
+                                       ("ENF-010", "Check published reports")])
 @pytest.mark.parametrize("lang", ["go", "py", "rust"])
-def test_completeness_evidence_requires_the_current_attempt(tmp_path, lang):
+def test_generator_evidence_requires_the_current_attempt(tmp_path, lang, rule, step):
     name = "Consumer (" + ("python" if lang == "py" else lang) + ")"
-    spec = {"content_sha256": "a" * 64, "requirements": [{"id": "CKSPEC-ENF-005", "level": "MUST"}]}
+    spec = {"content_sha256": "a" * 64, "requirements": [{"id": f"CKSPEC-{rule}", "level": "MUST"}]}
     job = {"name": name, "id": 29, "run_id": 71, "run_attempt": 2, "status": "completed"}
     case = {"name": "Confirm lifecycle and released updater cases", "conclusion": "success"}
-    check = {"name": "Check generator completeness", "conclusion": "success"}
-    marker = {"name": "Record ENF-005 verification", "conclusion": "success"}
-    violation = {"name": "Record ENF-005 violation", "conclusion": "skipped"}
+    check = {"name": step, "conclusion": "success"}
+    marker = {"name": f"Record {rule} verification", "conclusion": "success"}
+    violation = {"name": f"Record {rule} violation", "conclusion": "skipped"}
     passed = [case, check, marker, violation]
     failed = [dict(check, conclusion="failure"), dict(marker, conclusion="skipped"),
               dict(violation, conclusion="success")]
@@ -66,7 +71,7 @@ def test_completeness_evidence_requires_the_current_attempt(tmp_path, lang):
     ]:
         current = dict(job, conclusion=conclusion, steps=steps)
         outcome = health.outcome([prior, current], name, 71, 2)
-        row = health.assess(lang, tmp_path, spec, outcome)["requirements"]["CKSPEC-ENF-005"]
+        row = health.assess(lang, tmp_path, spec, outcome)["requirements"][f"CKSPEC-{rule}"]
         assert row["status"] == expected
         if expected != "partial":
             assert row["url"].endswith("/job/29")

@@ -4,36 +4,18 @@ import json
 import os
 import sys
 import tempfile
-import tomllib
 from pathlib import Path
 
 import pytest
-import yaml
 
 from .consumer.project import run, unpack
-from .consumer.reports import COMMANDS, FILES
+from .consumer.reports import COMMANDS, FILES, patch
 
 TARGET = "CKSPEC-ARCH-001"
 
 
 class Violation(AssertionError):
     """A completed report contradicted the controlled input."""
-
-
-def patch(language, original, changes):
-    if language == "python":
-        return original + f"\nCLAIMS[{TARGET!r}].update({changes!r})\n"
-    if language == "go":
-        mapping = yaml.safe_load(original)
-        mapping["requirements"][TARGET].update(changes)
-        return yaml.safe_dump(mapping, sort_keys=False)
-    # This one TOML table contains only strings and arrays of strings.
-    title = f"[requirements.{TARGET}]"
-    before, rest = original.split(title)
-    _, after = rest.split("\n[", 1)
-    fields = tomllib.loads(original)["requirements"][TARGET] | changes
-    table = "\n".join(f"{key} = {json.dumps(value)}" for key, value in fields.items())
-    return f"{before}{title}\n{table}\n\n[{after}"
 
 
 def inspect_rows(rows, expected, other):
@@ -78,7 +60,7 @@ def exercise(language, work):
         ("restored", {}, []),
     ]:
         fields = control | changes
-        path.write_text(patch(language, original, fields))
+        path.write_text(patch(language, original, TARGET, fields))
         report.unlink()
         run(root, *COMMANDS[language])
         result = json.loads(report.read_bytes())

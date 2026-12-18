@@ -32,9 +32,9 @@ import urllib.request
 import yaml
 
 if __package__:
-    from .schema import enum_values
+    from .schema import enum_values, load_schema
 else:
-    from schema import enum_values
+    from schema import enum_values, load_schema
 
 
 # Registry: implementations that publish a machine-readable conformance report.
@@ -71,7 +71,33 @@ def _text(value):
 MANIFEST = Path(__file__).resolve().parents[1] / "spec/requirements.json"
 LEVELS = enum_values("enforcement_level")
 STATUSES = enum_values("status")
-VERDICTS = {"passed", "verdict", "verified", "met"}
+# Declarations have a closed shape. A list of known verdict aliases would
+# silently discard new execution claims when the report is projected.
+_schema = load_schema()
+SNAPSHOT = set(_schema["conformance_report"]["fields"])
+ENTRY = set(_schema["conformance_entry"]["fields"])
+PUBLICATION = (SNAPSHOT - {"report_date"}) | {"summary", "feedback"}
+CLAIM = (ENTRY - {"tests"}) | {"checks"}
+
+
+def declaration_fields(data, allowed, location):
+    extra = data.keys() - allowed
+    if extra:
+        raise ValueError(f"{location}: unexpected declaration fields {sorted(map(str, extra))}")
+    if "notes" in data and not isinstance(data["notes"], str):
+        raise ValueError(f"{location}: invalid notes")
+
+
+def validate_feedback(impl, feedback):
+    if not isinstance(feedback, list):
+        raise ValueError(f"{impl}: expected feedback list")
+    for item in feedback:
+        if not isinstance(item, dict):
+            raise ValueError(f"{impl}: invalid feedback")
+        declaration_fields(item, {"id", "signals", "reason"}, f"{impl} feedback")
+        if (not _text(item.get("id")) or not _text(item.get("reason"))
+                or not isinstance(item.get("signals"), list) or not all(map(_text, item["signals"]))):
+            raise ValueError(f"{impl}: invalid feedback fields")
 
 
 def declarations(version):
@@ -128,10 +154,14 @@ def validate_snapshot(impl, data):
     if not isinstance(rows, dict) or not rows:
         raise ValueError(f"{impl}: expected a nonempty requirements table")
     current = declarations(data.get("spec_version"))
-    if current and (VERDICTS.intersection(data) or data.get("scope") != "declarations" or
-                    not _text(data.get("spec_sha256")) or
-                    not re.fullmatch("[a-f0-9]{64}", data["spec_sha256"])):
-        raise ValueError(f"{impl}: expected declaration scope and spec digest")
+    if current:
+        declaration_fields(data, SNAPSHOT, impl)
+        stamp = data.get("report_date")
+        if stamp is not None and not isinstance(stamp, (str, datetime.date)):
+            raise ValueError(f"{impl}: invalid report date")
+        if (data.get("scope") != "declarations" or not _text(data.get("spec_sha256"))
+                or not re.fullmatch("[a-f0-9]{64}", data["spec_sha256"])):
+            raise ValueError(f"{impl}: expected declaration scope and spec digest")
     allowed = {"declared"} if current else STATUSES - {"declared"}
     for rid, row in rows.items():
         if not isinstance(row, dict):
@@ -141,8 +171,10 @@ def validate_snapshot(impl, data):
             raise ValueError(f"{impl} {rid}: invalid status")
         if not current and status != "met":
             continue
-        if current and VERDICTS.intersection(row):
-            raise ValueError(f"{impl} {rid}: unexpected verdict")
+        if current:
+            declaration_fields(row, ENTRY, f"{impl} {rid}")
+            if row.get("violation_evidence") is not None and not _text(row["violation_evidence"]):
+                raise ValueError(f"{impl} {rid}: invalid violation evidence")
         if not _text(row.get("evidence")):
             raise ValueError(f"{impl} {rid}: expected nonempty evidence")
         for key in ("tests", "violation_tests"):
@@ -173,18 +205,21 @@ def validate_publication(impl, report):
                 raise ValueError(f"{impl} {rid}: malformed {field}")
         if row.get("violation_evidence") is not None and not _text(row["violation_evidence"]):
             raise ValueError(f"{impl} {rid}: invalid violation evidence")
-        if current and VERDICTS.intersection(row):
-            raise ValueError(f"{impl} {rid}: unexpected verdict")
+        if current:
+            declaration_fields(row, CLAIM, f"{impl} {rid}")
+            if not _text(row.get("evidence")):
+                raise ValueError(f"{impl} {rid}: expected nonempty evidence")
         counts[row["status"]] += 1
     key = "declared" if current else "met"
     if current:
-        if VERDICTS.intersection(report) or VERDICTS.intersection(summary):
-            raise ValueError(f"{impl}: unexpected verdict")
+        declaration_fields(report, PUBLICATION, impl)
+        declaration_fields(summary, (STATUSES - {"met"}) | {"total"}, f"{impl} summary")
+        validate_feedback(impl, report.get("feedback", []))
     elif summary.get("passed") is not (counts["met"] == len(rows)):
         raise ValueError(f"{impl}: verdict disagrees with requirements")
     expected = {"total": len(rows), key: counts[key], **counts}
     for field in set(summary) | set(expected):
-        if field == "passed":
+        if not current and field == "passed":
             continue
         if (field not in STATUSES | {"total"} or type(summary.get(field)) is not int
                 or summary[field] != expected.get(field, 0)):

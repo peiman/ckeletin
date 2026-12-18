@@ -120,6 +120,14 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-ENF-005"] = finding(
             "failed", "The generator accepted an incomplete mapping or produced inconsistent output.",
             url=lifecycle["url"])
+    if lifecycle and lifecycle.get("publication") == "verified" and lifecycle.get("cases_confirmed") is True:
+        observations["CKSPEC-ENF-010"] = finding(
+            "verified", "Reproduced the pinned report byte for byte, projected a mapping change and "
+            "rejected stale evidence and execution claims.", url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("publication") == "failed":
+        observations["CKSPEC-ENF-010"] = finding(
+            "failed", "Publication, drift detection or declaration validation failed a controlled check.",
+            url=lifecycle["url"])
     if lifecycle and lifecycle.get("machine") == "verified":
         observations["CKSPEC-OUT-002"] = finding(
             "verified", "Checked JSON status and process exit on every non-exempt leaf of the generated demo "
