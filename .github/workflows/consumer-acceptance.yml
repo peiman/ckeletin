@@ -96,6 +96,18 @@ jobs:
       - name: Record TEST-002 verification
         if: steps.coverage.outputs.test002 == 'verified'
         run: echo "The statement floor and the standard validation command passed both controls."
+      - name: Check scaffold artifact ownership
+        id: ownership
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: |
+          python -m acceptance.ownership "${{ matrix.case }}"
+          grep -Fx agent007=verified "$GITHUB_OUTPUT"
+      - name: Record AGENT-007 verification
+        if: steps.ownership.outputs.agent007 == 'verified'
+        run: echo "Project files survived an update. Reference gates stayed inert and project checks remained active."
+      - name: Record AGENT-007 violation
+        if: failure() && steps.ownership.outputs.agent007 == 'failed'
+        run: echo "The application inherited upstream artifacts or lost project files or enforcement."
       - name: Check nested checkout boundaries
         id: nested
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"

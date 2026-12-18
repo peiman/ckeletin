@@ -264,6 +264,15 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-ARCH-007"] = finding(
             "failed", "Found misplaced source or a public dependency on private code in the pin.",
             url=lifecycle["url"])
+    if lifecycle and lifecycle.get("ownership") == "verified" and lifecycle.get("cases_confirmed") is True:
+        observations["CKSPEC-AGENT-007"] = finding(
+            "verified", "Checked the scaffold inventory, project identity and preserved edits. "
+            "Reference gates stayed inert and project checks rejected misplaced code before and after an update.",
+            url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("ownership") == "failed":
+        observations["CKSPEC-AGENT-007"] = finding(
+            "failed", "The generated project violated artifact ownership or gate applicability. "
+            "See the job for the affected file or check.", url=lifecycle["url"])
     if lifecycle and lifecycle.get("nested") == "partial" and lifecycle.get("cases_confirmed") is True:
         tools = {"go": "Package checks and formatting", "rust": "Cargo and the scaffold guard",
                  "py": "The Python check command"}
