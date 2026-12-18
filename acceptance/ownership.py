@@ -24,7 +24,7 @@ class Violation(AssertionError):
 # subtrees. Listed exceptions take precedence over their parent directory.
 EVIDENCE = {"conformance-report.json", "CONFORMANCE.md", "ENFORCEMENT.md"}
 UPSTREAM = {
-    "go": {"pkg", "test/conformance", "test/integration/scaffold_init_test.go",
+    "go": {"pkg", "conformance/requirements.json", "test/conformance", "test/integration/scaffold_init_test.go",
            "test/integration/framework_release_test.go", "scripts/release-framework.sh",
            ".github/workflows/consumer.yml", ".github/workflows/conformance.yml",
            "conformance-mapping.yaml", "docs/benchmarks.md", "docs/adr/100-plugin-architecture.md",

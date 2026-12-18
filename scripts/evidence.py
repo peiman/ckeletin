@@ -111,6 +111,15 @@ def assess(lang, root, spec, lifecycle):
         "010": "Validated publication and totals. Reproduction from the native mapping is untested here.",
     }.items():
         observations["CKSPEC-ENF-" + suffix] = finding("partial", reason, path="conformance-report.json")
+    if lifecycle and lifecycle.get("completeness") == "verified" and lifecycle.get("cases_confirmed") is True:
+        observations["CKSPEC-ENF-005"] = finding(
+            "verified", "The generator covered the target manifest and refused missing IDs, including a "
+            "same-count substitution. Refusals preserved prior output and created no partial report.",
+            url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("completeness") == "failed":
+        observations["CKSPEC-ENF-005"] = finding(
+            "failed", "The generator accepted an incomplete mapping or produced inconsistent output.",
+            url=lifecycle["url"])
     if lifecycle and lifecycle.get("machine") == "verified":
         observations["CKSPEC-OUT-002"] = finding(
             "verified", "Checked JSON status and process exit on every non-exempt leaf of the generated demo "
