@@ -72,11 +72,13 @@ def customize(project):
     run(project, "cargo", "fmt", "-p", "cli", "-p", "domain", *extra)
 
 
-def update(project, upstream, mode, *, ref="main", discard=False):
+def update(project, upstream, mode, *, ref="main", discard=False, commit=True):
     tasks = {"apply": "", "preview": "-check-compatibility", "dry": "-dry-run"}
     args = [ref] if ref else []
     if discard:
         args.append("discard_local=true")
+    if not commit:
+        args.append("commit=false")
     return run(project, "just", "ckeletin-update" + tasks[mode], *args, check=False)
 
 

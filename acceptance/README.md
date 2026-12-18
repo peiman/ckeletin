@@ -97,6 +97,24 @@ The check compares project files, index and HEAD before and after each
 preview or refusal. Verification also requires the lifecycle cases in
 the same workflow attempt, including the intervening edit described above.
 
+### Machine-readable update status
+
+Run `task test:consumers -- -k update_status` for all three languages or
+`python -m acceptance.update_status go` for one (`python` and `rust` also work).
+The [UPD-003 check](update_status.py) compares the public JSON with the
+installed version and a disposable upstream. First both versions match.
+Then the upstream switches its default to `stable` and advances to `0.9.2`
+while `main` stays behind.
+
+A missing ref, changes to a supporting file, and uncommitted or committed
+framework edits must stop the update and preserve the project. Python puts
+the stopped result in `error.details`. Go and Rust report the installed
+version in `from` and a null `to` when no replacement took place.
+The check then authorizes discard, replays the update and leaves a second
+replacement (`0.9.3`) uncommitted. It checks the reported versions and
+whether the replacement was kept against the actual files and commit.
+Verification also requires the lifecycle cases in the same workflow attempt.
+
 ### Project defaults
 
 Run `task test:consumers -- -k project_defaults` for all three languages or

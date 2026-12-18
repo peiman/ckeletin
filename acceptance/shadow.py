@@ -126,6 +126,8 @@ def check_result(language, mode, command, stdout, stderr, rows, *, error=False):
             require(isinstance(detail, dict) and "code" in detail
                     and detail.get("message") == message and detail["code"] == code,
                     "Incomplete error shadow")
+            if language == "python":
+                require(row["error"] == detail, "Different error details in audit event")
         else:
             require(raw.strip().removeprefix("Error: ") == message, "Different error text")
         return

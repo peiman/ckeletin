@@ -179,3 +179,12 @@ def test_credit_requires_each_input_mode_and_artifact_once():
         streams.record("text", last)
     streams.record("json", last)
     streams.finish(cases)
+
+
+def test_python_demo_validation_error_has_null_details():
+    error = {"code": "invalid", "message": "expected a numeric ID", "details": None}
+    body = {"command": INVALID.command, "status": "error", "data": None, "error": error}
+    assert check_streams("python", "json", INVALID, json.dumps(body), "") == body
+    for wrong in (dict(error, details={"unrelated": True}), {k: v for k, v in error.items() if k != "details"}):
+        with pytest.raises(AssertionError, match="unexpected demo JSON result"):
+            check_streams("python", "json", INVALID, json.dumps(dict(body, error=wrong)), "")
