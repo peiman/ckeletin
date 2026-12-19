@@ -1,33 +1,81 @@
 # Contributing — the spec feedback cycle
 
-The specification and its implementations learn from each other.
-A [conformance report](README.md#reading-the-evidence) records where
-a project enforces a rule. When real behavior exposes a gap, capture
-the example and follow it through to a decision.
+Treat each requirement as a [hypothesis](principles.md#10-feedback-cycle).
+A passing check tells us what the implementation did. We still have to ask
+whether the rule protects the people who use the software.
+
+## Review a requirement
+
+Before starting, check what the last review of this rule asked us to try.
+Record the outcome in the pull request or existing feedback entry.
+
+1. **Predict.** Name the user, the harm the rule should prevent and a
+   result that would change your mind. Could an implementation obey the
+   rule and still cause harm? Could a simpler approach protect the user
+   while breaking the rule?
+2. **Try the counterexample.** Use the smallest realistic case. For an
+   executable rule, run a working case, introduce a violation, check the
+   reason for refusal and restore the working case. For a judgment call,
+   compare real examples with the reviewer. For a shared contract, compare
+   Go, Rust and Python. Include a downstream application when the impact
+   appears there. Record which cases you actually tried.
+3. **Decide what needs to change.** Separate the rule, the implementation
+   and the way we measured it. Explain why the evidence supports keeping,
+   revising or retiring the rule, or what remains undecided. Follow the
+   [feedback process](#how-feedback-flows) for proposed spec changes.
+   Report conformance against the current rule while a proposal is open.
+4. **Verify and preserve the lesson.** Link the revision, command, result
+   and remaining gap. Make demonstrated regressions executable wherever
+   feasible. Keep known violations visible. Pair partial checks with the
+   review they need. Record who made each judgment, what they examined
+   and why. Leave pending reviews explicit. See [evidence statuses](acceptance/README.md#reading-the-evidence).
+5. **[Review the process](#review-the-process)** before closing, even when every check passed.
+
+For example, [OUT-004](README.md#follow-one-rule-from-spec-to-test) protects
+the accuracy of the audit log. Blocking the log exposed a competing need.
+People still need help to fix a broken configuration. That observation
+changed the scope of the rule. A stricter logging check alone would have
+made the experience worse.
+
+## Review the process
+
+Compare your prediction with what happened. Which step changed the decision?
+What could still slip through? Did we reject a valid solution, repeat work
+or spend time on a check that added no information?
+
+Close with a short note in the same record. Say what to **keep, simplify,
+remove or add** and why. Keeping the process unchanged is a valid outcome.
+
+If a change looks worthwhile, leave one experiment for the next relevant
+case. Say what improvement you expect and which protection must survive.
+Link it from the handoff so the next contributor can find it. At that
+iteration's close, use the result to adopt, revise or drop the change.
+One review per iteration is enough.
+
+For example, [ENF-005](acceptance/completeness.py) checks that the generator
+refuses an incomplete mapping. The check recognized a simulated
+refusal saying `unmapped requirements: CKSPEC-AGENT-001`. Changing only the
+wording to `missing requirement: CKSPEC-AGENT-001` left it inconclusive.
+The [rule](spec/02-enforcement.yaml) doesn't prescribe English wording.
+Keep the check for a specific cause. On the next diagnostic change, try
+both messages and an unrelated tool failure.
+A better check would recognize both refusals and give the tool failure no credit.
 
 ## How feedback flows
 
-Anyone — an implementation (`ckeletin-rust`, `ckeletin-go`), a downstream
-consumer (e.g. [muster](https://github.com/peiman/muster)), an agent, or a
-person — who hits friction with the spec reports it. Each report runs:
+Anyone can report a problem, including downstream users. Link a small
+reproduction and the decision in the [feedback register](feedback/register.json).
 
-```
-intake -> triage -> DECIDE -> implement -> verify
-                      |
-                      +-- UPDATE   the spec   (bump the version, regenerate, note it in CHANGELOG)
-                      +-- DISCUSS  with the reporter (clarify / push back, then re-triage)
-                      +-- REJECT   with a written reason (out of scope != silently ignored)
-```
-
-1. **Intake** — record the report in a feedback register: one entry of
+1. **Intake** — use the existing fields
    `{id, reporter, spec_rule, summary, status, decision, rationale}`.
 2. **Triage** — real gap, misunderstanding, or out of scope?
-3. **Decide** — `update` / `discuss` / `reject` (the branch above).
+3. **Decide** — choose `update`, `discuss` or `reject` and explain why.
 4. **Implement** (if `update`) — edit the spec YAML under `spec/`, bump
    `spec_version`, regenerate `spec/requirements.json` (`task generate:requirements`), and record the change in `CHANGELOG.md`.
 5. **Verify** the updated mappings and run the relevant consumer scenarios.
    Record the gap if a check cannot establish a requirement. Keep human
-   review separate even when every executable check passes.
+   review separate even when every executable check passes. Finish with
+   the [process review](#review-the-process).
 
 ## Enforcement
 
@@ -41,25 +89,15 @@ results separate. For a new observation, specify the revision, the check
 or review and any uncovered behavior. Add a negative test that removes or
 invalidates the evidence. See [family health](acceptance/README.md#qualification-and-family-health).
 
-A separate example of the feedback cycle (a shell `ci-check.sh`
-plus a `muster` setup) lives in the muster example:
-
-> https://github.com/peiman/muster/tree/main/examples/ckeletin-feedback
-
-For a living process-map and an honest, agent-drivable readiness view on top,
-install muster (the same example doubles as its definition):
+The optional [muster example](https://github.com/peiman/muster/tree/main/examples/ckeletin-feedback)
+shows how to read the same records from a shell check or a readiness view.
+People and agents use the same register.
 
 ```sh
-# OPTIONAL — muster is the live view, never a prerequisite for contributing.
-cargo install --git https://github.com/peiman/muster muster   # or: muster README -> Install
-muster readiness                          # text
-muster readiness --output json | jq .     # an agent reads the gaps and acts
+cargo install --git https://github.com/peiman/muster muster
+muster readiness
+muster readiness --output json | jq .
 ```
-
-An agent and a human follow the identical flow: the agent/human does the
-triage + decision + implementation; the register (and muster, if used) is the
-honest scoreboard that can't drift, because it reads the real sources on every
-read instead of trusting a stored copy.
 
 ## Writing a check
 

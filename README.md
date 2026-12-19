@@ -143,10 +143,10 @@ CKELETIN_PY_SOURCE=/path/to/ckeletin-py \
 
 ## Feedback cycle
 
-When an implementation exposes a problem, start with a small example that
-another language can reproduce. Follow the [contribution guide](CONTRIBUTING.md)
-to record the evidence, decide whether the rule should change and test the
-decision. A requirement needs at least two implementations to demonstrate
-that it can work.
+[Challenge the requirement](CONTRIBUTING.md#review-a-requirement) with
+a case that could change your mind. A requirement needs at least two
+implementations to demonstrate that it can work. Record what you learned
+and [review the process](CONTRIBUTING.md#review-the-process) while the
+evidence is fresh. Carry the next experiment into the next relevant case.
 
 [Manifesto](https://github.com/peiman/manifesto) · [Ckeletin principles](principles.md) · [Feedback register](feedback/register.json) · [Changelog](CHANGELOG.md)
