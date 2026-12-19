@@ -205,6 +205,33 @@
       "status": "done",
       "decision": "update",
       "rationale": "Remove the blanket assurance. Fixed depth does not prove ownership. Keep the MUST and partial verification, and test that the same violation is ignored in a foreign checkout and detected in owned sources."
+    },
+    {
+      "id": "FB-023",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-ENF-006",
+      "summary": "With checks still present, Go a4b3a61 and Rust d1a1dfe published ARCH-001 without violation proof. Python 7c13ca7 refused it. Cargo also compiled an executable with a forbidden direct domain dependency. The boundary test caught it, missed it with a weakened predicate and caught it again after restoration.",
+      "status": "discussing",
+      "decision": "discuss",
+      "rationale": "Keep the proof obligation. Try a negative control before accepting that a structural mechanism is infeasible to test. That question changed the Rust enforcement level to test. Removing the proof guard in disposable Go and Python copies also caused the expected test failures. Keep a single control per distinct mechanism until it stops distinguishing behaviors. Decide whether the written alternative should require an explicit infeasibility reason after reviewing a genuine structural guarantee."
+    },
+    {
+      "id": "FB-024",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-ENF-008",
+      "summary": "All three generators accepted an existing but unrelated test as the only violation test for ARCH-001. Go and Python accepted changelog tests. Rust accepted a CI runner test. Go also previously accepted missing paths and functions. The rule still refers to met while reports now publish declarations.",
+      "status": "discussing",
+      "decision": "discuss",
+      "rationale": "Keep resolution mandatory. Use acceptance/proof.py for missing paths and symbols. Report that observation as partial. Review relevance independently and leave human judgments explicit. A filename match would exclude shared tests and accept misleading names. Breaking a provider link while retaining its label passed the three native checks. The shared AGENT-003 observation now compares the target with the project guide. Consider clarifying the declaration wording in the next coordinated spec change."
+    },
+    {
+      "id": "FB-025",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-ARCH-007",
+      "summary": "A Python compatibility preview assumed a top-level app directory. A missing directory raised an exception. An entry could also load a dependency from another checkout through inherited PYTHONPATH. A named module under src can exercise the preview while leaving project files in place.",
+      "status": "discussing",
+      "decision": "discuss",
+      "rationale": "Keep designated layer boundaries. ARCH-007 does not prescribe a literal package name. Verify the selected entry location and permit a project-owned source directory for previews. This result concerns compatibility only. A complete named-package architecture check still needs evidence, including rejection of misplaced modules and forbidden imports. Revisit the rule if an otherwise valid boundary cannot be expressed."
     }
   ]
 }
