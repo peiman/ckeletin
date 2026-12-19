@@ -172,12 +172,19 @@ An unclassified path blocks the check and earns no credit.
 
 The [ENF-011 check](nested_checkouts.py) creates a Git repository, a linked
 worktree and an independent module inside a generated application. Each
-contains broken code. Go runs package checks and the formatter, Rust runs
-the scaffold guard through Cargo, and Python runs its check command. A
-project-owned violation must fail with its own diagnostic. Removing it must
-restore the clean result, with the nested sources unchanged. These cases
-give partial evidence for those tools and layouts. An unrelated tool error
-blocks the check and leaves the requirement unverified.
+contains broken code. Go runs package checks and the formatter. Rust
+runs both the scaffold guard and the package placement test. A loose
+Rust source in an owned member must still be detected beside an independent
+Cargo workspace. Python runs its check command and separately selects an
+owned package below a project manifest from the parent directory.
+
+The named Python trial checks the exact module inventory before interpreting
+the dependency result. An indirect public-to-private import in that package
+must produce the expected path. The same edit in an independent copy must
+have no effect. Removing the owned violation must restore the clean result,
+with the nested sources unchanged. These cases give partial evidence for
+the tested tools and layouts. An unrelated tool error blocks the check and
+leaves the requirement unverified.
 
 ### Framework update notice
 
@@ -484,7 +491,7 @@ and a forbidden dependency in separate trials.
 | --- | --- |
 | Go | Allow only `main.go` and `main_test.go` at root. Trace public paths into `internal/` in the dev graph. Plant a grouped raw-string import in a public package. |
 | Python | Allow only the entry and initializer directly under `app/`. Check static paths from public modules into logic, commands and the entry. Plant absolute and relative imports and a loose module. |
-| Rust | Check Cargo member paths and framework fixtures. The pin has no public crate. Add a temporary public crate and run the locked framework test before and after adding a renamed Windows-only domain dependency. |
+| Rust | Check Cargo member paths and framework fixtures. The pin has no public crate. Add a temporary public crate and run the locked framework test before, during and after adding a renamed Windows-only domain dependency. A separate checkout keeps the same dependency throughout. |
 
 A misplaced file or forbidden dependency in the original fails the rule.
 A missed control, tool failure or missing result leaves it unverified.

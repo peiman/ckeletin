@@ -383,8 +383,8 @@ def assess(lang, root, spec, lifecycle):
             "failed", "The generated project violated artifact ownership or gate applicability. "
             "See the job for the affected file or check.", url=lifecycle["url"])
     if lifecycle and lifecycle.get("nested") == "partial" and lifecycle.get("cases_confirmed") is True:
-        tools = {"go": "Package checks and formatting", "rust": "Cargo and the scaffold guard",
-                 "py": "The Python check command"}
+        tools = {"go": "Package checks and formatting", "rust": "Cargo, the scaffold guard and package placement",
+                 "py": "The Python check command and named package inspection"}
         observations["CKSPEC-ENF-011"] = finding(
             "partial", f"{tools[lang]} ignored a repository, linked worktree and independent project. "
             "An owned violation still failed. Other tools and layouts remain unverified.",

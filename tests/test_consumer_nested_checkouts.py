@@ -1,5 +1,6 @@
 """Only attribute confirmed checkout boundary violations to the implementation."""
 
+import json
 from subprocess import CompletedProcess
 
 import pytest
@@ -78,3 +79,24 @@ def test_nested_evidence_requires_the_current_attempt(tmp_path, lang):
         assert row["status"] == expected
         if expected != "unverified":
             assert row["url"].endswith("/job/29")
+
+
+def test_named_package_requires_inventory_and_exact_direction():
+    expected = ["toolbox.api", "toolbox.bridge", "toolbox.engine"]
+    inventory = ["toolbox", *expected]
+
+    def observe(code, modules, chain):
+        body = json.dumps({"modules": modules, "forbidden_chain": chain})
+        nested.observe_package(CompletedProcess([], code, body, ""), expected)
+
+    observe(1, inventory, expected)
+    for code, modules, chain in [
+        (0, inventory, None), (1, inventory[:-1], expected),
+        (1, inventory + ["toolbox.foreign"], expected), (1, inventory, list(reversed(expected))),
+    ]:
+        with pytest.raises(nested.Violation):
+            observe(code, modules, chain)
+    for code, message in [(2, '{"error": "parse failure"}'), (-9, ""), (1, "build failed")]:
+        with pytest.raises(AssertionError) as error:
+            nested.observe_package(CompletedProcess([], code, message, ""), expected)
+        assert not isinstance(error.value, nested.Violation)
