@@ -250,6 +250,15 @@
       "status": "rejected",
       "decision": "reject",
       "rationale": "Keep the choice of build or invocation with the implementation. A named Python package can check a candidate service with selected working files. Requiring a whole checkout would include unrelated files and still would not ensure the command uses the service. In acceptance/updater.py challenge the working consumer independently of the broken candidate. The extra control distinguishes two false passes. Keep runtime service and input selection variations in the Python tests to limit repeat builds. Revisit the rule if an implementation can consistently ignore the working application and still satisfy the published contract."
+    },
+    {
+      "id": "FB-028",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-ENF-011",
+      "summary": "Does a nested project manifest always settle ownership? The default Python walk at ff6c631 skipped a package beneath a project manifest. The Rust placement test at c75c102 reported loose source in an independent Cargo workspace even though the scaffold guard skipped it. Go at 1d912e7 distinguished a private import in the owned package from one under a nested module.",
+      "status": "rejected",
+      "decision": "reject",
+      "rationale": "Reject a universal manifest rule. Keep the published boundary and let projects identify owned code explicitly. The Rust placement check now recognizes independent workspaces and vendor markers. A Python developer can select one package for a static dependency check while the default walk stays bounded. These trials extend FB-025 without establishing a complete layer map. Checking the inventory separately exposed a false pass that a clean dependency result alone would miss. Keep both controls in acceptance/nested_checkouts.py and vary the individual directory markers in local tests. Reassess the rule if an intended boundary cannot be expressed without including independent code."
     }
   ]
 }

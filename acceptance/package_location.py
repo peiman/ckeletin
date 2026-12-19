@@ -9,7 +9,7 @@ import tomllib
 import pytest
 
 from .consumer import python_cli
-from .consumer.project import replace, run, unpack
+from .consumer.project import git, replace, run, unpack
 from .infrastructure import go_reader, injected, path_to, python_reader, validate_layers
 
 # Scan the archive before installing dependencies or compiling any target.
@@ -179,16 +179,26 @@ def rust(source):
                 injected(crate / "src/lib.rs", "pub struct Probe;\n"):
             args = (binary, "public_dependencies_are_exactly_the_allowlist_and_do_not_reach_private_layers",
                     "--exact", "--nocapture")
-            clean = run(source, *args)
-            if "1 passed" not in clean.stdout or "SKIP" in clean.stderr:
-                raise ValueError("Temporary public crate was not checked")
-            print("ARCH-007 rust original has no public crate, temporary public crate passed")
             dependency = "\n[target.'cfg(windows)'.dependencies]\n" + (
                 'peer = {package="domain", path="../domain"}\n')
-            with injected(manifest, dependency):
-                assert_native(run(source, *args, check=False), "archpublic/Cargo.toml",
-                              "depends on private layer", '"domain"')
-                print("ARCH-007 rust private detected")
+            with tempfile.TemporaryDirectory(dir=crate.parent) as tmp:
+                sibling = Path(tmp)
+                git(sibling, "init", "-b", "main")
+                (sibling / "src").mkdir()
+                (sibling / "src/lib.rs").touch()
+                copy = sibling / "Cargo.toml"
+                bad = manifest.read_text() + dependency
+                copy.write_text(bad)
+                for broken in (False, True, False):
+                    with injected(manifest, dependency if broken else ""):
+                        result = run(source, *args, check=False)
+                        if broken:
+                            assert_native(result, "archpublic/Cargo.toml",
+                                          "depends on private layer", '"domain"')
+                        elif result.returncode or "1 passed" not in result.stdout or "SKIP" in result.stderr:
+                            raise ValueError(f"Temporary public crate did not pass: {result}")
+                    assert copy.read_text() == bad
+                print("ARCH-007 rust private detected and restored with foreign copy present")
     finally:
         config.write_bytes(original)
         (crate / "src").rmdir()
