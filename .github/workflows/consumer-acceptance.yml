@@ -255,6 +255,9 @@ jobs:
       - name: Record TEST-003 partial evidence
         if: steps.injection.outputs.test003 == 'partial'
         run: echo "The JSON writer and the native mock dependency check passed their controls."
+      - name: Record TEST-003 local policy finding
+        if: failure() && steps.injection.outputs.test003 == 'policy'
+        run: echo "The pinned source triggered the native mock gate. Review its use under TEST-003."
       - name: Check four-layer architecture
         id: layers
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"

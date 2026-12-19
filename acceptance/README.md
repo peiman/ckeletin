@@ -316,14 +316,36 @@ boundary test provide partial evidence.
 Run `task test:consumers -- -k dependency_injection` for [TEST-003](../spec/03-testing.yaml).
 Each probe calls the pinned JSON renderer with a recording writer, a writer
 that fails and a second recording writer. It checks both envelopes, the
-failure and recovery. A temporary edit that discards the output must trigger
-the specific missing-writer diagnostic. A build failure cannot satisfy it.
+failure and recovery. A temporary edit that discards output must trigger
+the specific missing-writer diagnostic. The same probe must pass again
+after restoration. A build failure cannot satisfy the control.
 
-The native checks must accept the pinned source and catch a planted mockery
-import in Go, a locked mockall package in Rust or an aliased unittest.mock
-import in Python. These are local policies. The spec leaves the choice of
-tools to each implementation. Evidence stays **partial** because other
-external dependencies and the suitability of test doubles need review.
+The native gates enforce stricter local policies than the family **SHOULD**.
+
+| Implementation | Signal | Planted control |
+| --- | --- | --- |
+| Go | Selected imports in `_test.go` files | Aliased mockery import |
+| Rust | Selected package names anywhere in `Cargo.lock` | Locked mockall package |
+| Python | Selected absolute imports under `tests/` | Aliased unittest.mock import beside a relative import |
+
+A clean pin and a detected control earn **partial** evidence together with
+the writer probe. When the pin itself triggers the local policy, the job
+still stops. Family health links the finding and leaves TEST-003
+**unverified** for review. A broken tool or missed control earns no credit
+and cannot establish a policy finding. A comment grants no exemption.
+
+For review, identify the dependency and the failure a user would notice.
+Show that the test fails when that behavior breaks and passes after repair.
+Could a simple injected fake cover the same case? For a proposed exception,
+record the exact revision and test, the trade-off, reviewer and decision.
+Check whether a dependency is actually used, especially for transitive
+packages. The project still decides whether to change its own gate.
+
+In the [FB-029 trial](../feedback/register.json), a hand-written sink
+returned success without observing any output. A permissive mock missed
+the same defect. A mock expecting a device error and the hand-written
+[writer probes](writers/) both detected it. Keep the simpler probe here.
+Other dependency boundaries and the suitability of exceptions remain open.
 
 ### Four-layer architecture
 

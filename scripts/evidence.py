@@ -448,10 +448,17 @@ def assess(lang, root, spec, lifecycle):
             "partial", "The demo listed nested commands. Flag and command completeness still need review.",
             url=lifecycle["url"])
     if lifecycle and lifecycle["status"] == "success" and lifecycle.get("injection_confirmed") is True:
+        scope = {"go": "imports in _test.go files", "rust": "package names in Cargo.lock",
+                 "py": "imports under tests/"}[lang]
         observations["CKSPEC-TEST-003"] = finding(
-            "partial", "The JSON renderer used two supplied writers and surfaced a write failure between them. "
-            "The probe caught a bypass and the native check detected a planted mock dependency. "
-            "Other external dependencies and the design of test doubles still need review.",
+            "partial", "The JSON writer probe caught discarded output and recovered after restoration. "
+            f"The local policy detected a planted dependency among {scope}. "
+            "Other boundaries and the reasons for any exceptions need review.",
+            url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("mock_policy_finding") is True:
+        observations["CKSPEC-TEST-003"] = finding(
+            "unverified", "The writer probe passed. The pinned source triggered the local policy on mocks. "
+            "Whether that use is justified under the family SHOULD needs review.",
             url=lifecycle["url"])
     if lifecycle and lifecycle["status"] == "success" and lifecycle.get("boundary_confirmed") is True:
         boundary = "Rejected 849/1000 and accepted 850/1000 statements. "

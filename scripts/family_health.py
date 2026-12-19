@@ -118,7 +118,11 @@ def outcome(jobs, name, run, attempt):
             "features": marked_observation("Check business dependencies", "ARCH-004", "partial"),
             "layers_confirmed": confirmed("Check four-layer architecture") and confirmed("Record ARCH-001 verification"),
             "injection_confirmed": (confirmed("Check dependency injection")
-                                    and confirmed("Record TEST-003 partial evidence")),
+                                    and confirmed("Record TEST-003 partial evidence")
+                                    and confirmed("Record TEST-003 local policy finding", "skipped")),
+            "mock_policy_finding": (state == "failure" and confirmed("Check dependency injection", "failure")
+                                    and confirmed("Record TEST-003 partial evidence", "skipped")
+                                    and confirmed("Record TEST-003 local policy finding")),
             "entry_confirmed": confirmed("Check entry bootstrap") and confirmed("Record ARCH-006 partial evidence"),
             "locations": marked_observation("Check package locations", "ARCH-007"),
             "directed": scoped_observation("Check directed dependencies", "ARCH-002"),
