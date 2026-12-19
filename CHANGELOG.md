@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- [TEST-003](acceptance/injection.py) now repeats the writer probe after restoration. Family health distinguishes a finding under a local mock policy from a judgment about the family recommendation.
+
 - [ENF-011](acceptance/nested_checkouts.py) now checks whether Rust package placement ignores independent workspaces and whether Python can inspect a selected package from a parent directory. [ARCH-007](acceptance/package_location.py) keeps a separate copy of the forbidden Rust dependency present during the test.
 
 - [UPD-002](acceptance/updater.py) now checks whether a compatibility preview sees an uncommitted application edit. The existing broken candidate check still runs separately.
