@@ -443,6 +443,9 @@ requirements:
     - framework/update.py::perform
     violation_tests:
     - tests/test_update_flow.py::UpdateFlowTest.test_dry_run_shows_a_difference
+    - tests/test_update_flow.py::UpdateFlowTest.test_named_consumer_runs_against_preview_and_keeps_source
+    - tests/test_update_flow.py::UpdateFlowTest.test_preview_uses_only_declared_inputs_from_working_copy
+    - tests/test_update_flow.py::UpdateFlowTest.test_preview_refuses_invalid_inputs_before_running_consumer
   CKSPEC-UPD-003:
     status: declared
     evidence: framework/notice.py::Notice.as_dict and framework/update.py::UpdateResult.as_dict
