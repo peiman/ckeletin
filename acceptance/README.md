@@ -212,8 +212,17 @@ The upstream default branch is `stable`. Its tag `v8.7.6` selects framework
 
 The test compares the installed tree and reported versions, checks that
 dry runs show local edits, and verifies that explicit discard can remove a
-committed edit while uncommitted work remains protected. A broken default
-candidate must produce its own diagnostic during the compatibility check.
+committed edit while uncommitted work remains protected.
+
+With a healthy candidate, the test changes only the application's working
+copy. Go and Rust receive a compile error. Python raises an error when the
+preview invokes the catalog, leaving the updater itself runnable. The
+preview must identify the planted consumer error. After restoring the
+application, the same candidate must install. A separate broken default
+candidate must produce its own diagnostic. This distinguishes a preview
+that ignores local edits from one that ignores the candidate. A tool
+failure unrelated to either defect gives no credit.
+
 The check compares project files, index and HEAD before and after each
 preview or refusal. Verification also requires the lifecycle cases in
 the same workflow attempt, including the intervening edit described above.

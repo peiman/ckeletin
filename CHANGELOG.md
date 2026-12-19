@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- [UPD-002](acceptance/updater.py) now checks whether a compatibility preview sees an uncommitted application edit. The existing broken candidate check still runs separately.
+
 - [AGENT-003](acceptance/provider_guides.py) now exercises the native checks and reads Markdown reference links. A correct pointer no longer hides a broken one in the same file.
 
 - [AGENT-003](scripts/evidence.py) checks direct provider links to the project guide. A working pointer gives partial evidence pending review of the content.
