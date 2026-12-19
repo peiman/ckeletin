@@ -85,12 +85,23 @@ replay case. A skipped case or an unrelated successful job cannot verify
 
 Use `task test:consumers -- -k test_publication` for all three languages or
 `python -m acceptance.publication go` for one (`python` and `rust` also work).
-For AGENT-003 the [source check](../scripts/evidence.py) looks for direct
-local links or imports of the root project guide in CLAUDE.md, GEMINI.md,
-.cursorrules and .github/copilot-instructions.md. A label that points at a
-retired guide cannot establish a working link. No provider files or a plain
-text mention leaves the result unverified. A working reference gives partial
-evidence. Review provider guidance and duplicated project knowledge separately.
+For AGENT-003 the [source check](../scripts/evidence.py) reads Markdown
+links, including reference definitions, and standalone imports in
+`CLAUDE.md`, `GEMINI.md`, `.cursorrules` and `.github/copilot-instructions.md`.
+It resolves local destinations relative to each guide. A working import
+cannot hide a second link labelled `AGENTS.md` that points at a retired
+file. Examples in code blocks and HTML comments earn no credit. No known
+provider files, a plain mention alone or an unsupported citation leaves
+the result unverified. Only the file destination is checked. Review the
+instructions, provider guidance and possible duplication separately.
+
+The [native trial](provider_guides.py) copies each pinned implementation
+and runs its own guard against the original guide, a Markdown reference,
+a wrong destination, a mixed pair of good and bad pointers and the
+restored original. It requires the intended check to run and a refusal
+to identify the damaged guide. This guards against regressions in the
+local checks. The independent family observation remains partial even
+when every control passes.
 
 The [ENF-010 check](publication.py) removes the published JSON in a clean
 copy of each pin. The native generator must reproduce its exact bytes,
