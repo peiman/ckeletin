@@ -241,6 +241,15 @@
       "status": "rejected",
       "decision": "reject",
       "rationale": "Keep the requirement independent of citation syntax. A Markdown reference reaches the same file as a direct link. Restricting authors to one form would reject a valid solution. The extra counterexample changed both the local guards and the family observation. Keep the mixed case and one alternative in acceptance/provider_guides.py. Leave syntax variations to unit tests to avoid repeating costly builds. The source check cannot judge provider-specific advice or duplication. Retain partial status pending content review."
+    },
+    {
+      "id": "FB-027",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-UPD-002",
+      "summary": "A compatibility preview can detect a broken framework but still check a stale copy of the application. A command that only reads application data can also pass when a framework service fails at runtime. Should compatibility require copying the entire project or running every test?",
+      "status": "rejected",
+      "decision": "reject",
+      "rationale": "Keep the choice of build or invocation with the implementation. A named Python package can check a candidate service with selected working files. Requiring a whole checkout would include unrelated files and still would not ensure the command uses the service. In acceptance/updater.py challenge the working consumer independently of the broken candidate. The extra control distinguishes two false passes. Keep runtime service and input selection variations in the Python tests to limit repeat builds. Revisit the rule if an implementation can consistently ignore the working application and still satisfy the published contract."
     }
   ]
 }

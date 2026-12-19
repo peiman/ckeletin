@@ -80,3 +80,34 @@ def test_update_evidence_needs_both_controls_on_this_attempt(tmp_path, lang):
         assert row["status"] == expected
         if expected != "unverified":
             assert row["url"].endswith("/job/29")
+
+
+@pytest.mark.parametrize("language,path", [
+    ("go", "main.go"), ("rust", "crates/cli/src/main.rs"), ("python", "app/__main__.py"),
+])
+@pytest.mark.parametrize("code,diagnostic", [
+    (0, "consumerPreviewProbe"), (1, "build failed"), (-9, "consumerPreviewProbe"),
+    (1, "consumerPreviewProbe"),
+])
+def test_preview_needs_evidence_from_working_copy(tmp_path, monkeypatch, language, path, code, diagnostic):
+    entry = tmp_path / path
+    entry.parent.mkdir(parents=True, exist_ok=True)
+    entry.write_bytes(b"original\r\n")
+    monkeypatch.setattr(updater, "snapshot", lambda project: entry.read_bytes())
+
+    def assert_same(project, before):
+        assert before == entry.read_bytes() and b"consumerPreviewProbe" in before
+
+    def preview(project, upstream, mode, ref):
+        assert mode == "preview" and ref is None
+        assert b"consumerPreviewProbe" in entry.read_bytes()
+        return CompletedProcess([], code, "", diagnostic)
+
+    monkeypatch.setattr(updater, "preserve", assert_same)
+    monkeypatch.setattr(updater.ADAPTERS[language], "update", preview)
+    if code == 1 and diagnostic == "consumerPreviewProbe":
+        updater.challenge_consumer(language, tmp_path, None)
+    else:
+        with pytest.raises(AssertionError):
+            updater.challenge_consumer(language, tmp_path, None)
+    assert entry.read_bytes() == b"original\r\n"

@@ -20,14 +20,38 @@ implementations. Each language chooses its own libraries and build tools.
 
 ## Implementations
 
-Start with the scaffold for your language. The declaration files show where
-each project says it enforces a requirement.
+For a new CLI, start with the scaffold for your language. The declaration
+files show where each project says it enforces a requirement.
 
 | Language | Build a CLI | Inspect the declarations |
 | --- | --- | --- |
 | Go | [ckeletin-go](https://github.com/peiman/ckeletin-go) | [Go mapping](conformance/ckeletin-go.yaml) |
 | Rust | [ckeletin-rust](https://github.com/peiman/ckeletin-rust) | [Rust mapping](conformance/ckeletin-rust.yaml) |
 | Python | [ckeletin-py](https://github.com/peiman/ckeletin-py) | [Python mapping](conformance/ckeletin-py.yaml) |
+
+### Trying Ckeletin in an existing project
+
+Start with one command that matters to users. Record its output, exit
+status and side effects before changing it. Keep the existing package
+and public imports in place during the trial.
+
+- **Trying a single capability?** Use the existing command registration.
+  For example, render a JSON catalog from the parser the CLI already uses.
+  Check a required argument and an error, then compare the old and new
+  command surfaces. Report which behavior you exercised.
+- **Trying framework updates?** In a disposable copy, run a command that
+  uses the proposed framework. Change an application input without
+  committing it. Then restore it and break a framework service the command
+  uses. Require the preview to identify each defect separately. Restore
+  both and require success. Check that project files and staged changes
+  survived every preview.
+
+The [shared updater trial](acceptance/README.md#framework-updates) tests
+generated applications. An existing project's layout, dependencies and
+release process need their own evidence. A passing command covers only
+the behavior it exercises. A derived project's reference check can also
+exit successfully while explicitly verifying nothing. Neither result
+establishes conformance for the project.
 
 ## Requirements
 

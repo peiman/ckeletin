@@ -40,6 +40,30 @@ def report(result, adapter, before, after, discarded):
         raise Violation(f"Expected {before} -> {after}, discarded={discarded}. Got {data}")
 
 
+def challenge_consumer(language, project, upstream):
+    """Only the current working tree contains this defect. HEAD and the index are clean."""
+    path, edit = {
+        "go": ("main.go", "\nvar _ = consumerPreviewProbe\n"),
+        "rust": ("crates/cli/src/main.rs", '\ncompile_error!("consumerPreviewProbe");\n'),
+        "python": ("app/__main__.py", 'import sys\nif "catalog" in sys.argv:\n    raise SystemExit("consumerPreviewProbe")\n'),
+    }[language]
+    entry = project / path
+    original = entry.read_bytes()
+    try:
+        # The Python entry also launches the updater. Fail only the preview invocation.
+        change = edit.encode()
+        entry.write_bytes(change + original if language == "python" else original + change)
+        before = snapshot(project)
+        result = ADAPTERS[language].update(project, upstream, "preview", ref=None)
+        preserve(project, before)
+        check_result(result, False)
+        if result.returncode < 0 or "consumerPreviewProbe" not in result.stdout + result.stderr:
+            raise AssertionError("Compatibility failure did not identify the consumer edit")
+        print("UPD-002", language, "working consumer edit detected and preserved", flush=True)
+    finally:
+        entry.write_bytes(original)
+
+
 def exercise(language, work):
     adapter = ADAPTERS[language]
     project, upstream = initialize(work, "py" if language == "python" else language, adapter, "next")
@@ -117,6 +141,7 @@ def exercise(language, work):
             raise Violation("Dry run selected the wrong version")
     elif stable.name not in dry.stdout:
         raise Violation("Dry run did not show the default branch addition")
+    challenge_consumer(language, project, upstream)
     apply("0.9.2")
     if stable.read_text() != "stable\n":
         raise Violation("Missing default branch contents")
