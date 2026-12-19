@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- [AGENT-003](acceptance/provider_guides.py) now exercises the native checks and reads Markdown reference links. A correct pointer no longer hides a broken one in the same file.
+
 - [AGENT-003](scripts/evidence.py) checks direct provider links to the project guide. A working pointer gives partial evidence pending review of the content.
 
 - [ENF-006 and ENF-008](acceptance/proof.py) exercise native report generators with missing proof and dangling violation tests. Family health distinguishes these controls from review of each test's relevance.

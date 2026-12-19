@@ -33,13 +33,14 @@ requirements:
       so a provider instruction sharing that line is not caught.
   CKSPEC-AGENT-003:
     status: declared
-    evidence: CLAUDE.md points at AGENTS.md and does not restate the rules. framework/checks/agents.py::find_agent_violations
-      checks the reference.
+    evidence: framework/checks/agents.py::find_agent_violations checks provider guide links
+      and imports against the root AGENTS.md.
     enforcement_level: script
     tests:
     - framework/checks/agents.py::find_agent_violations
     violation_tests:
     - tests/test_docs.py::DocsTest.test_provider_file_must_reference_the_guide
+    - tests/test_docs.py::DocsTest.test_broken_provider_pointers
   CKSPEC-AGENT-004:
     status: declared
     evidence: AGENTS.md has purpose, directory, commands, conventions, and troubleshooting.
