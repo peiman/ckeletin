@@ -406,7 +406,8 @@ def assess(lang, root, spec, lifecycle):
         observations["CKSPEC-UPD-002"] = finding(
             "verified", "The updater protected local differences and application files, reported the "
             "framework versions and followed an explicit tag and a non-main default branch. Dry runs "
-            "and compatibility checks preserved the project.", url=lifecycle["url"])
+            "and compatibility checks preserved the project. A consumer gate rejected the candidate "
+            "and passed after the working policy changed.", url=lifecycle["url"])
     elif lifecycle and lifecycle.get("updater") == "failed":
         observations["CKSPEC-UPD-002"] = finding(
             "failed", "Observed a framework update, preservation or reporting violation.",

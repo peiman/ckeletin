@@ -230,6 +230,23 @@ candidate must produce its own diagnostic. This distinguishes a preview
 that ignores local edits from one that ignores the candidate. A tool
 failure unrelated to either defect gives no credit.
 
+A separate control uses a candidate that builds. A project rule reads a
+file found only in that candidate and refuses it using a diagnostic found
+only in the current working policy. Changing just the policy must make the
+same preview pass.
+
+| Language | Consumer gate in the fixture |
+| --- | --- |
+| Go | The application's Taskfile selects a task with `PREVIEW_TASK`. |
+| Rust | The application's `just check` recipe runs the policy in the copy. |
+| Python | An additional module in `compatibility.gates` reads a selected project input. |
+
+The Python implementation also tests a gate with inputs beside a nested
+project. Go and Python exercise refusal before replacement in native tests.
+The shared result covers the selected gate in preview. An unselected rule
+can still fail after installation. These fixtures leave the choice of
+commands, inputs and project layout to each implementation.
+
 The check compares project files, index and HEAD before and after each
 preview or refusal. Verification also requires the lifecycle cases in
 the same workflow attempt, including the intervening edit described above.

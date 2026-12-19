@@ -441,7 +441,8 @@ requirements:
   CKSPEC-UPD-002:
     status: declared
     evidence: framework/update.py::perform replaces framework/ only. It reports the version
-      before and after, stops on a local difference, and can dry-run or restore.
+      before and after, stops on a local difference, and runs configured consumer gates on
+      a disposable candidate before replacement.
     enforcement_level: test
     tests:
     - framework/update.py::perform
@@ -450,6 +451,8 @@ requirements:
     - tests/test_update_flow.py::UpdateFlowTest.test_named_consumer_runs_against_preview_and_keeps_source
     - tests/test_update_flow.py::UpdateFlowTest.test_preview_uses_only_declared_inputs_from_working_copy
     - tests/test_update_flow.py::UpdateFlowTest.test_preview_refuses_invalid_inputs_before_running_consumer
+    - tests/test_update_flow.py::UpdateFlowTest.test_repository_gate_blocks_preview_and_replacement
+    - tests/test_update_flow.py::UpdateFlowTest.test_repository_inputs_are_bounded_by_the_checkout
   CKSPEC-UPD-003:
     status: declared
     evidence: framework/notice.py::Notice.as_dict and framework/update.py::UpdateResult.as_dict

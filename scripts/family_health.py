@@ -110,7 +110,7 @@ def outcome(jobs, name, run, attempt):
             "nested": marked_observation("Check nested checkout boundaries", "ENF-011", "partial"),
             "update_notice": marked_observation("Check framework update notice", "UPD-001"),
             "update_status": marked_observation("Check machine-readable update status", "UPD-003"),
-            "updater": marked_observation("Check framework update contract", "UPD-002"),
+            "updater": marked_observation("Check framework update contract and consumer gate", "UPD-002"),
             "defaults": marked_observation("Check project defaults", "UPD-004"),
             "business": marked_observation("Check business output isolation", "OUT-005"),
             "identity": observation("Check generated build identity", "Record OUT-006 violation"),
