@@ -7,7 +7,7 @@
 
 implementation: ckeletin-rust
 spec_version: 0.17.1
-report_date: '2026-12-18'
+report_date: '2026-12-19'
 scope: declarations
 spec_sha256: 30b66e15fb2ca6f5c7c32b938be1d1babd6541268ef5eb780da653ab7acb7956
 requirements:
@@ -85,10 +85,12 @@ requirements:
     status: declared
     evidence: The application separates the cli executable, commands library, domain and infrastructure.
       The framework supplies the runtime and a command-layer catalog adapter.
-    enforcement_level: compile-time
+    enforcement_level: test
     tests:
     - cargo check --workspace
     - cargo test --locked -p cli --test entry_boundary
+    violation_tests:
+    - crates/cli/tests/entry_boundary.rs::rejects_direct_domain_dependency
     violation_evidence: crates/cli/tests/entry_boundary.rs checks that the executable depends
       only on commands in production. The trybuild tests reject forbidden domain and infrastructure
       imports.
@@ -255,17 +257,14 @@ requirements:
       prove both completeness directions; conform exits non-zero (CI conform job).
   CKSPEC-ENF-006:
     status: declared
-    evidence: 7 trybuild violation tests back the compile-time claims. `just conform` verifies
-      each declared violation_test file exists and emits an ENF-007 feedback signal for any
-      above-honor-system claim lacking a violation test or violation_evidence. Dangling anchor
-      validation also verifies that evidence file paths and symbol names cited in the mapping
-      actually exist.
+    evidence: Both report generation and the gate require a violation test or written evidence
+      for every enforcement claim above honor-system. A passing command alone cannot supply
+      proof.
     enforcement_level: script
     tests:
     - cargo test --workspace
-    violation_evidence: Unit tests lacks_proof_* and dangling_anchor_* in .ckeletin/conform/src/main.rs
-      prove the proof-detection logic flags above-honor-system claims lacking a violation
-      test or evidence, and that dangling file anchors are caught.
+    violation_tests:
+    - .ckeletin/conform/src/main.rs::lacks_proof_rejects_blank_tests_and_blank_analysis
   CKSPEC-ENF-007:
     status: declared
     evidence: The published report and just conform flag missing checks, prompt review below
@@ -277,14 +276,13 @@ requirements:
     - .ckeletin/conform/src/main.rs
   CKSPEC-ENF-008:
     status: declared
-    evidence: '`just conform` FAILS (exit non-zero) on any `met` requirement that has neither
-      an automated check / violation test NOR written violation_evidence — an unanchored `met`
-      cannot pass the gate.'
+    evidence: Both report generation and the gate reject unanchored declarations and dangling
+      evidence. Rust function anchors must name a function defined in the file.
     enforcement_level: script
     tests:
     - cargo test -p ckeletin-conform
-    violation_evidence: Unit tests anchored_met_passes / unanchored_met_is_rejected in .ckeletin/conform/src/main.rs
-      prove an unanchored `met` is flagged; the anchoring gate runs in the CI conform job.
+    violation_tests:
+    - .ckeletin/conform/src/main.rs::dangling_anchor_rejects_comments_prefixes_and_directories
   CKSPEC-ENF-009:
     status: declared
     evidence: The publish job in .github/workflows/release.yml needs conform. A reference
