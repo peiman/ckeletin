@@ -85,6 +85,13 @@ replay case. A skipped case or an unrelated successful job cannot verify
 
 Use `task test:consumers -- -k test_publication` for all three languages or
 `python -m acceptance.publication go` for one (`python` and `rust` also work).
+For AGENT-003 the [source check](../scripts/evidence.py) looks for direct
+local links or imports of the root project guide in CLAUDE.md, GEMINI.md,
+.cursorrules and .github/copilot-instructions.md. A label that points at a
+retired guide cannot establish a working link. No provider files or a plain
+text mention leaves the result unverified. A working reference gives partial
+evidence. Review provider guidance and duplicated project knowledge separately.
+
 The [ENF-010 check](publication.py) removes the published JSON in a clean
 copy of each pin. The native generator must reproduce its exact bytes,
 project a change to one mapping's evidence, and reproduce the original
@@ -109,6 +116,16 @@ without changing the count, then removes two requirements with no previous
 report on disk. Refusals must identify the missing IDs and leave the output
 untouched. Restoring the mapping must reproduce the clean result. A setup
 error or unrelated failure earns no additional credit.
+
+The [ENF-006 and ENF-008 checks](proof.py) keep the checks on ARCH-001
+and remove violation proof, substitute whitespace, name a missing file,
+then name a missing symbol in a real file. Each refusal must identify the
+claim and the defect, preserve published files and allow clean regeneration.
+The probes run independently. A passing control earns partial evidence.
+A named test can still exercise the wrong behavior. Where feasible, plant
+a violation, weaken the guard and restore it to check that the test
+distinguishes all three states. For written evidence, inspect the cited
+artifact and document why a negative test is infeasible.
 
 The [ENF-009 check](release_gate.py) reads the release workflows at the
 pins and checks that publication requires a successful conformance job.

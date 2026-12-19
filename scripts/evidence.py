@@ -96,8 +96,37 @@ def changelog(root, lang):
     return results
 
 
+def provider_guides(root):
+    """Observe direct local pointers in known provider files. Other syntax needs review."""
+    guide = root / "AGENTS.md"
+    seen = []
+    uncertain = []
+    for name in ("CLAUDE.md", "GEMINI.md", ".cursorrules", ".github/copilot-instructions.md"):
+        path = root / name
+        if not path.is_file():
+            continue
+        seen.append(name)
+        if not guide.is_file() or not guide.read_bytes().strip():
+            return finding("failed", "Provider guide has no usable project guide.", path=name)
+        text = path.read_text(encoding="utf-8")
+        links = re.findall(r"\[([^\]\n]*)\]\(([^()\s]+)\)", text)
+        targets = [target for label, target in links if "AGENTS.md" in label or "AGENTS.md" in target]
+        targets.extend(re.findall(r"^\s*@([^\s]*AGENTS\.md)\s*$", text, re.M))
+        if not targets and "AGENTS.md" in text:
+            uncertain.append(name)
+            continue
+        expected = "AGENTS.md" if path.parent == root else "../AGENTS.md"
+        if not any(target.partition("#")[0].removeprefix("./") == expected for target in targets):
+            return finding("failed", "Provider guide has no working pointer to AGENTS.md.", path=name)
+    if uncertain or not seen:
+        return finding("unverified", "No recognizable provider pointer or unsupported reference syntax.")
+    return finding("partial", "Found project guide pointers in " + ", ".join(seen) +
+                   ". Provider guidance and duplication need review.", path=seen[0])
+
+
 def assess(lang, root, spec, lifecycle):
     observations = changelog(root, lang)
+    observations["CKSPEC-AGENT-003"] = provider_guides(root)
     guide = root / "AGENTS.md"
     if guide.is_file() and guide.read_text(encoding="utf-8").strip():
         observations["CKSPEC-AGENT-001"] = finding(
@@ -111,6 +140,22 @@ def assess(lang, root, spec, lifecycle):
         "010": "Validated publication and totals. Reproduction from the native mapping is untested here.",
     }.items():
         observations["CKSPEC-ENF-" + suffix] = finding("partial", reason, path="conformance-report.json")
+    if lifecycle and lifecycle.get("proof") == "partial" and lifecycle.get("cases_confirmed") is True:
+        observations["CKSPEC-ENF-006"] = finding(
+            "partial", "The generator refused missing or blank violation proof and preserved output. "
+            "Effectiveness of individual guards still needs evidence.", url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("proof") == "failed":
+        observations["CKSPEC-ENF-006"] = finding(
+            "failed", "The generator accepted missing or blank violation proof or failed to preserve output.",
+            url=lifecycle["url"])
+    if lifecycle and lifecycle.get("anchors") == "partial" and lifecycle.get("cases_confirmed") is True:
+        observations["CKSPEC-ENF-008"] = finding(
+            "partial", "The generator refused missing files or symbols in violation tests and preserved output. "
+            "Check relevance and written explanations still need review.", url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("anchors") == "failed":
+        observations["CKSPEC-ENF-008"] = finding(
+            "failed", "The generator accepted missing files or symbols in violation tests or failed to preserve output.",
+            url=lifecycle["url"])
     if lifecycle and lifecycle.get("completeness") == "verified" and lifecycle.get("cases_confirmed") is True:
         observations["CKSPEC-ENF-005"] = finding(
             "verified", "The generator covered the target manifest and refused missing IDs, including a "

@@ -4,7 +4,7 @@ from subprocess import CompletedProcess
 
 import pytest
 
-from acceptance import completeness, publication
+from acceptance import completeness, proof, publication
 from scripts import family_health as health
 
 
@@ -23,7 +23,8 @@ def test_a_failure_alone_does_not_prove_detection():
             completeness.refused(refusal, ids, previous, changed)
 
 
-@pytest.mark.parametrize("probe,key", [(completeness, "enf005"), (publication, "enf010")])
+@pytest.mark.parametrize("probe,key", [(completeness, "enf005"), (publication, "enf010"),
+                                      (proof, "enf006"), (proof, "enf008")])
 @pytest.mark.parametrize("violation", [False, True])
 def test_only_observed_violations_mark_failure(tmp_path, monkeypatch, probe, key, violation):
     error = probe.Violation("wrong result") if violation else RuntimeError("setup failed")
@@ -35,7 +36,10 @@ def test_only_observed_violations_mark_failure(tmp_path, monkeypatch, probe, key
     monkeypatch.setenv("GITHUB_OUTPUT", str(path))
     monkeypatch.setattr(probe, "exercise", fail)
     with pytest.raises(type(error)):
-        probe.check("go", tmp_path)
+        if probe is proof:
+            probe.check("go", "ENF-" + key[-3:], tmp_path)
+        else:
+            probe.check("go", tmp_path)
     if violation:
         assert path.read_text() == f"{key}=failed\n"
     else:
@@ -43,6 +47,8 @@ def test_only_observed_violations_mark_failure(tmp_path, monkeypatch, probe, key
 
 
 @pytest.mark.parametrize("rule,step", [("ENF-005", "Check generator completeness"),
+                                       ("ENF-006", "Check violation proof"),
+                                       ("ENF-008", "Check dangling anchors"),
                                        ("ENF-010", "Check published reports")])
 @pytest.mark.parametrize("lang", ["go", "py", "rust"])
 def test_generator_evidence_requires_the_current_attempt(tmp_path, lang, rule, step):
@@ -51,14 +57,16 @@ def test_generator_evidence_requires_the_current_attempt(tmp_path, lang, rule, s
     job = {"name": name, "id": 29, "run_id": 71, "run_attempt": 2, "status": "completed"}
     case = {"name": "Confirm lifecycle and released updater cases", "conclusion": "success"}
     check = {"name": step, "conclusion": "success"}
-    marker = {"name": f"Record {rule} verification", "conclusion": "success"}
+    partial = rule in {"ENF-006", "ENF-008"}
+    label = "partial evidence" if partial else "verification"
+    marker = {"name": f"Record {rule} {label}", "conclusion": "success"}
     violation = {"name": f"Record {rule} violation", "conclusion": "skipped"}
     passed = [case, check, marker, violation]
     failed = [dict(check, conclusion="failure"), dict(marker, conclusion="skipped"),
               dict(violation, conclusion="success")]
     prior = dict(job, run_attempt=1, conclusion="success", steps=passed)
     for steps, conclusion, expected in [
-        (passed, "success", "verified"),
+        (passed, "success", "partial" if partial else "verified"),
         (failed, "failure", "failed"),
         (passed, "failure", "partial"),
         (passed[1:], "success", "partial"),
@@ -73,5 +81,21 @@ def test_generator_evidence_requires_the_current_attempt(tmp_path, lang, rule, s
         outcome = health.outcome([prior, current], name, 71, 2)
         row = health.assess(lang, tmp_path, spec, outcome)["requirements"][f"CKSPEC-{rule}"]
         assert row["status"] == expected
-        if expected != "partial":
+        if expected == "failed" or (steps == passed and conclusion == "success"):
             assert row["url"].endswith("/job/29")
+        else:
+            assert not row.get("url")
+
+
+def test_proof_refusal_is_specific_and_preserves_every_output():
+    before = {"json": b"old", "markdown": b"old"}
+    refusal = CompletedProcess([], 1, "", f"{proof.TARGET}: missing symbol real.py::AbsentProof")
+    expected = ("real.py", "AbsentProof")
+    proof.refused(refusal, expected, before, before)
+    for reason in ("compile error", f"{proof.TARGET}: missing file real.py", "other: real.py::AbsentProof"):
+        with pytest.raises(RuntimeError):
+            proof.refused(CompletedProcess([], 1, "", reason), expected, before, before)
+    with pytest.raises(proof.Violation):
+        proof.refused(CompletedProcess([], 0, "", ""), expected, before, before)
+    with pytest.raises(proof.Violation):
+        proof.refused(refusal, expected, before, {"json": b"old"})

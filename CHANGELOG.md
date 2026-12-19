@@ -9,6 +9,10 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- [AGENT-003](scripts/evidence.py) checks direct provider links to the project guide. A working pointer gives partial evidence pending review of the content.
+
+- [ENF-006 and ENF-008](acceptance/proof.py) exercise native report generators with missing proof and dangling violation tests. Family health distinguishes these controls from review of each test's relevance.
+
 - [ENF-010](acceptance/publication.py) compares published reports with fresh native output and tests drift detection. The shared consumer rejects undeclared fields that could hide execution claims.
 - [ENF-005](acceptance/completeness.py) checks that each report generator refuses omissions and same-count substitutions before writing output.
 

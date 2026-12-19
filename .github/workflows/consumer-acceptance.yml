@@ -111,6 +111,30 @@ jobs:
       - name: Record ENF-005 violation
         if: failure() && steps.completeness.outputs.enf005 == 'failed'
         run: echo "The generator accepted missing requirements or changed output on refusal."
+      - name: Check violation proof
+        id: proof
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: |
+          python -m acceptance.proof "${{ matrix.case }}" ENF-006
+          grep -Fx enf006=partial "$GITHUB_OUTPUT"
+      - name: Record ENF-006 partial evidence
+        if: steps.proof.outputs.enf006 == 'partial'
+        run: echo "The generator refused missing or blank violation proof."
+      - name: Record ENF-006 violation
+        if: failure() && steps.proof.outputs.enf006 == 'failed'
+        run: echo "Invalid evidence was accepted or the published files changed."
+      - name: Check dangling anchors
+        id: anchors
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: |
+          python -m acceptance.proof "${{ matrix.case }}" ENF-008
+          grep -Fx enf008=partial "$GITHUB_OUTPUT"
+      - name: Record ENF-008 partial evidence
+        if: steps.anchors.outputs.enf008 == 'partial'
+        run: echo "The generator refused missing files or symbols in violation tests."
+      - name: Record ENF-008 violation
+        if: failure() && steps.anchors.outputs.enf008 == 'failed'
+        run: echo "Invalid evidence was accepted or the published files changed."
       - name: Check published reports
         id: publication
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
