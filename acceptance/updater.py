@@ -10,7 +10,7 @@ import pytest
 
 from .consumer import python_cli
 from .consumer.project import (
-    assert_preserved, check_result, commit, git, install_candidate, snapshot, update_result,
+    assert_preserved, check_result, commit, git, install_candidate, replace, snapshot, update_result,
 )
 from .lifecycle import initialize
 from .machine import ADAPTERS
@@ -62,6 +62,55 @@ def challenge_consumer(language, project, upstream):
         print("UPD-002", language, "working consumer edit detected and preserved", flush=True)
     finally:
         entry.write_bytes(original)
+
+
+def challenge_gate(language, project, upstream):
+    """The candidate builds. Only the consumer's working policy rejects it."""
+    config = project / {"go": "Taskfile.yml", "rust": "Justfile", "python": "ckeletin-project.toml"}[language]
+    original = config.read_bytes()
+    policy = project / "policy.txt"
+    entry = project / "app/preview_policy.py"
+    assert not policy.exists() and not entry.exists()
+    # The diagnostic lives only in the working policy. Echoed commands cannot
+    # masquerade as an observed rejection. The installed version lacks this file.
+    command = ("grep -qx stable .ckeletin/stable-only.txt && "
+               "{ grep -qx accept policy.txt || { cat policy.txt >&2; exit 1; }; }")
+    try:
+        if language == "go":
+            replace(config, "    vars:\n      BINARY_NAME:", "    vars:\n      PREVIEW_TASK: preview-policy\n      BINARY_NAME:")
+            with config.open("a") as out:
+                out.write(f"\n  preview-policy:\n    cmds:\n      - |\n        {command}\n")
+        elif language == "rust":
+            # Use a focused project-owned check here. The other preview
+            # controls run the unchanged scaffold's full check recipe.
+            replace(config, "\ncheck: ", "\noriginal-check: ")
+            with config.open("a") as out:
+                out.write(f"\ncheck:\n    @{command}\n")
+        else:
+            with config.open("a") as out:
+                out.write('\n[compatibility]\nsource = "app"\nmodule = "app"\n'
+                          'args = ["--output", "json", "catalog"]\ninputs = ["policy.txt"]\n'
+                          '[[compatibility.gates]]\nmodule = "app.preview_policy"\n')
+            entry.write_text(
+                "from pathlib import Path\n"
+                "if Path('framework/stable-only.txt').read_text().strip() != 'stable': raise SystemExit(2)\n"
+                "rule = Path('policy.txt').read_text().strip()\n"
+                "if rule != 'accept': raise SystemExit(rule)\n"
+            )
+        for rule in ("policyDeclined", "accept"):
+            policy.write_text(rule + "\n")
+            before = snapshot(project)
+            result = ADAPTERS[language].update(project, upstream, "preview", ref=None)
+            preserve(project, before)
+            check_result(result, rule == "accept")
+            if rule != "accept" and (result.returncode < 0 or rule not in result.stdout + result.stderr):
+                raise AssertionError("Compatibility failure did not identify the project's policy")
+    finally:
+        policy.unlink(missing_ok=True)
+        if language == "python":
+            entry.unlink(missing_ok=True)
+        config.write_bytes(original)
+    print("UPD-002", language, "consumer gate rejected candidate and passed after policy change", flush=True)
 
 
 def exercise(language, work):
@@ -142,6 +191,7 @@ def exercise(language, work):
     elif stable.name not in dry.stdout:
         raise Violation("Dry run did not show the default branch addition")
     challenge_consumer(language, project, upstream)
+    challenge_gate(language, project, upstream)
     apply("0.9.2")
     if stable.read_text() != "stable\n":
         raise Violation("Missing default branch contents")

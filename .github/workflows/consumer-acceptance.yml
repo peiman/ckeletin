@@ -222,7 +222,7 @@ jobs:
       - name: Record UPD-003 violation
         if: failure() && steps.update_status.outputs.upd003 == 'failed'
         run: echo "The machine-readable update status contradicted the observed state."
-      - name: Check framework update contract
+      - name: Check framework update contract and consumer gate
         id: updater
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
         run: |
@@ -230,7 +230,7 @@ jobs:
           grep -Fx upd002=verified "$GITHUB_OUTPUT"
       - name: Record UPD-002 verification
         if: steps.updater.outputs.upd002 == 'verified'
-        run: echo "Verified update targets, local changes, version reports and compatibility restoration."
+        run: echo "Verified update targets, local changes, version reports, consumer gate refusal and recovery."
       - name: Record UPD-002 violation
         if: failure() && steps.updater.outputs.upd002 == 'failed'
         run: echo "The generated updater violated the framework update contract."

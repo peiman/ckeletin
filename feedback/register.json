@@ -268,6 +268,15 @@
       "status": "rejected",
       "decision": "reject",
       "rationale": "Keep SHOULD and the stricter local gates. A dependency name cannot determine whether a test catches harm or whether its cost is justified. The existing hand-written probes caught the same bypass without new dependencies. Family health now reports a native finding on the pin for review separately from the planted control. Keep the bypass and rerun after restoration. Checking the exact failure exposed a Rust fixture that initially failed on an unrelated flush. Keep the three mock libraries out of routine acceptance. Reconsider the default if a real boundary cannot be tested effectively with a simple injected double."
+    },
+    {
+      "id": "FB-030",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-UPD-002",
+      "summary": "A candidate preserved application bytes and passed a catalog command but introduced a dependency forbidden by a repository rule. Should compatibility cover checks selected by the consumer? In acceptance/updater.py, challenge_gate gives the project a policy that rejects a buildable candidate. Go 1d912e7 reported success after only building. Python d7a3deb supported one project invocation without repository inputs. Rust 9892c76 already ran the project check.",
+      "status": "discussing",
+      "decision": "discuss",
+      "rationale": "Proposed guarantee for review: a compatibility check must run the gates the consumer explicitly selects against the candidate and the declared working inputs. A blocked or unavailable selected gate must prevent a successful compatibility verdict. Keep the published 0.17.1 rule while comparing how real consumers declare scope. A full checkout can include unrelated work and a full suite can still omit repository policy. Preserve the separate consumer and candidate controls from FB-027. The new policy-only change exposed a false pass both missed. Keep refusal and recovery in shared acceptance. Exercise parent directories and pre-replacement behavior in the native suites. Revisit the wording after comparing preview and apply, particularly when an updater intentionally keeps a failed replacement for repair."
     }
   ]
 }

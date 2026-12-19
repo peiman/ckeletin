@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- [UPD-002](acceptance/updater.py) now exercises an application gate against a buildable candidate. The same candidate must pass after changing only the working policy.
+
 - [TEST-003](acceptance/injection.py) now repeats the writer probe after restoration. Family health distinguishes a finding under a local mock policy from a judgment about the family recommendation.
 
 - [ENF-011](acceptance/nested_checkouts.py) now checks whether Rust package placement ignores independent workspaces and whether Python can inspect a selected package from a parent directory. [ARCH-007](acceptance/package_location.py) keeps a separate copy of the forbidden Rust dependency present during the test.

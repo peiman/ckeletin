@@ -55,7 +55,7 @@ def test_update_evidence_needs_both_controls_on_this_attempt(tmp_path, lang):
     spec = {"content_sha256": "a" * 64, "requirements": [{"id": "CKSPEC-UPD-002", "level": "MUST"}]}
     job = {"name": name, "id": 29, "run_id": 71, "run_attempt": 2, "status": "completed"}
     case = {"name": "Confirm lifecycle and released updater cases", "conclusion": "success"}
-    check = {"name": "Check framework update contract", "conclusion": "success"}
+    check = {"name": "Check framework update contract and consumer gate", "conclusion": "success"}
     marker = {"name": "Record UPD-002 verification", "conclusion": "success"}
     violation = {"name": "Record UPD-002 violation", "conclusion": "skipped"}
     passed = [case, check, marker, violation]
@@ -64,6 +64,7 @@ def test_update_evidence_needs_both_controls_on_this_attempt(tmp_path, lang):
     prior = dict(job, run_attempt=1, conclusion="success", steps=passed)
     for steps, conclusion, expected in [
         (passed, "success", "verified"),
+        ([case, dict(check, name="Check framework update contract"), marker, violation], "success", "unverified"),
         (failed, "failure", "failed"),
         (passed, "failure", "unverified"),
         (passed[1:], "success", "unverified"),
@@ -78,6 +79,8 @@ def test_update_evidence_needs_both_controls_on_this_attempt(tmp_path, lang):
         outcome = health.outcome([prior, current], name, 71, 2)
         row = health.assess(lang, tmp_path, spec, outcome)["requirements"]["CKSPEC-UPD-002"]
         assert row["status"] == expected
+        if expected == "verified":
+            assert "consumer gate" in row["reason"]
         if expected != "unverified":
             assert row["url"].endswith("/job/29")
 
@@ -111,3 +114,25 @@ def test_preview_needs_evidence_from_working_copy(tmp_path, monkeypatch, languag
         with pytest.raises(AssertionError):
             updater.challenge_consumer(language, tmp_path, None)
     assert entry.read_bytes() == b"original\r\n"
+
+
+@pytest.mark.parametrize("code,diagnostic", [(0, "policyDeclined"), (1, "build failure"), (-9, "policyDeclined")])
+def test_gate_requires_specific_refusal_and_restores_fixture(tmp_path, monkeypatch, code, diagnostic):
+    project = tmp_path / "consumer"
+    (project / "app").mkdir(parents=True)
+    config = project / "ckeletin-project.toml"
+    config.write_bytes(b"[defaults]\r\n")
+    monkeypatch.setattr(updater, "snapshot", lambda project: None)
+    monkeypatch.setattr(updater, "preserve", lambda *args: None)
+
+    def preview(project, upstream, mode, ref):
+        assert mode == "preview"
+        assert b"compatibility.gates" in config.read_bytes()
+        return CompletedProcess([], code, "", diagnostic)
+
+    monkeypatch.setattr(python_cli, "update", preview)
+    with pytest.raises(AssertionError):
+        updater.challenge_gate("python", project, tmp_path)
+    assert config.read_bytes() == b"[defaults]\r\n"
+    assert not (project / "app/preview_policy.py").exists()
+    assert not (project / "policy.txt").exists()
