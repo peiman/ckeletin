@@ -556,16 +556,17 @@ requirements:
   CKSPEC-UPD-002:
     status: declared
     evidence: task ckeletin:update replaces only .ckeletin/ from an explicit ref (version=)
-      or from ckeletin-upstream/main. Before that replacement, .ckeletin/scripts/framework-local-diff.sh
+      or from the upstream default branch. Before that replacement, .ckeletin/scripts/framework-local-diff.sh
       compares the project tree with upstream at the commit whose .ckeletin/VERSION equals
       the version the project records. Names the update itself rewrites are not a local difference.
       Any other difference is. Uncommitted changes always stop, even when discard_local=1.
       A committed local difference stops unless discard_local=1, which says it discarded and
       then replaces only .ckeletin/. Dry-run prints the difference and changes nothing. The
       compatibility check stops without modifying the tree when a local difference exists,
-      and otherwise applies the candidate and restores it. The command prints the framework
-      version before and after (v$OLD_VERSION → v$NEW_VERSION). .ckeletin/VERSION is that
-      version. version= is a git tag, a pin, not a second version.
+      and otherwise applies the candidate and restores it. A configured PREVIEW_TASK must
+      pass on the candidate before replacement. The command prints the framework version before
+      and after (v$OLD_VERSION → v$NEW_VERSION). .ckeletin/VERSION is that version. version=
+      is a git tag, a pin, not a second version.
     enforcement_level: test
     tests:
     - grep -q 'git checkout "$CHECKOUT_REF" -- .ckeletin/' .ckeletin/Taskfile.yml
@@ -579,8 +580,9 @@ requirements:
       TestFrameworkLocalDiff_CommittedExtraFileStops, TestFrameworkLocalDiff_DryRunShowsExtraFile,
       and TestFrameworkLocalDiff_CompatibilityDoesNotModify are the stop cases. TestFrameworkLocalDiff_NameRewritesDoNotStop
       is the rewrite exclusion. TestFrameworkLocalDiff_DiscardExtraFile is the explicit discard.
-      .ckeletin/Taskfile.yml calls the guard before git rm and git checkout. docs/framework-updates.md
-      describes the same stop.
+      TestFrameworkLocalDiff_ConsumerGate exercises a project veto and recovery. .ckeletin/Taskfile.yml
+      calls the guard before git rm and git checkout. docs/framework-updates.md describes
+      the same stop.
   CKSPEC-UPD-003:
     status: declared
     evidence: task ckeletin:check-update format=json prints current, latest, and update_available
