@@ -29,12 +29,13 @@ requirements:
       review. Artifact: AGENTS.md.'
   CKSPEC-AGENT-003:
     status: declared
-    evidence: CLAUDE.md exists, references AGENTS.md.
-    enforcement_level: script
+    evidence: The reference test checks provider links and imports against the root AGENTS.md.
+      Other citation formats, provider guidance and duplicated content need review.
+    enforcement_level: test
     tests:
-    - test -f CLAUDE.md
-    violation_evidence: The `test -f CLAUDE.md` check is run by `just conform` (CI conform
-      job); a missing CLAUDE.md fails the check and conform exits non-zero.
+    - cargo test --locked -p ckeletin-conform --test provider_guides
+    violation_tests:
+    - .ckeletin/conform/tests/provider_guides.rs::rejects_broken_provider_pointers
   CKSPEC-AGENT-004:
     status: declared
     evidence: 'AGENTS.md covers: purpose, architecture, commands, conventions, testing, troubleshooting.'

@@ -41,13 +41,13 @@ requirements:
       this mapping against a doctored copy.'
   CKSPEC-AGENT-003:
     status: declared
-    evidence: CLAUDE.md imports AGENTS.md and holds only Claude Code behavior (editor, hooks,
-      unused variables). .cursorrules and copilot-instructions.md point at AGENTS.md and do
-      not restate project rules.
-    enforcement_level: script
+    evidence: The reference test checks provider links and imports against the root AGENTS.md.
+      Provider guidance, other reference formats and duplicated content need review.
+    enforcement_level: test
     tests:
-    - grep -qE 'AGENTS\.md' CLAUDE.md
-    violation_evidence: If a provider guide stops referencing AGENTS.md, the grep check fails.
+    - go test -count=1 ./test/conformance -run '^TestProviderGuides$'
+    violation_tests:
+    - test/conformance/provider_guides_test.go::TestViolation_AGENT003_BrokenProviderPointer
   CKSPEC-AGENT-004:
     status: declared
     evidence: 'AGENTS.md is self-sufficient: project purpose, directory tree, all task commands,
