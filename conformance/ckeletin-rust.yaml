@@ -309,15 +309,17 @@ requirements:
       fails the gate; conformance-report.json is the published artifact.
   CKSPEC-ENF-011:
     status: declared
-    evidence: Explicit Cargo members keep nested checkouts out of workspace builds. Scaffold
-      and audit-path tests challenge nested projects alongside owned sources. Other tooling
-      remains unverified.
+    evidence: Explicit Cargo members keep nested checkouts out of workspace builds. Scaffold,
+      audit-path and package placement tests challenge nested projects alongside owned sources.
+      Other tooling remains unverified.
     enforcement_level: test
     tests:
     - cargo test -p ckeletin --test scaffold_leftover_guard --test doctor
+    - cargo test -p cli --test package_location
     violation_tests:
     - .ckeletin/crate/tests/scaffold_leftover_guard.rs
     - .ckeletin/crate/tests/doctor.rs
+    - crates/cli/tests/package_location.rs
   CKSPEC-OUT-001:
     status: declared
     evidence: 'output.rs: stdout (data), stderr (tracing status), log file (tracing audit).'
