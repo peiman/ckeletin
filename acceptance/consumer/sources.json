@@ -13,14 +13,14 @@
   "rust": {
     "start": "ad56d1b220f6467ec61ee79b38a7ef3dcdc0bea2",
     "latest": "7143ac9f75dd15918430d88a2741b15e00de23f2",
-    "next": "9892c760eff19249f2c19d89e8cc860c805a3836",
+    "next": "abeb0a0b7e9e553c1bf0c88f5e6c881e558c381f",
     "older": "a7a6c083162e25aa6f065502a4489a833ec45ec7",
     "pre_framework": "9f0e25b0aa3025c0dfea9a8193fd8e69ba1bac5a",
     "adopted": "b5d480ea4d7fb3f9c3838235679ce8f0e8e0c0d5"
   },
   "py": {
     "latest": "90dd5a2c1e00a6eff4a2eba84d301cc5fada0340",
-    "next": "9d174df954eb5b2372875d70cf699c9321e15260",
+    "next": "5c2fd5ca2ef72c625d2812896dbc1c9386ab92e7",
     "start": "daa7f537b96c9e531ec77af7cc3f9c589a2e02b9"
   },
   "muster": {
