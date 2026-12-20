@@ -142,8 +142,20 @@ The [ENF-009 check](release_gate.py) reads the release workflows at the
 pins and checks that publication requires a successful conformance job.
 It runs the reference commands in disposable copies with a controlled
 spec endpoint. A clean run must identify the reference. A changed or
-unavailable manifest, a stale report and a derived identity must each
-stop the gate. Go and Rust use inexpensive mapped commands to isolate
+unavailable manifest and a stale report must stop the gate. It then
+marks OUT-002 unmet and regenerates the report. The gate must still
+refuse the release even though the report matches the mapping.
+
+The ordinary command must identify a derived project and announce the
+skip. Automation that needs reference evidence runs the same command
+with `CKELETIN_REQUIRE_REFERENCE=1`. The skip must then fail. Missing
+identity must fail even in ordinary mode. Restoring the reference must
+restore success. See [FB-031](../feedback/register.json) for why an
+ordinary skip can exit successfully. These implementations share the
+same environment variable. Other implementations may choose a different
+mechanism.
+
+Go and Rust use inexpensive mapped commands to isolate
 the gate from the tools it normally invokes. The Go framework script has
 a separate fixture for tag creation and refusal. Verification also needs
 AGENT-007 evidence for derived projects in the same attempt. No publisher

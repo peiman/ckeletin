@@ -277,6 +277,15 @@
       "status": "discussing",
       "decision": "discuss",
       "rationale": "Proposed guarantee for review: a compatibility check must run the gates the consumer explicitly selects against the candidate and the declared working inputs. A blocked or unavailable selected gate must prevent a successful compatibility verdict. Keep the published 0.17.1 rule while comparing how real consumers declare scope. A full checkout can include unrelated work and a full suite can still omit repository policy. Preserve the separate consumer and candidate controls from FB-027. The new policy-only change exposed a false pass both missed. Keep refusal and recovery in shared acceptance. Exercise parent directories and pre-replacement behavior in the native suites. Revisit the wording after comparing preview and apply, particularly when an updater intentionally keeps a failed replacement for repair."
+    },
+    {
+      "id": "FB-031",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-ENF-009",
+      "summary": "Should a conformance command always fail on a derived project? A zero exit can mean either a checked reference or an announced skip. In acceptance/release_gate.py change only the project identity, run the ordinary check, then require the reference. A strict command that exits successfully on the same skip gives an automated caller false evidence.",
+      "status": "rejected",
+      "decision": "reject",
+      "rationale": "Reject a universal failure on skips. AGENT-007 protects a derived project's own release. Keep the explicit subject requirement and test a separate way to demand reference evidence. An absent identity proves neither case. Retain the restored control and a synchronized unmet declaration. A stale report alone only exercises drift detection. Check language-specific result fields in native tests. These fixtures exercise selected release paths without running publishers. Revisit the rule if a gate can satisfy the wording while giving callers no way to require verification."
     }
   ]
 }

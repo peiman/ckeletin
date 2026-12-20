@@ -104,7 +104,7 @@ def outcome(jobs, name, run, attempt):
             "anchors": marked_observation("Check dangling anchors", "ENF-008", "partial"),
             "publication": marked_observation("Check published reports", "ENF-010"),
             "completeness": marked_observation("Check generator completeness", "ENF-005"),
-            "release_gate": marked_observation("Check release conformance gate", "ENF-009"),
+            "release_gate": marked_observation("Check release gate and conformance subject", "ENF-009"),
             "feedback": marked_observation("Check automatic feedback signals", "ENF-007"),
             "ownership": marked_observation("Check scaffold artifact ownership", "AGENT-007"),
             "nested": marked_observation("Check nested checkout boundaries", "ENF-011", "partial"),

@@ -358,7 +358,8 @@ def assess(lang, root, spec, lifecycle):
             and lifecycle.get("ownership") == "verified" and lifecycle.get("cases_confirmed") is True):
         observations["CKSPEC-ENF-009"] = finding(
             "verified", "Checked publication dependencies and ran the reference gate. It rejected a changed or "
-            "unavailable spec, a stale report and the wrong subject. Derived gates announced their no-op. "
+            "unavailable spec, a stale report and a synchronized unmet declaration. A named consumer "
+            "skipped normally and failed in strict mode. Missing identity failed. The restored reference passed. "
             "No release was published.", url=lifecycle["url"])
     elif lifecycle and lifecycle.get("release_gate") == "failed":
         observations["CKSPEC-ENF-009"] = finding(

@@ -11,7 +11,7 @@ import pytest
 import yaml
 
 from .consumer.project import run, unpack
-from .consumer.reports import LIVE, prepare, reference_environment
+from .consumer.reports import COMMANDS, FILES, LIVE, patch, prepare, reference_environment
 
 
 class Violation(AssertionError):
@@ -92,6 +92,11 @@ def workflow(root, language):
 
 
 def verdict(case, code, output, evidence, positive=False):
+    if code < 0:
+        raise RuntimeError(f"{case} terminated by signal {-code}")
+    if positive and any(marker in output.lower() for marker in
+                        ("verified nothing", "gate is a no-op", "nothing to conform")):
+        raise Violation(f"{case} reported a skipped reference check")
     if positive and code:
         raise RuntimeError(f"Clean control failed: {output[-1200:]}")
     if not positive and code == 0:
@@ -100,6 +105,13 @@ def verdict(case, code, output, evidence, positive=False):
         if positive:
             raise Violation(f"Missing positive subject or verdict: {evidence}")
         raise RuntimeError(f"{case} failed for an unexpected reason: {output[-800:]}")
+
+
+def consumer_skip(code, output, subject, marker):
+    if code < 0 or (code and marker not in output):
+        raise RuntimeError(f"Consumer control did not complete ({code}): {output[-800:]}")
+    require(code == 0 and subject in output and marker in output,
+            f"Expected a successful skip for {subject}: {output[-800:]}")
 
 
 def exercise(language, work):
@@ -119,14 +131,18 @@ def exercise(language, work):
     env = reference_environment(root, work)
     env["GITHUB_REF"] = "refs/tags/v1.0.0"
 
+    def invoke(command, strict=True):
+        settings = env if strict else {k: v for k, v in env.items() if k != "CKELETIN_REQUIRE_REFERENCE"}
+        return subprocess.run(["bash", "-c", command], cwd=root, env=settings, text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+
     def check_case(case, expected, positive=False):
         fetched.unlink(missing_ok=True)
         for command in ([compare] if compare else []) + [COMMAND[language]]:
-            result = subprocess.run(["bash", "-c", command], cwd=root, env=env, text=True,
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+            result = invoke(command)
             if result.returncode:
                 break
-        if case in {"clean", "changed spec", "offline"} and not fetched.is_file():
+        if not fetched.is_file():
             raise RuntimeError("The live request did not reach the controlled endpoint")
         verdict(case, result.returncode, result.stdout, expected, positive)
         if positive:
@@ -146,12 +162,47 @@ def exercise(language, work):
     report.write_text("{}\n")
     check_case("stale report", "conform drift" if language == "python" else "out of sync")
     report.write_bytes(original)
+    # A perfectly synchronized report can still declare an unmet requirement.
+    source = root / FILES[language]
+    mapping = source.read_text()
+    target = "CKSPEC-OUT-002"
+    source.write_text(patch(language, mapping, target, {"status": "not-met"}))
+    run(root, *COMMANDS[language])
+    assert json.loads(report.read_bytes())["requirements"][target]["status"] == "not-met"
+    refusal = {"go": "expected a declaration, got 'not-met'", "rust": "CKSPEC-OUT-002 (not-met)",
+               "python": "unmet requirements CKSPEC-OUT-002"}[language]
+    check_case("unmet declaration", refusal)
+    source.write_text(mapping)
+    run(root, *COMMANDS[language])
+    assert report.read_bytes() == original
+
     identity, old = {"go": ("go.mod", "peiman/ckeletin-go"), "rust": ("Cargo.toml", "peiman/ckeletin-rust"),
                      "python": ("ckeletin-project.toml", "ckeletin-py")}[language]
     path = root / identity
-    assert old in path.read_text()
-    path.write_text(path.read_text().replace(old, "example/demo"))
-    check_case("wrong subject", "Verified nothing" if language == "go" else "verified nothing")
+    reference = path.read_text()
+    assert old in reference
+    consumer = "demo" if language == "python" else "example/demo"
+    path.write_text(reference.replace(old, consumer).replace('role = "implementation"', 'role = "derived"'))
+    local = "python -m app conform" if language == "python" else COMMAND[language]
+    skip = "Verified nothing" if language == "go" else "verified nothing"
+    ordinary = invoke(local, strict=False)
+    consumer_skip(ordinary.returncode, ordinary.stdout, consumer, "Gate is a no-op" if language == "go" else skip)
+    strict = invoke(local)
+    verdict("strict derived check", strict.returncode, strict.stdout, skip)
+    # Go checks identity before fetching. Python and Rust compare the live
+    # manifest in a separate release step before the native command.
+    if language != "go":
+        check_case("wrong subject", skip)
+    path.unlink()
+    missing = invoke(local, strict=False)
+    verdict("missing identity", missing.returncode, missing.stdout,
+            "subject: unknown" if language == "python" else "cannot determine")
+    path.write_text(reference)
+    restored = invoke(local, strict=False)
+    verdict("ordinary reference", restored.returncode, restored.stdout,
+            "declaration checks passed" if language == "python" else "PASSED", positive=True)
+    check_case("restored", "conform passed" if language == "python" else "PASSED", positive=True)
+    print("ENF-009", language, "ordinary skip, strict refusal, missing subject and recovery checked", flush=True)
 
 
 def record(status):

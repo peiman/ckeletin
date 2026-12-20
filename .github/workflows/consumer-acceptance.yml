@@ -147,7 +147,7 @@ jobs:
       - name: Record ENF-010 violation
         if: failure() && steps.publication.outputs.enf010 == 'failed'
         run: echo "Publication, drift detection or declaration validation failed a control."
-      - name: Check release conformance gate
+      - name: Check release gate and conformance subject
         id: release_gate
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
         run: |
