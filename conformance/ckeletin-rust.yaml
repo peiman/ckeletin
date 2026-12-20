@@ -7,7 +7,7 @@
 
 implementation: ckeletin-rust
 spec_version: 0.17.1
-report_date: '2026-12-19'
+report_date: '2026-12-20'
 scope: declarations
 spec_sha256: 30b66e15fb2ca6f5c7c32b938be1d1babd6541268ef5eb780da653ab7acb7956
 requirements:
@@ -150,7 +150,9 @@ requirements:
     status: declared
     evidence: The CLI integration test walks workspace sources including unbuilt files. It
       permits Cargo member source, test, example and benchmark directories, build.rs and framework
-      violation fixtures. The framework checks declared public crates for private dependencies.
+      violation fixtures. The framework checks direct public dependencies. The workspace test
+      follows host normal and build dependencies through workspace members to declared private
+      layers. A temporary workspace exercises the public case.
     enforcement_level: test
     tests:
     - cargo test --workspace

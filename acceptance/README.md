@@ -559,7 +559,9 @@ code after restoration cannot verify the pin.
 | --- | --- |
 | Go | Check root files and public paths into `internal/` in the dev graph. Plant a grouped raw-string import. Require the native validator to accept a clean progress helper before and after the graph and validator both identify its path to `internal/xdg`. Run the public printer with a caller-owned writer using only `pkg/` and module files. |
 | Python | Check root files and static paths into logic, commands and the entry. Plant absolute and relative imports and a loose module. Call `surface()` with the full tree, then with just the app initializer and public package in an isolated interpreter. |
-| Rust | Check Cargo member paths and framework fixtures. This pin has no public crate. Declare two temporary peers. The locked framework test must permit their relationship, reject a renamed Windows-only domain dependency in the provider and recover after removal. A separate checkout keeps that dependency throughout. Run the restored pair offline with a caller-supplied function. |
+| Rust | Check Cargo member paths and framework fixtures. This pin has no public crate. Use temporary crates for both checks below. |
+| Rust workspace | Run a public caller with an allowed helper, then route the helper through a renamed domain dependency. All three builds must run. The native workspace check must report `archsurface -> archhelper -> domain` only in the middle trial. This covers host dependencies within the workspace. |
+| Rust manifests | Declare two temporary peers. The locked framework test must permit their relationship, reject a renamed Windows-only domain dependency in the provider and recover after removal. A separate checkout keeps that dependency throughout. Run the restored pair offline with a caller-supplied function. |
 
 A misplaced file or a demonstrated private dependency in the original fails
 the rule. A missed control, tool failure or inconclusive public call leaves
