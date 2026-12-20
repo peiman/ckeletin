@@ -557,14 +557,25 @@ code after restoration cannot verify the pin.
 
 | Pin | What the check covers |
 | --- | --- |
-| Go | Allow only `main.go` and `main_test.go` at root. Trace public paths into `internal/` in the dev graph. Plant a grouped raw-string import in a public package. |
-| Python | Allow only the entry and initializer directly under `app/`. Check static paths from public modules into logic, commands and the entry. Plant absolute and relative imports and a loose module. |
-| Rust | Check Cargo member paths and framework fixtures. The pin has no public crate. Add a temporary public crate and run the locked framework test before, during and after adding a renamed Windows-only domain dependency. A separate checkout keeps the same dependency throughout. |
+| Go | Check root files and public paths into `internal/` in the dev graph. Plant a grouped raw-string import and, separately, a path through the progress package. Run the public printer with a caller-owned writer using only `pkg/` and module files. |
+| Python | Check root files and static paths into logic, commands and the entry. Plant absolute and relative imports and a loose module. Call `surface()` with the full tree, then with just the app initializer and public package in an isolated interpreter. |
+| Rust | Check Cargo member paths and framework fixtures. This pin has no public crate. Declare two temporary peers. The locked framework test must permit their relationship, reject a renamed Windows-only domain dependency in the provider and recover after removal. A separate checkout keeps that dependency throughout. Run the restored pair offline with a caller-supplied function. |
 
-A misplaced file or forbidden dependency in the original fails the rule.
-A missed control, tool failure or missing result leaves it unverified.
-Verification applies to the tested layout and static imports. Runtime loading,
-other build configurations and consumer-defined exceptions are outside this result.
+A misplaced file or a demonstrated private dependency in the original fails
+the rule. A missed control, tool failure or inconclusive public call leaves
+it unverified. For example, if the Python call succeeds in the full app
+and fails in isolation because it needs `app.logic`, the result identifies
+that dependency. A missing third-party module cannot establish it.
+Run `python -m pytest tests/test_consumer_package_location.py` for both cases.
+
+**Why exercise a caller?** [ARCH-001](../spec/01-architecture.yaml) describes
+a reusable public library. A helper can hide a dependency from a checker
+that inspects only its caller's imports. A runtime import can also evade a
+static graph. Removing the CLI tests whether the example still works.
+Keep the static checks too. A successful call can miss an unused import,
+an unexecuted branch or another target platform. These examples do not
+establish independence for every downstream library. See
+[FB-033](../feedback/register.json) for the decision.
 
 ### Three-stream output separation
 

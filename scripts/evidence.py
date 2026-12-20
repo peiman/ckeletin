@@ -342,10 +342,12 @@ def assess(lang, root, spec, lifecycle):
             url=lifecycle["url"])
     if lifecycle and lifecycle.get("locations") == "verified":
         scope = {
-            "go": "Checked dev-tagged public paths to internal packages and planted a raw-string import.",
-            "py": "Checked static public imports and planted logic, command and entry imports.",
-            "rust": "Checked Cargo member paths. No public crate on this pin. A temporary public "
-                    "crate rejected a renamed, target-specific private dependency.",
+            "go": "Checked direct and two-hop paths to internal packages in the dev graph. "
+                  "Ran the public printer without the CLI.",
+            "py": "Checked static public imports. Called the example with and without the CLI. "
+                  "Other runtime paths were not exercised.",
+            "rust": "Checked Cargo member paths. No public crate on this pin. Temporary public peers "
+                    "ran without the CLI after detecting and removing a renamed Windows-only private dependency.",
         }
         observations["CKSPEC-ARCH-007"] = finding(
             "verified", "Checked the pinned scaffold and detected misplaced source files. " + scope[lang],

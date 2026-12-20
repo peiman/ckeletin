@@ -295,6 +295,15 @@
       "status": "discussing",
       "decision": "discuss",
       "rationale": "Keep UPD-001 based on version precedence. A new commit alone would turn documentation edits into release notices. For UPD-003 consider reporting the source used for a comparison and the source selected for an update when each can be resolved. Keep the retention flag independent. A revision cannot prove local files are pristine. Go can refuse an ambiguous same-version difference while Python and Rust can use recorded imports. A shared probe now checks the three Git implementations without requiring every source to support Git. Moving the default branch after selecting a target catches stale or guessed identities. The earlier version-bump case missed this. Keep replay and refusal, reuse the existing uncommitted update and examine a distribution without a revision before changing the standard."
+    },
+    {
+      "id": "FB-033",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-ARCH-007",
+      "summary": "Can direct import checks alone establish public reuse? On Go 056fa15, Python aefcbca and Rust d727168, each native check rejected a public peer importing private code. With the helper outside the public set, Go's placement script and Rust's public allowlist test accepted a private path. Python rejected the static path through infrastructure but accepted a runtime import. All three examples failed when the private service was removed. These were individual checks on modified fixtures.",
+      "status": "rejected",
+      "decision": "reject",
+      "rationale": "Reject direct imports as the sole evidence of independence. Keep ARCH-007 and the dependency directions in ARCH-002. ARCH-001 already states the reuse goal. A public peer with a caller-supplied function worked in each language. An isolated call exposed the runtime dependency despite a clean graph. Run acceptance/package_location.py and tests/test_consumer_package_location.py. Keep a representative call alongside static checks. Drop the repeated helper variants from routine CI. Leave FB-025 open. Revisit the ownership of indirect paths when a real public library needs a specific private dependency or a declared external helper brings CLI code into a supported build."
     }
   ]
 }
