@@ -132,30 +132,35 @@ def go(source):
         return found
 
     go_surface(source, module)
-    # The public package itself has no direct internal import in this control.
-    bridge = ".ckeletin/pkg/progress"
-    with injected(source / "pkg/checkmate/archprobe.go",
-                  f'package checkmate\nimport _ "{module}/{bridge}"\n'), \
-            injected(source / bridge / "archprobe.go",
-                     f'package progress\nimport _ "{module}/internal/xdg"\n'):
-        changed, mapping, _ = read()
-        if path_to(changed, mapping["public"], private) != ["pkg/checkmate", bridge, "internal/xdg"]:
-            raise ValueError("Go graph missed the two-hop private import")
-    print("ARCH-007 go private path through progress detected")
+    public = "pkg/checkmate/archprobe.go"
 
     def native(*expected):
-        if expected and expected[0].startswith("pkg/"):
+        if expected and expected[0] == public:
             changed, mapping, _ = read()
             if path_to(changed, mapping["public"], private) != ["pkg/checkmate", "internal/ping"]:
                 raise ValueError("Go graph missed the planted private import")
         result = run(source, "bash", ".ckeletin/scripts/validate-package-organization.sh", check=False)
         assert_native(result, *expected)
 
+    # A helper alone is allowed. Only its new private edge should trigger a refusal.
+    bridge = ".ckeletin/pkg/progress"
+    route = ["pkg/checkmate", bridge, "internal/xdg"]
+    with injected(source / public, f'package checkmate\nimport _ "{module}/{bridge}"\n'):
+        native()
+        with injected(source / bridge / "archprobe.go",
+                      f'package progress\nimport _ "{module}/internal/xdg"\n'):
+            changed, mapping, _ = read()
+            if path_to(changed, mapping["public"], private) != route:
+                raise ValueError("Go graph missed the two-hop private import")
+            native(" -> ".join(route))
+        native()
+    print("ARCH-007 go native check and graph detected the private path through progress")
+
     outside = "outside designated Go directories"
     challenge(source, "go", native, {
         "root": ("archprobe.go", "package main\n", outside),
         "directory": ("pkgextra/archprobe.go", "package pkgextra\n", outside),
-        "private": ("pkg/checkmate/archprobe.go",
+        "private": (public,
                     f'package checkmate\nimport (_ `{module}/internal/ping`)\n', "imports private"),
     })
 
