@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- [UPD-003](acceptance/update_status.py) now checks which revision the comparison read and which commit an update selected. It covers changed files at the same version, exact replay and a moving default branch.
+
 - [ENF-009](acceptance/release_gate.py) now distinguishes an ordinary consumer skip from a required reference check. It tests a missing subject, a synchronized unmet declaration and recovery.
 
 - [UPD-002](acceptance/updater.py) now exercises an application gate against a buildable candidate. The same candidate must pass after changing only the working policy.

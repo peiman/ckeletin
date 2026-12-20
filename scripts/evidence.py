@@ -415,9 +415,9 @@ def assess(lang, root, spec, lifecycle):
             url=lifecycle["url"])
     if lifecycle and lifecycle.get("update_status") == "verified" and lifecycle.get("cases_confirmed") is True:
         observations["CKSPEC-UPD-003"] = finding(
-            "verified", "Machine-readable comparisons followed the upstream default branch. Version, "
-            "stop, discard and retention fields matched the files on disk after refusals, replacement, "
-            "replay and an uncommitted update.", url=lifecycle["url"])
+            "verified", "Comparisons followed the upstream default branch. Equal versions with changed "
+            "contents did not announce a newer version. Resolved revisions, stops, discard and retention "
+            "matched the observed results, including replay and an explicit target off the default tip.", url=lifecycle["url"])
     elif lifecycle and lifecycle.get("update_status") == "failed":
         observations["CKSPEC-UPD-003"] = finding(
             "failed", "The machine-readable update status contradicted the observed state.",
