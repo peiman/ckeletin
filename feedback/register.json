@@ -213,7 +213,7 @@
       "summary": "With checks still present, Go a4b3a61 and Rust d1a1dfe published ARCH-001 without violation proof. Python 7c13ca7 refused it. Cargo also compiled an executable with a forbidden direct domain dependency. The boundary test caught it, missed it with a weakened predicate and caught it again after restoration.",
       "status": "discussing",
       "decision": "discuss",
-      "rationale": "Keep the proof obligation. Try a negative control before accepting that a structural mechanism is infeasible to test. That question changed the Rust enforcement level to test. Removing the proof guard in disposable Go and Python copies also caused the expected test failures. Keep a single control per distinct mechanism until it stops distinguishing behaviors. Decide whether the written alternative should require an explicit infeasibility reason after reviewing a genuine structural guarantee."
+      "rationale": "Keep the proof obligation. Try a negative control before accepting that a structural mechanism is infeasible to test. That question changed the Rust enforcement level to test. Removing the proof guard in disposable Go and Python copies also caused the expected test failures. Keep a single control per distinct mechanism until it stops distinguishing behaviors. At Rust 2431817 all four placement tests passed when the workspace check ignored a private path. The family trial caught the omission. Rust PR #170 makes the fixture require a failing status and a specific diagnostic. See the warning-only reproduction in acceptance/README.md. Decide whether the written alternative should require an explicit infeasibility reason after reviewing a genuine structural guarantee."
     },
     {
       "id": "FB-024",

@@ -152,12 +152,13 @@ requirements:
       permits Cargo member source, test, example and benchmark directories, build.rs and framework
       violation fixtures. The framework checks direct public dependencies. The workspace test
       follows host normal and build dependencies through workspace members to declared private
-      layers. A temporary workspace exercises the public case.
+      layers. A temporary workspace runs the same gate and checks its exit status and diagnostics
+      for a private path and a loose source file.
     enforcement_level: test
     tests:
     - cargo test --workspace
     violation_tests:
-    - crates/cli/tests/package_location.rs
+    - crates/cli/tests/package_location.rs::workspace_gate_rejects_private_paths_and_loose_sources
   CKSPEC-CL-001:
     status: declared
     evidence: CHANGELOG.md exists at root.

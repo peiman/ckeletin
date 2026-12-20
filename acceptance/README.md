@@ -138,6 +138,21 @@ a violation, weaken the guard and restore it to check that the test
 distinguishes all three states. For written evidence, inspect the cited
 artifact and document why a negative test is infeasible.
 
+**Example from [FB-023](../feedback/register.json).** A detector can find a
+private path while the workspace check ignores its result. In a disposable
+Rust checkout, run `cargo test --locked -p cli --test package_location`.
+In `sources_belong_to_workspace_members`, change only the private-path
+`panic!` to `eprintln!`. Run the same command again. The diagnostic is
+unchanged, but the workspace check now succeeds. The violation test
+`workspace_gate_rejects_private_paths_and_loose_sources` must fail.
+Restore the original line and confirm the tests pass.
+
+The Rust fixture runs the workspace check and requires a failing status
+and the specific diagnostic. The [family trial](package_location.py)
+independently exercises a compiled caller. Generating the report checks
+that the named test exists. It cannot establish how that test behaves.
+This example covers one enforcement mechanism. ENF-006 remains partial.
+
 The [ENF-009 check](release_gate.py) reads the release workflows at the
 pins and checks that publication requires a successful conformance job.
 It runs the reference commands in disposable copies with a controlled
