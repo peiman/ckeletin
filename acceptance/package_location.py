@@ -60,6 +60,8 @@ def challenge(source, language, native, controls):
         finally:
             if created:
                 path.parent.rmdir()
+    native()
+    print("ARCH-007", language, "restored layout passed")
 
 
 def assert_native(result, *expected):

@@ -348,7 +348,7 @@ def assess(lang, root, spec, lifecycle):
                     "crate rejected a renamed, target-specific private dependency.",
         }
         observations["CKSPEC-ARCH-007"] = finding(
-            "verified", "Scanned source locations and detected misplaced files. " + scope[lang],
+            "verified", "Checked the pinned scaffold and detected misplaced source files. " + scope[lang],
             url=lifecycle["url"])
     elif lifecycle and lifecycle.get("locations") == "failed":
         observations["CKSPEC-ARCH-007"] = finding(
