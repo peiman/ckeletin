@@ -39,6 +39,16 @@ and public imports in place during the trial.
   For example, render a JSON catalog from the parser the CLI already uses.
   Check a required argument and an error, then compare the old and new
   command surfaces. Report which behavior you exercised.
+- **Trying an architecture rule?** Name the package, its allowed source
+  locations and one import it must never make. Check that the inventory
+  includes the intended modules. In a disposable copy, add a lookalike
+  directory and a forbidden import separately. Require the exact location
+  or import path in each failure, then restore the package and check again.
+  The [Python example](https://github.com/peiman/ckeletin-py#check-placement-inside-the-package)
+  works with a named package under `src/`. A passing result covers the
+  declared locations and import boundary within that package. The
+  [ARCH-007 family check](acceptance/package_location.py) still evaluates
+  each pinned scaffold against its full placement rules.
 - **Trying framework updates?** In a disposable copy, run a command that
   uses the proposed framework. Change an application input without
   committing it. Then restore it and break a framework service the command
