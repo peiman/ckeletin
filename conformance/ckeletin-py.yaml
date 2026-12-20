@@ -7,7 +7,7 @@
 
 implementation: ckeletin-py
 spec_version: 0.17.1
-report_date: '2026-12-19'
+report_date: '2026-12-20'
 scope: declarations
 spec_sha256: 30b66e15fb2ca6f5c7c32b938be1d1babd6541268ef5eb780da653ab7acb7956
 requirements:
@@ -441,8 +441,9 @@ requirements:
   CKSPEC-UPD-002:
     status: declared
     evidence: framework/update.py::perform replaces framework/ only. It reports the version
-      before and after, stops on a local difference, and runs configured consumer gates on
-      a disposable candidate before replacement.
+      before and after, compares the recorded full or runtime installation before switching,
+      stops on a local difference, and runs configured consumer gates on a disposable candidate
+      before replacement.
     enforcement_level: test
     tests:
     - framework/update.py::perform
@@ -453,6 +454,8 @@ requirements:
     - tests/test_update_flow.py::UpdateFlowTest.test_preview_refuses_invalid_inputs_before_running_consumer
     - tests/test_update_flow.py::UpdateFlowTest.test_repository_gate_blocks_preview_and_replacement
     - tests/test_update_flow.py::UpdateFlowTest.test_repository_inputs_are_bounded_by_the_checkout
+    - tests/test_update_flow.py::UpdateFlowTest.test_runtime_update_keeps_checks_external_and_protects_the_installed_tree
+    - tests/test_update_flow.py::UpdateFlowTest.test_runtime_checks_its_recorded_baseline_before_filtering_the_candidate
   CKSPEC-UPD-003:
     status: declared
     evidence: framework/notice.py::Notice.as_dict and framework/update.py::UpdateResult.as_dict
