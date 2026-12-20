@@ -30,6 +30,32 @@ def test_wrong_or_inconclusive_results_never_earn_credit():
         release_gate.verdict("control", 0, "verified nothing", "conform passed", positive=True)
 
 
+@pytest.mark.parametrize("code, output", [
+    (0, "PASSED but verified nothing"),
+    (0, "Gate is a no-op. PASSED"),
+    (0, "consumer repo — nothing to conform. PASSED"),
+])
+def test_skip_cannot_prove_a_positive_control(code, output):
+    with pytest.raises(release_gate.Violation):
+        release_gate.verdict("restored", code, output, "PASSED", positive=True)
+
+
+def test_signal_exit_cannot_prove_refusal():
+    with pytest.raises(RuntimeError):
+        release_gate.verdict("drift", -9, "conform drift", "conform drift")
+
+
+def test_only_a_deliberate_skip_counts_as_a_consumer_control():
+    message = "subject: demo, verified nothing"
+    release_gate.consumer_skip(0, message, "demo", "verified nothing")
+    for code, output in [(0, "PASSED"), (1, message), (0, "subject: other, verified nothing")]:
+        with pytest.raises(release_gate.Violation):
+            release_gate.consumer_skip(code, output, "demo", "verified nothing")
+    for code, output in [(-9, message), (127, "command not found")]:
+        with pytest.raises(RuntimeError):
+            release_gate.consumer_skip(code, output, "demo", "verified nothing")
+
+
 @pytest.mark.parametrize("error", [AssertionError("setup failed"), release_gate.Violation("wrong command")])
 def test_only_observed_violations_mark_failure(tmp_path, monkeypatch, error):
     def fail(*args):
@@ -52,7 +78,7 @@ def test_release_gate_evidence_requires_the_current_attempt(tmp_path, lang):
     spec = {"content_sha256": "a" * 64, "requirements": [{"id": "CKSPEC-ENF-009", "level": "MUST"}]}
     job = {"name": name, "id": 29, "run_id": 71, "run_attempt": 2, "status": "completed"}
     case = {"name": "Confirm lifecycle and released updater cases", "conclusion": "success"}
-    check = {"name": "Check release conformance gate", "conclusion": "success"}
+    check = {"name": "Check release gate and conformance subject", "conclusion": "success"}
     marker = {"name": "Record ENF-009 verification", "conclusion": "success"}
     violation = {"name": "Record ENF-009 violation", "conclusion": "skipped"}
     owned = [{"name": "Check scaffold artifact ownership", "conclusion": "success"},
@@ -64,6 +90,8 @@ def test_release_gate_evidence_requires_the_current_attempt(tmp_path, lang):
     prior = dict(job, run_attempt=1, conclusion="success", steps=passed)
     for steps, conclusion, expected in [
         (passed, "success", "verified"),
+        ([case, dict(check, name="Check release conformance gate"), marker, violation] + owned,
+         "success", "unverified"),
         (failed, "failure", "failed"),
         (passed, "failure", "unverified"),
         (passed[1:], "success", "unverified"),

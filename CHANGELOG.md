@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- [ENF-009](acceptance/release_gate.py) now distinguishes an ordinary consumer skip from a required reference check. It tests a missing subject, a synchronized unmet declaration and recovery.
+
 - [UPD-002](acceptance/updater.py) now exercises an application gate against a buildable candidate. The same candidate must pass after changing only the working policy.
 
 - [TEST-003](acceptance/injection.py) now repeats the writer probe after restoration. Family health distinguishes a finding under a local mock policy from a judgment about the family recommendation.
