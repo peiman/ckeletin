@@ -342,8 +342,8 @@ def assess(lang, root, spec, lifecycle):
             url=lifecycle["url"])
     if lifecycle and lifecycle.get("locations") == "verified":
         scope = {
-            "go": "Checked direct and two-hop paths to internal packages in the dev graph. "
-                  "Ran the public printer without the CLI.",
+            "go": "The native check and dev graph caught direct and two-hop private imports. "
+                  "The clean helper passed before and after. Ran the public printer without the CLI.",
             "py": "Checked static public imports. Called the example with and without the CLI. "
                   "Other runtime paths were not exercised.",
             "rust": "Checked Cargo member paths. No public crate on this pin. Temporary public peers "
