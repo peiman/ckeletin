@@ -210,7 +210,7 @@ jobs:
       - name: Record UPD-001 violation
         if: failure() && steps.update_notice.outputs.upd001 == 'failed'
         run: echo "An update notice or a request to the upstream contradicted the expected behavior."
-      - name: Check machine-readable update status
+      - name: Check update status and resolved revisions
         id: update_status
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
         run: |

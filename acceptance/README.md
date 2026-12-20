@@ -276,10 +276,25 @@ A missing ref, changes to a supporting file, and uncommitted or committed
 framework edits must stop the update and preserve the project. Python puts
 the stopped result in `error.details`. Go and Rust report the installed
 version in `from` and a null `to` when no replacement took place.
-The check then authorizes discard, replays the update and leaves a second
-replacement (`0.9.3`) uncommitted. It checks the reported versions and
-whether the replacement was kept against the actual files and commit.
-Verification also requires the lifecycle cases in the same workflow attempt.
+The check then authorizes discard, verifies the retained files and replays
+the exact import. Changing the upstream files again at the same version
+must leave the newer-version flag false. Go protects the ambiguous
+difference and stops. Python and Rust have import records and can
+replace files at that version.
+
+Finally the check selects a branch, moves the default branch and applies
+the selected branch without committing. Go uses a newer version for this
+step. The other two keep the same version. The reported target must match
+the selected commit, and the marker on disk must come from that commit.
+
+The three Git implementations report `upstream_revision` for the
+comparison and `target_revision` for a completed update or replay.
+[FB-032](../feedback/register.json) discusses this distinction. Losing a
+field breaks the family regression check and withholds verification.
+Reporting a false revision contradicts the observed result. The field
+names are conventions for these fixtures. Spec 0.17.1 leaves extensions
+optional. Verification also requires the lifecycle cases in the same
+workflow attempt.
 
 ### Project defaults
 

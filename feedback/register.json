@@ -286,6 +286,15 @@
       "status": "rejected",
       "decision": "reject",
       "rationale": "Reject a universal failure on skips. AGENT-007 protects a derived project's own release. Keep the explicit subject requirement and test a separate way to demand reference evidence. An absent identity proves neither case. Retain the restored control and a synchronized unmet declaration. A stale report alone only exercises drift detection. Check language-specific result fields in native tests. These fixtures exercise selected release paths without running publishers. Revisit the rule if a gate can satisfy the wording while giving callers no way to require verification."
+    },
+    {
+      "id": "FB-032",
+      "reporter": "family-update-review",
+      "spec_rule": "CKSPEC-UPD-003",
+      "summary": "Can equal versions tell an agent whether an update replaced anything? Run acceptance/update_status.py with an exact replay, a changed tree at the same version and an explicit target off the default tip. The old comparisons were indistinguishable and a replacement could show identical before and after versions.",
+      "status": "discussing",
+      "decision": "discuss",
+      "rationale": "Keep UPD-001 based on version precedence. A new commit alone would turn documentation edits into release notices. For UPD-003 consider reporting the source used for a comparison and the source selected for an update when each can be resolved. Keep the retention flag independent. A revision cannot prove local files are pristine. Go can refuse an ambiguous same-version difference while Python and Rust can use recorded imports. A shared probe now checks the three Git implementations without requiring every source to support Git. Moving the default branch after selecting a target catches stale or guessed identities. The earlier version-bump case missed this. Keep replay and refusal, reuse the existing uncommitted update and examine a distribution without a revision before changing the standard."
     }
   ]
 }
