@@ -346,8 +346,10 @@ def assess(lang, root, spec, lifecycle):
                   "The clean helper passed before and after. Ran the public printer without the CLI.",
             "py": "Checked static public imports. Called the example with and without the CLI. "
                   "Other runtime paths were not exercised.",
-            "rust": "Checked Cargo member paths. No public crate on this pin. Temporary public peers "
-                    "ran without the CLI after detecting and removing a renamed Windows-only private dependency.",
+            "rust": "Checked Cargo member paths. No public crate on this pin. The workspace check caught "
+                    "a renamed private dependency through an allowed helper. The clean helper passed before "
+                    "and after. Temporary public peers ran without the CLI after the manifest check caught "
+                    "a Windows-only private dependency and the fixture removed it.",
         }
         observations["CKSPEC-ARCH-007"] = finding(
             "verified", "Checked the pinned scaffold and detected misplaced source files. " + scope[lang],

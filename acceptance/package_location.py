@@ -215,6 +215,49 @@ def validate_rust_layout(source):
         raise ValueError("Reassess Rust member roots and the public layer")
 
 
+def rust_helper(source, native, allowlist):
+    """An allowed workspace helper can still tie a public crate to private code."""
+    surface = source / "crates/archsurface"
+    helper = source / "crates/archhelper"
+    config = source / "ckeletin-project.toml"
+    workspace = source / "Cargo.toml"
+    if surface.exists() or helper.exists():
+        raise ValueError("Rust helper controls would overwrite existing crates")
+
+    def crate(member, dependencies, body):
+        (member / "src").mkdir(parents=True, exist_ok=True)
+        (member / "Cargo.toml").write_text(
+            f'[package]\nname="{member.name}"\nversion="0.1.0"\nedition="2024"\n'
+            f'[dependencies]\n{dependencies}\n')
+        (member / "src/lib.rs").write_text(f'pub fn call(_f: fn() -> String) -> String {{ {body} }}\n')
+
+    with injected(workspace, ""), injected(config, ""), injected(source / "Cargo.lock", ""):
+        replace(workspace, 'members = [', 'members = ["crates/archsurface", "crates/archhelper", ')
+        replace(config, '\n[layers]\n', '\n[layers]\npublic = ["crates/archsurface"]\n')
+        replace(config, '\n[allowlists]\n', '\n[allowlists]\npublic = ["archhelper"]\n')
+        try:
+            crate(surface, 'archhelper={path="../archhelper"}', "archhelper::call(_f)")
+            (surface / "src/main.rs").write_text(
+                'fn main() { assert!(!archsurface::call(|| "caller".into()).is_empty()); }\n')
+            for broken in (False, True, False):
+                if broken:
+                    crate(helper, 'engine={package="domain", path="../domain"}', "engine::ping::execute().message")
+                else:
+                    crate(helper, "", "_f()")
+                # Only this disposable workspace needs new lock entries.
+                run(source, "cargo", "run", "--offline", "--quiet", "-p", "archsurface")
+                if broken:
+                    native("archsurface -> archhelper -> domain")
+                else:
+                    allowlist()
+                    native()
+            print("ARCH-007 rust allowed helper passed, private path detected and restored")
+        finally:
+            for member in (surface, helper):
+                if member.exists():
+                    shutil.rmtree(member)
+
+
 def rust(source):
     def native(*expected):
         result = run(source, "cargo", "test", "--locked", "-p", "cli", "--test",
@@ -229,13 +272,21 @@ def rust(source):
         "directory": ("crates/domain/src_extra/archprobe.rs", "pub struct Probe;\n", outside),
     })
 
-    # Build once against the locked pin. Run the same manifest reader against
-    # two temporary public crates without changing the source workspace lockfile.
+    # Build the manifest reader once against the locked pin, before adding any crates.
     build = run(source, "cargo", "test", "--locked", "-p", "ckeletin", "--test", "arch_allowlist",
                 "--no-run", "--message-format=json")
     artifacts = [json.loads(line) for line in build.stdout.splitlines()]
     binary, = [item["executable"] for item in artifacts if item.get("executable")
                and item["target"]["name"] == "arch_allowlist"]
+
+    def allowlist(*expected):
+        result = run(source, binary, "public_dependencies_are_exactly_the_allowlist_and_do_not_reach_private_layers",
+                     "--exact", "--nocapture", check=False)
+        assert_native(result, *expected)
+        if "running 1 test" not in result.stdout or "SKIP" in result.stderr:
+            raise ValueError(f"Temporary public crate was not checked: {result}")
+
+    rust_helper(source, native, allowlist)
     config = source / "ckeletin-project.toml"
     original = config.read_bytes()
     crate = source / "crates/archpublic"
@@ -251,8 +302,6 @@ def rust(source):
                 injected(peer / "Cargo.toml", '[package]\nname="archpeer"\nversion="0.1.0"\nedition="2024"\n'
                          '[dependencies]\narchpublic={path="../archpublic"}\n'), \
                 injected(peer / "src/main.rs", "fn main() { assert_eq!(archpublic::call(|| 42), 42); }\n"):
-            args = (binary, "public_dependencies_are_exactly_the_allowlist_and_do_not_reach_private_layers",
-                    "--exact", "--nocapture")
             dependency = "\n[target.'cfg(windows)'.dependencies]\n" + (
                 'peer = {package="domain", path="../domain"}\n')
             with tempfile.TemporaryDirectory(dir=crate.parent) as tmp:
@@ -265,12 +314,10 @@ def rust(source):
                 copy.write_text(bad)
                 for broken in (False, True, False):
                     with injected(manifest, dependency if broken else ""):
-                        result = run(source, *args, check=False)
                         if broken:
-                            assert_native(result, "archpublic/Cargo.toml",
-                                          "depends on private layer", '"domain"')
-                        elif result.returncode or "1 passed" not in result.stdout or "SKIP" in result.stderr:
-                            raise ValueError(f"Temporary public crate did not pass: {result}")
+                            allowlist("archpublic/Cargo.toml", "depends on private layer", '"domain"')
+                        else:
+                            allowlist()
                     assert copy.read_text() == bad
                 print("ARCH-007 rust private detected and restored with foreign copy present")
             with tempfile.TemporaryDirectory() as tmp:
