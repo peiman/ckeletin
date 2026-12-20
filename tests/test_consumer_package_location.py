@@ -87,3 +87,25 @@ def test_only_consistent_current_attempt_can_earn_credit(tmp_path, lang):
         assert row["status"] == expected
         if expected == "verified":
             assert row["url"].endswith("/job/29")
+            assert "pinned scaffold" in row["reason"]
+
+
+def test_checker_must_pass_again_after_placement_controls(tmp_path):
+    """A checker stuck in a failed state cannot verify the restored scaffold."""
+    controls = {
+        "root": ("loose.py", "", "misplaced"),
+        "directory": ("api_extra/module.py", "", "misplaced"),
+    }
+    observed = []
+
+    def native(*expected):
+        if expected:
+            assert (tmp_path / expected[0]).exists()
+            observed.append(expected[0])
+        elif observed:
+            assert not list(tmp_path.iterdir())
+            raise ValueError("checker still rejects clean source")
+
+    with pytest.raises(ValueError, match="still rejects clean source"):
+        location.challenge(tmp_path, "python", native, controls)
+    assert observed == ["loose.py", "api_extra/module.py"]

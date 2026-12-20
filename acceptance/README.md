@@ -551,7 +551,9 @@ The [ARCH-007 check](package_location.py) walks the original source archive
 before installing dependencies or building it. It compares exact directory
 names, including files outside the build graph. Each native check must
 pass on clean code and identify a planted root file, a lookalike directory
-and a forbidden dependency in separate trials.
+and a forbidden dependency in separate trials. After removing the controls,
+run the native placement check again. A checker that keeps rejecting clean
+code after restoration cannot verify the pin.
 
 | Pin | What the check covers |
 | --- | --- |
