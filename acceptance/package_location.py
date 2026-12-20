@@ -1,6 +1,7 @@
 """ARCH-007. Inspect the pinned source before challenging the native checks."""
 import json
 import os
+import shutil
 from pathlib import Path
 import sys
 import tempfile
@@ -73,6 +74,53 @@ def assert_native(result, *expected):
     raise ValueError(f"Expected {expected or 'success'}, got {result.returncode}: {output[-1800:]}")
 
 
+def go_surface(source, module):
+    """Use the real public printer with a caller-owned writer and no CLI sources."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        for name in ("go.mod", "go.sum"):
+            shutil.copyfile(source / name, root / name)
+        shutil.copytree(source / "pkg", root / "pkg")
+        (root / "main.go").write_text(f"""package main
+import ("bytes"; "{module}/pkg/checkmate")
+func main() {{
+    var out bytes.Buffer
+    checkmate.New(checkmate.WithWriter(&out)).CheckSuccess("standalone")
+    if !bytes.Contains(out.Bytes(), []byte("standalone")) {{ panic("missing public output") }}
+}}
+""")
+        run(root, "go", "run", "-mod=readonly", ".")
+    print("ARCH-007 go public printer worked without the CLI")
+
+
+def python_surface(source):
+    """Run the same example with and without the private modules, ignoring ambient paths."""
+    script = """
+import sys
+sys.path.insert(0, ".")
+try:
+    from app.public.api import surface
+    print(surface())
+except ModuleNotFoundError as error:
+    print(error.name)
+    sys.exit(3)
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        shutil.copytree(source / "app/public", root / "app/public")
+        shutil.copyfile(source / "app/__init__.py", root / "app/__init__.py")
+        for cwd in (source, root):
+            result = run(cwd, python_cli.python(), "-ISB", "-c", script, check=False)
+            missing = result.stdout.strip()
+            if (cwd == root and result.returncode == 3
+                    and missing in {"app.commands", "app.logic", "app.__main__"}):
+                return ["app.public.api.surface", missing]
+            if result.returncode or result.stdout != "ckeletin-py\n":
+                raise ValueError(f"Inconclusive public call in {cwd}: {result}")
+    print("ARCH-007 python example worked without the CLI")
+    return []
+
+
 def go(source):
     module, read = go_reader(source)
     graph, layers, _ = read()
@@ -82,6 +130,18 @@ def go(source):
         raise ValueError("Incomplete Go package inventory")
     if found := path_to(graph, layers["public"], private):
         return found
+
+    go_surface(source, module)
+    # The public package itself has no direct internal import in this control.
+    bridge = ".ckeletin/pkg/progress"
+    with injected(source / "pkg/checkmate/archprobe.go",
+                  f'package checkmate\nimport _ "{module}/{bridge}"\n'), \
+            injected(source / bridge / "archprobe.go",
+                     f'package progress\nimport _ "{module}/internal/xdg"\n'):
+        changed, mapping, _ = read()
+        if path_to(changed, mapping["public"], private) != ["pkg/checkmate", bridge, "internal/xdg"]:
+            raise ValueError("Go graph missed the two-hop private import")
+    print("ARCH-007 go private path through progress detected")
 
     def native(*expected):
         if expected and expected[0].startswith("pkg/"):
@@ -106,6 +166,8 @@ def python(source):
     validate_layers(graph, layers, {"public", "command", "business", "entry"})
     private = layers["business"] | layers["command"] | layers["entry"]
     if found := path_to(graph, layers["public"], private):
+        return found
+    if found := python_surface(source):
         return found
     interpreter = python_cli.build(source)[0]
 
@@ -163,7 +225,7 @@ def rust(source):
     })
 
     # Build once against the locked pin. Run the same manifest reader against
-    # a temporary public crate, without resolving dependencies or changing Cargo.lock.
+    # two temporary public crates without changing the source workspace lockfile.
     build = run(source, "cargo", "test", "--locked", "-p", "ckeletin", "--test", "arch_allowlist",
                 "--no-run", "--message-format=json")
     artifacts = [json.loads(line) for line in build.stdout.splitlines()]
@@ -172,13 +234,18 @@ def rust(source):
     config = source / "ckeletin-project.toml"
     original = config.read_bytes()
     crate = source / "crates/archpublic"
+    peer = source / "crates/archpeer"
     (crate / "src").mkdir(parents=True)
+    (peer / "src").mkdir(parents=True)
     try:
         replace(config, 'domain = ["crates/domain"]',
-                'domain = ["crates/domain"]\npublic = ["crates/archpublic"]')
+                'domain = ["crates/domain"]\npublic = ["crates/archpeer", "crates/archpublic"]')
         manifest = crate / "Cargo.toml"
         with injected(manifest, '[package]\nname="archpublic"\nversion="0.1.0"\nedition="2024"\n'), \
-                injected(crate / "src/lib.rs", "pub struct Probe;\n"):
+                injected(crate / "src/lib.rs", "pub fn call(f: fn() -> u8) -> u8 { f() }\n"), \
+                injected(peer / "Cargo.toml", '[package]\nname="archpeer"\nversion="0.1.0"\nedition="2024"\n'
+                         '[dependencies]\narchpublic={path="../archpublic"}\n'), \
+                injected(peer / "src/main.rs", "fn main() { assert_eq!(archpublic::call(|| 42), 42); }\n"):
             args = (binary, "public_dependencies_are_exactly_the_allowlist_and_do_not_reach_private_layers",
                     "--exact", "--nocapture")
             dependency = "\n[target.'cfg(windows)'.dependencies]\n" + (
@@ -201,8 +268,16 @@ def rust(source):
                             raise ValueError(f"Temporary public crate did not pass: {result}")
                     assert copy.read_text() == bad
                 print("ARCH-007 rust private detected and restored with foreign copy present")
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for member in (peer, crate):
+                    shutil.copytree(member, root / member.name)
+                run(root / peer.name, "cargo", "run", "--offline", "--quiet")
+                print("ARCH-007 rust temporary public peer called the restored crate without the CLI")
     finally:
         config.write_bytes(original)
+        (peer / "src").rmdir()
+        peer.rmdir()
         (crate / "src").rmdir()
         crate.rmdir()
 

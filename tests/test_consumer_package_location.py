@@ -109,3 +109,34 @@ def test_checker_must_pass_again_after_placement_controls(tmp_path):
     with pytest.raises(ValueError, match="still rejects clean source"):
         location.challenge(tmp_path, "python", native, controls)
     assert observed == ["loose.py", "api_extra/module.py"]
+
+
+def test_public_call_reveals_runtime_dependency_only_when_private_code_is_absent(tmp_path, monkeypatch):
+    app = tmp_path / "app"
+    (app / "public").mkdir(parents=True)
+    (app / "__init__.py").touch()
+    (app / "logic").mkdir()
+    (app / "logic/__init__.py").write_text('value = "ckeletin-py"\n')
+    api = app / "public/api.py"
+    api.write_text('from importlib import import_module\n'
+                   'def surface(): return import_module("app.logic").value\n')
+    # Simulate the clean static graph. The public call is the only witness.
+    layers = {"public": {"app.public.api"}, "business": {"app.logic"},
+              "command": {"app.commands"}, "entry": {"app.__main__"}}
+    graph = {name: set() for layer in layers.values() for name in layer}
+    monkeypatch.setattr(location, "python_reader", lambda _: lambda: (graph, layers, {}))
+    monkeypatch.setattr(location, "unpack", lambda *_: tmp_path)
+    receipt = tmp_path / "receipt"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(receipt))
+    with pytest.raises(SystemExit, match="app.public.api.surface -> app.logic"):
+        location.check("python", tmp_path)
+    assert receipt.read_text() == "arch007=failed\n"
+    receipt.unlink()
+
+    # A missing third-party dependency is inconclusive, not a private edge.
+    api.write_text('import absent_dependency\n')
+    with pytest.raises(ValueError, match="absent_dependency"):
+        location.check("python", tmp_path)
+    assert not receipt.exists()
+    api.write_text('def surface(): return "ckeletin-py"\n')
+    assert not location.python_surface(tmp_path)
