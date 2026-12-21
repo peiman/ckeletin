@@ -140,11 +140,15 @@ def check_refusal(result, case):
         raise AssertionError(f"Unexpected refusal: {result.returncode} {message!r}")
 
 
-def check_inputs(project, policy, catalog, invoke):
+def check_inputs(project, policy, catalog, invoke, *, show_source=False):
     expected = {"neither": [], "id": ["456"], "file": ["789"], "both": ["456", "789"]}
+    if show_source:
+        expected = {"neither": [], "id": ["id=456"], "file": ["file=789"], "both": ["id=456", "file=789"]}
     rejected = {"independent": (), "exactly-one": ("neither", "both"), "at-most-one": ("both",)}[policy]
     observed = {}
     for case, args in calls(catalog).items():
+        if show_source:
+            args.append("--show-source")
         result = invoke(["--output", "json", "lookup", *args])
         if ((project / "customers.txt").read_bytes() != b"123\n"
                 or (project / "ids.txt").read_bytes() != b"789\n"):

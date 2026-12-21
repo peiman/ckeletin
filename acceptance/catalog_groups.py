@@ -41,24 +41,60 @@ pub struct ExclusiveGroup {
             flags.sort();
             Some(ckeletin::catalog::ExclusiveGroup { flags, required: group.is_required_set() })
         }).collect(),""")
-    return (project / "crates/commands/src/root.rs", ".required(true).multiple(false)",
+    src = project / "crates/commands/src"
+    replace(src / "root.rs", "    Lookup {", """    Lookup {
+        #[arg(long)]
+        show_source: bool,""")
+    replace(src / "records.rs", """Commands::Lookup { id, file } => {
+            customers.extend(id.iter().cloned());
+            if let Some(path) = file {
+                customers.push(read_to_string(path)?.trim().to_owned());
+            }""", """Commands::Lookup { id, file, show_source } => {
+            if let Some(value) = id {
+                customers.push(if *show_source { format!("id={value}") } else { value.clone() });
+            }
+            if let Some(path) = file {
+                let value = read_to_string(path)?.trim().to_owned();
+                customers.push(if *show_source { format!("file={value}") } else { value });
+            }""")
+    return (src / "root.rs", ".required(true).multiple(false)",
             ".required(false).multiple(false)", ".required(false).multiple(true)")
 
 
 def python(project):
-    """The demo groups all local flags of lookup. Let both consumers read Command."""
+    """Declare membership once on the two flags, independently of the group mode."""
     commands = project / "app/commands"
     surface = commands / "surface.py"
+    replace(surface, "    description: str | None = None", """    description: str | None = None
+    in_group: bool = False""")
+    replace(surface, 'Flag("--id", False, True), Flag("--file", False, True)', """
+            Flag("--id", False, True, in_group=True),
+            Flag("--show-source", False, False),
+            Flag("--file", False, True, in_group=True)""".lstrip())
+    replace(surface, """    ids = [ns.id] if ns.id else []
+    if ns.file:
+        ids.append(Path(ns.file).read_text().strip())""", """    ids = []
+    if ns.id:
+        ids.append(f"id={ns.id}" if ns.show_source else ns.id)
+    if ns.file:
+        value = Path(ns.file).read_text().strip()
+        ids.append(f"file={value}" if ns.show_source else value)""")
     replace(surface, "    children: tuple[str, ...] = ()", """    children: tuple[str, ...] = ()
     exclusive_required: bool | None = None""")
     replace(surface, 'lookup, flags=(', 'lookup, exclusive_required=True, flags=(')
     replace(commands / "dispatch.py", '''        if command.name == "lookup":
             command_parser = command_parser.add_mutually_exclusive_group(required=True)''',
-            '''        if command.exclusive_required is not None:
-            command_parser = command_parser.add_mutually_exclusive_group(required=command.exclusive_required)''')
+            '''        group = command_parser
+        if command.exclusive_required is not None:
+            group = command_parser.add_mutually_exclusive_group(required=command.exclusive_required)''')
+    replace(commands / "dispatch.py", "        for flag in command.flags:", '''        for flag in command.flags:
+            target = group if flag.in_group else command_parser''')
+    for argument in ("required=flag.required", 'action="store_true"'):
+        call = f'add_argument(flag.long, dest=dest, {argument})'
+        replace(commands / "dispatch.py", "command_parser." + call, "target." + call)
     replace(commands / "catalog.py", "    if command.positionals:", '''    if command.exclusive_required is not None:
         result["exclusive_groups"] = [{
-            "flags": sorted(flag["long"] for flag in result["flags"]),
+            "flags": sorted(flag.long.lstrip("-") for flag in command.flags if flag.in_group),
             "required": command.exclusive_required,
         }]
     if command.positionals:''')
@@ -100,6 +136,15 @@ func exclusiveGroups(c *cobra.Command) []catalog.ExclusiveGroup {
 }
 ''')
     source = project / "cmd/lookup.go"
+    replace(source, "    c.RunE = func", """    show := c.Flags().Bool("show-source", false, "Label the input source")
+    c.RunE = func""")
+    replace(source, '        if id != "" { ids = append(ids, id) }', """        label := func(source, value string) string {
+            if *show { return source + "=" + value }
+            return value
+        }
+        if id != "" { ids = append(ids, label("id", id)) }""")
+    replace(source, "ids = append(ids, strings.TrimSpace(string(data)))",
+            'ids = append(ids, label("file", strings.TrimSpace(string(data))))')
     replace(source, '''    c.MarkFlagsOneRequired("id", "file")
     c.MarkFlagsMutuallyExclusive("id", "file")''', '    exclusive(c, true, "file", "id")')
     return source, 'exclusive(c, true, "file", "id")', 'exclusive(c, false, "file", "id")', ""
@@ -120,6 +165,11 @@ def ask(catalog):
 
 def differences(predicted, observed):
     names = {"neither": "", "id": "id", "file": "file", "both": "file id"}
+    if len(observed) == 8:
+        names.update({case + "+show-source": (name + " show-source").strip()
+                      for case, name in names.items()})
+    if set(names) != set(observed) or set(names.values()) != set(predicted):
+        raise AssertionError("Mismatched combinations")
     return [case for case, name in names.items() if predicted[name] is not (observed[case] == 0)]
 
 
@@ -130,19 +180,35 @@ def without_group(catalog):
     return copy
 
 
-def observe(project, program, policy, *, baseline=None):
+def without_switch(catalog):
+    """Check the added switch before projecting back to the original two inputs."""
+    copy = deepcopy(catalog)
+    lookup, = [c for c in copy["commands"] if c["name"] == "lookup"]
+    flags = lookup["flags"]
+    switches = [f for f in flags if f["long"] == "show-source"]
+    if len(switches) != 1 or switches[0]["required"] is not False or switches[0]["takes_value"] is not False:
+        raise AssertionError("Expected one optional --show-source switch")
+    flags.remove(switches[0])
+    return copy
+
+
+def observe(project, program, policy, *, baseline=None, mixed=False):
     def invoke(args):
         return run(project, *program, *args, check=False, redirect_log=False)
 
     catalog = check_json(invoke(["--output", "json", "catalog"]), "catalog")["data"]
     prediction = ask(catalog)
     print(policy, "prediction", json.dumps(prediction), flush=True)
+    inputs = without_switch(catalog) if mixed else catalog
     if baseline is None:
         if prediction is not None:
             raise AssertionError("Revisit the control if the pinned catalog starts describing groups")
-    elif prediction is None or without_group(catalog) != baseline:
+    elif prediction is None or without_group(inputs) != baseline:
         raise AssertionError("Missing group or changed pre-existing catalog data")
-    actual = check_inputs(project, policy, catalog, invoke)
+    actual = check_inputs(project, policy, inputs, invoke)
+    if mixed:
+        switched = check_inputs(project, policy, inputs, invoke, show_source=True)
+        actual.update({case + "+show-source": code for case, code in switched.items()})
     print(policy, "exits", json.dumps(actual), flush=True)
     if prediction is not None and (misses := differences(prediction, actual)):
         raise AssertionError(f"Incorrect group prediction for {misses}")
@@ -159,20 +225,20 @@ def exercise(work, language):
     # The control currently enforces exactly one through the native parser.
     source, required, optional, independent = INSTALL[language](project)
     build = ADAPTERS[language].build
-    exact, prior, _ = observe(project, build(project), "exactly-one", baseline=baseline)
+    exact, prior, _ = observe(project, build(project), "exactly-one", baseline=baseline, mixed=True)
     replace(source, required, optional)
-    _, _, actual = observe(project, build(project), "at-most-one", baseline=baseline)
-    if differences(prior, actual) != ["neither"]:
-        raise AssertionError("Stale catalog did not mispredict precisely the missing pair")
+    _, _, actual = observe(project, build(project), "at-most-one", baseline=baseline, mixed=True)
+    if differences(prior, actual) != ["neither", "neither+show-source"]:
+        raise AssertionError("Stale catalog did not mispredict both cases without an input")
     # Removing a restriction must not invent a promise about opaque validation.
     before = source.read_text()
     replace(source, optional, independent)
-    ungrouped, _, _ = observe(project, build(project), "independent")
-    if ungrouped != original:
+    ungrouped, _, _ = observe(project, build(project), "independent", mixed=True)
+    if without_switch(ungrouped) != original:
         raise AssertionError("Ungrouped catalog changed")
     source.write_text(before)
     replace(source, optional, required)
-    restored, _, _ = observe(project, build(project), "exactly-one", baseline=baseline)
+    restored, _, _ = observe(project, build(project), "exactly-one", baseline=baseline, mixed=True)
     if restored != exact:
         raise AssertionError("Reverting the declaration did not restore the catalog")
     print(language, "stale prediction detected, independent flags preserved and original group restored")

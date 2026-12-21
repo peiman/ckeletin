@@ -241,28 +241,36 @@ be supplied. Each member stays individually optional.
 | Optional | Accept | Accept | Accept | Reject |
 | Absent | Unknown | Unknown | Unknown | Unknown |
 
+The prototype adds an unrelated local `--show-source` switch. The table
+must hold with the switch both off and on. With it on, the returned ID
+must carry its source, such as `id=456` or `file=789`. The switch alone
+cannot satisfy a required group or conflict with either input.
+
 A fresh [reader process](group_reader.py) receives the JSON catalog on
 standard input before each lookup series. It knows the proposed format
 and the operation. It gets no language, parser rule, help or exit codes.
-For each declaration the trial compares the four predictions with actual
-exits, results, diagnostics and files. It also checks the existing invoice
-exercise. The required group’s predictions must be wrong for exactly one
-case after the switch. Removing the restriction must preserve the original
-ungrouped catalog. Restoring it must reproduce the first grouped catalog.
+For each declaration the trial compares eight predictions with exits,
+returned data, rejection diagnostics and unchanged files. It also checks
+the positional invoice exercise. After changing exactly one to at most
+one, the stale rule must mispredict just the two cases without an input.
+The trial checks the original fields after removing the new metadata
+and switch. Restoring the rule must reproduce the first grouped catalog.
 
-All three pinned demos passed. The cost of getting the information differed.
+All 48 predictions matched in the three disposable demos. The earlier
+Python prototype grouped every local flag. It accepted the switch alone
+and rejected it with either input. Its parser and catalog agreed on that
+mistake. The independent expectations above protect against a repeat.
 
 | Parser | How the prototype derives the group | Limit |
 | --- | --- | --- |
 | Rust · clap | Read the native group and resolve argument IDs to long names. | Skip a group if a member cannot be resolved to a local long flag. |
 | Go · Cobra | One helper registers the native rules and records the group on the command. | Direct registrations outside the helper stay unknown. |
-| Python · argparse | Both parser and catalog read one optional setting on the command declaration. | This fixture groups all local flags together. |
+| Python · argparse | Mark each input as a group member in the shared flag declaration. Register all other flags on the command. | The fixture represents one group per command. |
 
-These observations cover one pair of distinct options. They say nothing
-about repeated arguments, other validators or human discovery. A missing
-group gives the reader no basis to infer independence. The additional
-builds stay opt-in and receive no conformance credit. See
-[FB-039](../feedback/register.json) for the next counterexample.
+The reader handles one pair and at most one independent switch. It does
+not infer relationships from an absent group, or predict repeated
+arguments, hidden validation or human discovery. The builds stay opt-in
+and receive no conformance credit. See [FB-039](../feedback/register.json).
 
 For AGENT-002 the [trial](provider_guides.py) checks the original guide,
 a link and ordinary uses of product names, cursor keys and an identifier.
