@@ -82,7 +82,8 @@ reproduction and the decision in the [feedback register](feedback/register.json)
 Run `task check` and `task test`. The feedback check rejects undecided
 reports and incomplete declarations. Each consumer must publish every ID
 from the current manifest with the correct version and content digest.
-`task generate:conformance` refreshes the snapshots from source archives.
+When an implementation changes a published declaration, include the
+[corresponding snapshot update](#conformance-drift) in the same delivery.
 
 Changes to the report contract must keep the declaration and execution
 results separate. For a new observation, specify the revision, the check
@@ -115,3 +116,30 @@ must cover the **adversarial-input matrix**, not just the happy path:
 `scripts/check_feedback.py` + `tests/test_check_feedback.py` are the worked
 example: every failure mode is tested, and the gate is self-sufficient — it
 cross-checks the spec's own requirement IDs rather than trusting an upstream step.
+
+## Conformance drift
+
+Run `task check:conformance` to compare the committed snapshots with the
+published declarations on each implementation’s `main`. The [daily check](https://github.com/peiman/ckeletin/actions/workflows/refresh-conformance.yml)
+runs the same comparison at 06:00 UTC and on request. It has read access
+only. A changed fetch date alone is harmless.
+
+- **Drifted or new.** Inspect the listed requirements and fields. Trace the
+  change to the implementation revision. If a declaration is wrong, correct
+  it at the source. If the requirement itself looks wrong, use the feedback
+  cycle. A change to a declaration alone earns no execution credit.
+- **Malformed or unreachable.** Check the published report, its referenced
+  files and the availability of the source archive. Resolve the cause and
+  repeat the comparison before refreshing anything.
+
+For an intended change, refresh the affected snapshot in the spec checkout.
+For example, after checking the Go publication, run
+`.venv/bin/python scripts/aggregate_conformance.py --impl ckeletin-go --strict`.
+Use `task generate:conformance` when all three updates are intended. Review
+the diff and explain it in the spec PR. Check whether the implementation
+[pin and qualification](acceptance/README.md#qualification-and-family-health)
+also need updating. Run `task check`, `task test`, `task check:conformance`
+and the relevant consumer cases.
+
+After merge, run **Conformance drift** on the spec’s `main` and confirm all
+three reports match. A passing build alone leaves the drift check unresolved.

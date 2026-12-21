@@ -130,6 +130,11 @@ task test
 These commands validate the specification, declaration snapshots and
 feedback register, then run the test suite for the specification itself.
 
+Run `task check:conformance` to compare the snapshots with the three live
+publications. The [daily drift check](https://github.com/peiman/ckeletin/actions/workflows/refresh-conformance.yml)
+reports changed declarations and incomplete comparisons. See
+[how to investigate drift](CONTRIBUTING.md#conformance-drift).
+
 <details>
 <summary>Run the same checks without Task</summary>
 

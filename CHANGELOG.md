@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- The [daily conformance check](CONTRIBUTING.md#conformance-drift) now reports drift without pushing a branch or opening a PR. It and `task check:conformance` fail on changed or missing snapshots and invalid or unreachable publications. Plain `--check` retains its listing behavior.
+
 - [AGENT-002](acceptance/provider_guides.py) now checks whether a reference hides a direct provider instruction. The family report requires a successful native trial for partial evidence. [FB-035](feedback/register.json) records the open question about neutral mentions.
 
 - [UPD-003](acceptance/update_status.py) now checks which revision the comparison read and which commit an update selected. It covers changed files at the same version, exact replay and a moving default branch.

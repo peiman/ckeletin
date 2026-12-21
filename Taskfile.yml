@@ -36,10 +36,10 @@ tasks:
       - '{{.PYTHON}} scripts/validate_spec.py'
 
   check:conformance:
-    desc: Report which implementations' published reports have drifted (no writes)
+    desc: Fail on drift, missing snapshots or uncheckable publications (read-only)
     deps: [setup]
     cmds:
-      - '{{.PYTHON}} scripts/aggregate_conformance.py --check'
+      - '{{.PYTHON}} scripts/aggregate_conformance.py --check --strict'
 
   feedback:check:
     desc: Enforce the spec feedback cycle (register triaged+decided; consumers conform)
