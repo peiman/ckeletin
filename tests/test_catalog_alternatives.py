@@ -69,3 +69,19 @@ def test_ambiguous_path_is_inconclusive():
     view["commands"] *= 2
     with pytest.raises(AssertionError):
         trial.calls(view)
+
+
+@pytest.mark.parametrize("names", ["id file", "file id"])
+@pytest.mark.parametrize("case,reason", [
+    ("neither", "at least one of the flags in the group [{}] is required"),
+    ("both", "if any flags in the group [{}] are set none of the others can be"),
+])
+def test_group_diagnostic_identifies_the_pair_in_either_order(names, case, reason):
+    trial.check_refusal(CompletedProcess([], 1, "", reason.format(names)), case)
+
+
+@pytest.mark.parametrize("names", ["id other", "file file", "id file other"])
+def test_other_group_cannot_explain_lookup_refusal(names):
+    trial_result = CompletedProcess([], 1, "", f"one of the flags in [{names}] is required")
+    with pytest.raises(AssertionError):
+        trial.check_refusal(trial_result, "neither")

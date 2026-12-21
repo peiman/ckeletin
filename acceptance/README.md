@@ -215,6 +215,55 @@ Treat an absent relationship as unknown. [FB-039](../feedback/register.json)
 asks how to expose parser-declared groups. A future difference between
 the catalogs warrants inspection. The trial does not require the gap to persist.
 
+**AGENT-006 prototype · Can a caller predict a change in the group rule?**
+
+The [follow-up](catalog_groups.py) changes only disposable consumers.
+Spec 0.17.1 does not define this field. Run after `task setup` with
+the same toolchains as the comparison above.
+
+```sh
+.venv/bin/python -m acceptance.catalog_groups go
+.venv/bin/python -m acceptance.catalog_groups python
+.venv/bin/python -m acceptance.catalog_groups rust
+```
+
+The proposed command field describes mutually exclusive local flags by
+long name. The group’s `required` bit governs whether zero members may
+be supplied. Each member stays individually optional.
+
+```json
+{"exclusive_groups": [{"flags": ["file", "id"], "required": true}]}
+```
+
+| Group | Neither | ID | File | Both |
+| --- | --- | --- | --- | --- |
+| Required | Reject | Accept | Accept | Reject |
+| Optional | Accept | Accept | Accept | Reject |
+| Absent | Unknown | Unknown | Unknown | Unknown |
+
+A fresh [reader process](group_reader.py) receives the JSON catalog on
+standard input before each lookup series. It knows the proposed format
+and the operation. It gets no language, parser rule, help or exit codes.
+For each declaration the trial compares the four predictions with actual
+exits, results, diagnostics and files. It also checks the existing invoice
+exercise. The required group’s predictions must be wrong for exactly one
+case after the switch. Removing the restriction must preserve the original
+ungrouped catalog. Restoring it must reproduce the first grouped catalog.
+
+All three pinned demos passed. The cost of getting the information differed.
+
+| Parser | How the prototype derives the group | Limit |
+| --- | --- | --- |
+| Rust · clap | Read the native group and resolve argument IDs to long names. | Skip a group if a member cannot be resolved to a local long flag. |
+| Go · Cobra | One helper registers the native rules and records the group on the command. | Direct registrations outside the helper stay unknown. |
+| Python · argparse | Both parser and catalog read one optional setting on the command declaration. | This fixture groups all local flags together. |
+
+These observations cover one pair of distinct options. They say nothing
+about repeated arguments, other validators or human discovery. A missing
+group gives the reader no basis to infer independence. The additional
+builds stay opt-in and receive no conformance credit. See
+[FB-039](../feedback/register.json) for the next counterexample.
+
 For AGENT-002 the [trial](provider_guides.py) checks the original guide,
 a link and ordinary uses of product names, cursor keys and an identifier.
 It then puts a direct instruction alone, after a reference and before a
