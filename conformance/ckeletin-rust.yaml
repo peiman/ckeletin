@@ -22,12 +22,13 @@ requirements:
     - crates/cli/tests/universal_guide.rs::rejects_missing_and_blank_guides
   CKSPEC-AGENT-002:
     status: declared
-    evidence: AGENTS.md reviewed — no provider-specific content.
-    enforcement_level: honor-system
-    violation_evidence: 'Analysis: AGENTS.md carries no Claude/Gemini/Copilot-specific instructions
-      (provider rules live in CLAUDE.md). A grep can''t distinguish a provider *reference*
-      (e.g. ''see CLAUDE.md'') from a provider *instruction*, so the absence is verified at
-      review. Artifact: AGENTS.md.'
+    evidence: The CLI integration test checks direct provider instructions even beside a file
+      reference. Review indirect wording, examples and other providers or languages.
+    enforcement_level: test
+    tests:
+    - cargo test --locked -p cli --test provider_instructions
+    violation_tests:
+    - crates/cli/tests/provider_instructions.rs::rejects_directives_beside_references
   CKSPEC-AGENT-003:
     status: declared
     evidence: The reference test checks provider links and imports against the root AGENTS.md.
