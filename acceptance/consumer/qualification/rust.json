@@ -1,15 +1,15 @@
 {
-  "pr": 172,
-  "head": "1fe1eccd1bb0336094e7e4e0e44acd4792b4c694",
-  "merge": "4236a1e7b57d9c4a968b858008a057d92ed0eb21",
-  "job": 156557271124,
-  "run": 50734312141,
+  "pr": 173,
+  "head": "2470d26fb9546eda474916cbbbda625486534003",
+  "merge": "735d271e24155e430ba72809f848b6865ba2ebf8",
+  "job": 156690723151,
+  "run": 50775213495,
   "attempt": 1,
   "action": "dcc6dbbfccab5c4c506fa959b7c7b86479c2afcf",
-  "log_sha256": "da0a5fb7b1a7fcdf6b406d4aaa2bab1c6d72f37651890284624cb638452bbf31",
+  "log_sha256": "9fd8fe087752ac5dcb38eb73583ad4174b008d054704842ffb632e21e5bdef3e",
   "cases": {
     "test_consumer[rust]": [
-      "rust next 1fe1eccd1bb0336094e7e4e0e44acd4792b4c694",
+      "rust next 2470d26fb9546eda474916cbbbda625486534003",
       "first build and identity passed",
       "commands, persistence, default, catalog and exit 42 passed",
       "committed edit matching upstream development protected",
@@ -26,17 +26,17 @@
       "rust latest 7143ac9f75dd15918430d88a2741b15e00de23f2",
       "first build and identity passed",
       "commands, persistence, default, catalog and exit 42 passed",
-      "rust next 1fe1eccd1bb0336094e7e4e0e44acd4792b4c694",
+      "rust next 2470d26fb9546eda474916cbbbda625486534003",
       "PASSED"
     ]
   },
   "suite": {
-    "id": 5977511799,
+    "id": 5982609816,
     "repository_name": "ckeletin-rust",
     "ref": "refs/heads/main",
-    "before_sha": "c9162f9310302c52bd7bdd4cbdec9b2fe59e0e87",
-    "after_sha": "4236a1e7b57d9c4a968b858008a057d92ed0eb21",
-    "pushed_at": "2026-12-21T06:43:24+01:00",
+    "before_sha": "4236a1e7b57d9c4a968b858008a057d92ed0eb21",
+    "after_sha": "735d271e24155e430ba72809f848b6865ba2ebf8",
+    "pushed_at": "2026-12-21T11:24:05+01:00",
     "result": "pass",
     "rule_source": {
       "type": "ruleset",
