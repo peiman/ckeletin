@@ -7,7 +7,7 @@
     "before_023": "a3cd15687db6f9ee6320c6131543a8417baff8f7",
     "release_023": "bd5af23599e3a3bb83ad9258e9540bd78867de03",
     "latest": "92c351e7a04a7c0ed92228e3197286da757e06e0",
-    "next": "861407afbd880786cbbf555c0587acb32eafdf4a",
+    "next": "66ca6f51d81ca25d72f77baaf4f19cc44610a93c",
     "older": "0e0b9f19fe174b560cf81c1ec01df7add3663973"
   },
   "rust": {
@@ -20,7 +20,7 @@
   },
   "py": {
     "latest": "90dd5a2c1e00a6eff4a2eba84d301cc5fada0340",
-    "next": "3e6e53418aaac48fe62022ecb3c5c6042aebccd5",
+    "next": "1ecbf540102d158ffb648f5517eff30b44a69265",
     "start": "daa7f537b96c9e531ec77af7cc3f9c589a2e02b9"
   },
   "muster": {
