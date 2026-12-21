@@ -304,6 +304,15 @@
       "status": "rejected",
       "decision": "reject",
       "rationale": "Reject direct imports as the sole evidence of independence. Keep ARCH-007 and the dependency directions in ARCH-002. ARCH-001 already states the reuse goal. A public peer with a caller-supplied function worked in each language. An isolated call exposed the runtime dependency despite a clean graph. Run acceptance/package_location.py and tests/test_consumer_package_location.py. Keep a representative call alongside static checks. Drop the repeated helper variants from routine CI. Leave FB-025 open. Revisit the ownership of indirect paths when a real public library needs a specific private dependency or a declared external helper brings CLI code into a supported build."
+    },
+    {
+      "id": "FB-034",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-AGENT-001",
+      "summary": "Should guide checks require specific section names? In a copy of Python aefcbca rename the Purpose, Commands and Troubleshooting headings without changing the instructions. The native check rejects it. A guide containing only Purpose Directory Commands Conventions Troubleshoot passes that check and both Go fbeb4cc keyword checks for AGENT-004. In Go and Rust b181763 the mapped file test also accepts a blank guide, although separate provider tests catch it.",
+      "status": "rejected",
+      "decision": "reject",
+      "rationale": "Reject prescribed headings. Keep AGENT-001 partial and review the six areas and AGENT-004 usefulness in context. A guide pointing to an invented directory and command passed all three presence checks. In acceptance/provider_guides.py keep missing, blank, retitled and restored controls. The retitled guide exposed a false rejection that negative tests alone missed. Leave the misleading example in review guidance instead of requiring a guard to accept bad advice forever. Revisit when a project can reliably check its documented tasks without executing arbitrary prose."
     }
   ]
 }

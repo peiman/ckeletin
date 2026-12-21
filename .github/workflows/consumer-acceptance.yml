@@ -171,7 +171,7 @@ jobs:
       - name: Record ENF-007 violation
         if: failure() && steps.feedback.outputs.enf007 == 'failed'
         run: echo "Generated feedback did not match the controlled gaps."
-      - name: Challenge provider guide links
+      - name: Challenge universal guides and provider links
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
         run: python -m acceptance.provider_guides "${{ matrix.case }}"
       - name: Check scaffold artifact ownership

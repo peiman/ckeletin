@@ -1,12 +1,13 @@
-"""AGENT-003. Challenge the native guard without trusting publisher commands."""
+"""AGENT-001 and AGENT-003. Challenge the native guards without trusting publisher commands."""
 
 from pathlib import Path
+import re
 import sys
 import tempfile
 
 import pytest
 
-from scripts.evidence import provider_guides
+from scripts.evidence import provider_guides, universal_guide
 from .consumer.project import run, unpack
 
 PYTHON_CHECK = """
@@ -30,16 +31,65 @@ GUARDS = {
 }
 
 
-def confirm(language, result, valid):
-    _, success, reason = GUARDS[language]
+# Keep these commands independent of the mapping in the source under test.
+UNIVERSAL = {
+    "go": (["go", "test", "-count=1", "-v", "./test/conformance", "-run", "^TestUniversalGuide$"],
+           "PASS: TestUniversalGuide", "AGENT-001"),
+    "rust": (["cargo", "test", "--locked", "-p", "cli", "--test", "universal_guide",
+              "universal_guide_is_present", "--", "--exact"],
+             "universal_guide_is_present ... ok", "AGENT-001"),
+    "python": ([sys.executable, "-c", PYTHON_CHECK], "find_agent_violations passed", "AGENTS.md is empty"),
+}
+
+
+def challenge_universal(language, root):
+    path = root / "AGENTS.md"
+    baseline = universal_guide(root)
+    if baseline["status"] != "partial":
+        raise RuntimeError(f"Cannot challenge original AGENTS.md: {baseline['reason']}")
+    original = path.read_bytes()
+    # Change headings only. Retain the actual project instructions.
+    retitled = original
+    for old, new in [(b"Purpose", b"Overview"), (b"Commands", b"Usage"), (b"Troubleshooting", b"Debugging")]:
+        retitled = re.sub(rb"(?im)^(#+ +)" + old + rb" *$", rb"\1" + new, retitled)
+    try:
+        for case, content, valid in [
+            ("original", original, True),
+            ("missing", None, False),
+            ("empty", b"", False),
+            ("whitespace", " \t\r\n\u00a0\u2003".encode(), False),
+            ("retitled", retitled, True),
+            ("restored", original, True),
+        ]:
+            if case == "retitled" and retitled == original:
+                continue  # These titles are optional.
+            if content is None:
+                path.unlink()
+            else:
+                path.write_bytes(content)
+            observed = universal_guide(root)
+            if observed["status"] != ("partial" if valid else "failed"):
+                raise AssertionError(f"{case}: unexpected family observation {observed}")
+            result = run(root, *UNIVERSAL[language][0], check=False)
+            confirm(language, result, valid, universal=True, missing=content is None)
+            print("AGENT-001", language, case, "accepted" if valid else "refused", flush=True)
+    finally:
+        path.write_bytes(original)
+
+
+def confirm(language, result, valid, *, universal=False, missing=False):
+    _, success, reason = (UNIVERSAL if universal else GUARDS)[language]
+    if universal and language == "python" and missing:
+        reason = "AGENTS.md is missing"
+    name = "AGENTS.md" if universal else "CLAUDE.md"
     output = result.stdout + result.stderr
     if valid:
         if result.returncode or success not in output:
-            raise RuntimeError(f"Native provider control did not pass: {output[-1000:]}")
+            raise RuntimeError(f"Native {name} control did not pass: {output[-1000:]}")
     elif not result.returncode:
-        raise AssertionError("Native guard accepted a broken provider pointer")
-    elif reason not in output or "CLAUDE.md" not in output:
-        raise RuntimeError(f"Cannot attribute refusal to the broken guide: {output[-1000:]}")
+        raise AssertionError(f"Native guard accepted a broken {name} control")
+    elif result.returncode < 0 or reason not in output or name not in output:
+        raise RuntimeError(f"Cannot attribute refusal to {name}: {output[-1000:]}")
 
 
 def challenge(language, root):
@@ -65,7 +115,9 @@ def challenge(language, root):
 
 @pytest.mark.parametrize("language", GUARDS)
 def test_provider_guides(tmp_path, language):
-    challenge(language, unpack(tmp_path, "py" if language == "python" else language, "next"))
+    root = unpack(tmp_path, "py" if language == "python" else language, "next")
+    challenge_universal(language, root)
+    challenge(language, root)
 
 
 if __name__ == "__main__":

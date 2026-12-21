@@ -85,6 +85,24 @@ replay case. A skipped case or an unrelated successful job cannot verify
 
 Use `task test:consumers -- -k test_publication` for all three languages or
 `python -m acceptance.publication go` for one (`python` and `rust` also work).
+For AGENT-001 the [source check](../scripts/evidence.py) looks for a
+nonblank `AGENTS.md` at the project root. A missing or blank guide fails.
+If the checker cannot read the text as UTF-8, the result is unverified.
+A nonblank guide earns partial evidence. The [native trial](provider_guides.py)
+removes the guide, tries empty and whitespace-only files, renames common
+headings when present and restores the original. Each refusal must identify
+the guide and the relevant check. Selecting zero tests cannot pass.
+
+A guide with the right headings and an invented command passed the presence
+checks. See [FB-034](../feedback/register.json). For review, pick a common
+task such as running the tests. In a disposable checkout, follow the guide,
+compare the described layout and conventions with the code and try the
+troubleshooting advice on a known failure. Check all six areas in
+[AGENT-001](../spec/05-agent-readiness.yaml). Record the reviewer, revision,
+task, expected and actual results, gaps and whether the guide alone was
+enough for that task (AGENT-004). A single successful command cannot settle
+either judgment.
+
 For AGENT-003 the [source check](../scripts/evidence.py) reads Markdown
 links, including reference definitions, and standalone imports in
 `CLAUDE.md`, `GEMINI.md`, `.cursorrules` and `.github/copilot-instructions.md`.
@@ -95,8 +113,8 @@ provider files, a plain mention alone or an unsupported citation leaves
 the result unverified. Only the file destination is checked. Review the
 instructions, provider guidance and possible duplication separately.
 
-The [native trial](provider_guides.py) copies each pinned implementation
-and runs its own guard against the original guide, a Markdown reference,
+The same trial runs the native pointer check against the original
+provider guide, a Markdown reference,
 a wrong destination, a mixed pair of good and bad pointers and the
 restored original. It requires the intended check to run and a refusal
 to identify the damaged guide. This guards against regressions in the

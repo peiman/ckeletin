@@ -120,9 +120,22 @@ def guide_destinations(text):
                     yield match[1]
 
 
-def provider_guides(root):
+def universal_guide(root):
+    path = root / "AGENTS.md"
+    try:
+        text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    except (OSError, UnicodeError):
+        return finding("unverified", "Could not read AGENTS.md as UTF-8.", path="AGENTS.md")
+    if not text.strip():
+        return finding("failed", "Missing or empty AGENTS.md.")
+    return finding("partial", "Found a nonblank universal guide. Accuracy and completeness need review.",
+                   path="AGENTS.md")
+
+
+def provider_guides(root, guide=None):
     """Observe direct local pointers in known provider files. Other syntax needs review."""
-    guide = root / "AGENTS.md"
+    if guide is None:
+        guide = universal_guide(root)
     seen = []
     uncertain = []
     for name in ("CLAUDE.md", "GEMINI.md", ".cursorrules", ".github/copilot-instructions.md"):
@@ -130,8 +143,10 @@ def provider_guides(root):
         if not path.is_file():
             continue
         seen.append(name)
-        if not guide.is_file() or not guide.read_bytes().strip():
+        if guide["status"] == "failed":
             return finding("failed", "Provider guide has no usable project guide.", path=name)
+        if guide["status"] == "unverified":
+            return finding("unverified", "Could not check the project guide.", path=name)
         text = path.read_text(encoding="utf-8")
         found = False
         for target in guide_destinations(text):
@@ -154,13 +169,9 @@ def provider_guides(root):
 
 def assess(lang, root, spec, lifecycle):
     observations = changelog(root, lang)
-    observations["CKSPEC-AGENT-003"] = provider_guides(root)
-    guide = root / "AGENTS.md"
-    if guide.is_file() and guide.read_text(encoding="utf-8").strip():
-        observations["CKSPEC-AGENT-001"] = finding(
-            "partial", "Found a nonempty universal guide. Completeness still needs review.", path="AGENTS.md")
-    else:
-        observations["CKSPEC-AGENT-001"] = finding("failed", "Missing or empty AGENTS.md.")
+    guide = universal_guide(root)
+    observations["CKSPEC-AGENT-001"] = guide
+    observations["CKSPEC-AGENT-003"] = provider_guides(root, guide)
     for suffix, reason in {
         "005": "The declared IDs match the manifest. Generator behavior on omission is untested here.",
         "006": "Violation references or explanations are present. Their effectiveness still needs evidence.",

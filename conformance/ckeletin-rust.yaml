@@ -7,18 +7,19 @@
 
 implementation: ckeletin-rust
 spec_version: 0.17.1
-report_date: '2026-12-20'
+report_date: '2026-12-21'
 scope: declarations
 spec_sha256: 30b66e15fb2ca6f5c7c32b938be1d1babd6541268ef5eb780da653ab7acb7956
 requirements:
   CKSPEC-AGENT-001:
     status: declared
-    evidence: AGENTS.md exists with required sections.
-    enforcement_level: script
+    evidence: The CLI integration test requires a readable, nonblank root AGENTS.md independently
+      of provider files. Accuracy and completeness need review.
+    enforcement_level: test
     tests:
-    - test -f AGENTS.md
-    violation_evidence: The `test -f AGENTS.md` check is run by `just conform` (CI conform
-      job); a missing AGENTS.md fails the check and conform exits non-zero.
+    - cargo test --locked -p cli --test universal_guide
+    violation_tests:
+    - crates/cli/tests/universal_guide.rs::rejects_missing_and_blank_guides
   CKSPEC-AGENT-002:
     status: declared
     evidence: AGENTS.md reviewed — no provider-specific content.
@@ -38,12 +39,13 @@ requirements:
     - .ckeletin/conform/tests/provider_guides.rs::rejects_broken_provider_pointers
   CKSPEC-AGENT-004:
     status: declared
-    evidence: 'AGENTS.md covers: purpose, architecture, commands, conventions, testing, troubleshooting.'
+    evidence: Review whether AGENTS.md explains the layout, commands, conventions, testing
+      and troubleshooting for common tasks.
     enforcement_level: honor-system
     violation_evidence: 'Analysis: AGENTS.md covers purpose, architecture, commands, conventions,
       testing, and troubleshooting. ''Sufficient for common tasks without other docs'' is
-      a sufficiency judgment a check can''t make; verified at review. Artifact: AGENTS.md
-      section structure.'
+      a sufficiency judgment a check can''t make; review the actual instructions in AGENTS.md
+      against the project.'
   CKSPEC-AGENT-005:
     status: declared
     evidence: --output json flag provides machine-readable output. No protocol layer required.

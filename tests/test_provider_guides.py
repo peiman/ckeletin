@@ -1,4 +1,4 @@
-"""AGENT-003. The visible label alone cannot establish a working pointer."""
+"""AGENT-001 and AGENT-003. Check the project guide and pointers to it."""
 
 import pytest
 
@@ -80,3 +80,56 @@ def test_failed_build_and_no_matching_tests_cannot_prove_detection(language):
     for diagnostic in ("compile failed", reason, "cannot compile CLAUDE.md"):
         with pytest.raises(RuntimeError):
             confirm(language, CompletedProcess([], 1, "", diagnostic), False)
+
+
+@pytest.mark.parametrize("content", [None, "", " \t\r\n", "\u00a0\u2003", "## Usage\nRun the wrong command."])
+def test_universal_guide_and_provider_agree_on_blank_text(tmp_path, content):
+    ids = ("CKSPEC-AGENT-001", "CKSPEC-AGENT-003", "CKSPEC-AGENT-004")
+    spec = {"requirements": [{"id": name, "level": "MUST" if name == ids[0] else "SHOULD"} for name in ids], "content_sha256": "a" * 64}
+    (tmp_path / "CLAUDE.md").write_text("@AGENTS.md")
+    if content is not None:
+        (tmp_path / "AGENTS.md").write_text(content, encoding="utf-8")
+    rows = assess("rust", tmp_path, spec, None)["requirements"]
+    expected = "partial" if content and content.strip() else "failed"
+    assert rows[ids[0]]["status"] == rows[ids[1]]["status"] == expected
+    assert rows[ids[2]]["status"] == "unverified"
+
+
+def test_unreadable_project_guide_does_not_earn_credit(tmp_path):
+    from scripts.evidence import universal_guide
+
+    (tmp_path / "CLAUDE.md").write_text("@AGENTS.md")
+    (tmp_path / "AGENTS.md").write_bytes(b"\xff")
+    assert universal_guide(tmp_path)["status"] == verdict(tmp_path)["status"] == "unverified"
+
+
+@pytest.mark.parametrize("language", ["go", "rust", "python"])
+def test_universal_control_requires_execution_and_attributed_rejection(language):
+    from subprocess import CompletedProcess
+
+    from acceptance.provider_guides import UNIVERSAL, confirm
+
+    _, success, reason = UNIVERSAL[language]
+    confirm(language, CompletedProcess([], 0, success, ""), True, universal=True)
+    confirm(language, CompletedProcess([], 1, "", f"{reason} AGENTS.md is empty"), False, universal=True)
+    with pytest.raises(RuntimeError):
+        confirm(language, CompletedProcess([], 0, "0 tests", ""), True, universal=True)
+    with pytest.raises(AssertionError):
+        confirm(language, CompletedProcess([], 0, "", reason), False, universal=True)
+    with pytest.raises(RuntimeError):
+        confirm(language, CompletedProcess([], 1, "", "AGENTS.md compiler error"), False, universal=True)
+
+
+@pytest.mark.parametrize("kind", ["missing", "directory", "blank", "invalid encoding"])
+def test_universal_trial_requires_a_usable_original(tmp_path, kind):
+    from acceptance.provider_guides import challenge_universal
+
+    path = tmp_path / "AGENTS.md"
+    if kind == "directory":
+        path.mkdir()
+    elif kind == "blank":
+        path.write_bytes(b" ")
+    elif kind == "invalid encoding":
+        path.write_bytes(b"\xff")
+    with pytest.raises(RuntimeError, match="original AGENTS.md"):
+        challenge_universal("python", tmp_path)

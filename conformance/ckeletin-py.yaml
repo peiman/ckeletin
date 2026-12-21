@@ -7,19 +7,20 @@
 
 implementation: ckeletin-py
 spec_version: 0.17.1
-report_date: '2026-12-20'
+report_date: '2026-12-21'
 scope: declarations
 spec_sha256: 30b66e15fb2ca6f5c7c32b938be1d1babd6541268ef5eb780da653ab7acb7956
 requirements:
   CKSPEC-AGENT-001:
     status: declared
-    evidence: AGENTS.md is the guide. framework/checks/agents.py::find_agent_violations requires
-      it.
+    evidence: framework/checks/agents.py::find_agent_violations requires a readable, nonblank
+      root AGENTS.md.
     enforcement_level: script
     tests:
     - framework/checks/agents.py::find_agent_violations
     violation_tests:
     - tests/test_docs.py::DocsTest.test_missing_agents_file
+    - tests/test_docs.py::DocsTest.test_blank_universal_guide_is_rejected
   CKSPEC-AGENT-002:
     status: declared
     evidence: framework/checks/agents.py::find_agent_violations rejects a provider name in
@@ -43,13 +44,11 @@ requirements:
     - tests/test_docs.py::DocsTest.test_broken_provider_pointers
   CKSPEC-AGENT-004:
     status: declared
-    evidence: AGENTS.md has purpose, directory, commands, conventions, and troubleshooting.
-      framework/checks/agents.py::find_agent_violations requires those labels.
-    enforcement_level: script
-    tests:
-    - framework/checks/agents.py::find_agent_violations
-    violation_tests:
-    - tests/test_docs.py::DocsTest.test_missing_section_is_rejected
+    evidence: Review whether AGENTS.md explains the layout, commands, conventions, testing
+      and troubleshooting for common tasks.
+    enforcement_level: honor-system
+    violation_evidence: Review AGENTS.md against real tasks. Headings can vary while the instructions
+      stay the same.
   CKSPEC-AGENT-005:
     status: declared
     evidence: app/commands/dispatch.py::main is the interface. app/commands/catalog.py::payload
