@@ -3,7 +3,7 @@
 import os
 import shutil
 
-from .project import FIXTURES, run
+from .project import FIXTURES, replace, run
 
 WINDOWS = os.name == "nt"
 framework = ".ckeletin"
@@ -21,6 +21,12 @@ def build(project):
 
 def customize(project):
     shutil.copytree(FIXTURES / "go", project, dirs_exist_ok=True)
+    # Released scaffolds keep their original commands during updates.
+    catalog = project / "cmd/catalog.go"
+    if catalog.exists() and "func withPositional(" in catalog.read_text():
+        replace(project / "cmd/demo.go",
+                'return &cobra.Command{Use: name + " ID", Short: description, Args: cobra.ExactArgs(1), RunE: runDemo}',
+                'return withPositional(&cobra.Command{Use: name, Short: description, RunE: runDemo}, "id", true)')
     path = project / "internal/projectdefaults/ckeletin-project.toml"
     path.write_text('[defaults]\n"app.output_format" = "json"\n')
 

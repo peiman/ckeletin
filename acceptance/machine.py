@@ -13,7 +13,7 @@ import pytest
 from .consumer import golang, python_cli, rust
 from .consumer.project import environment, replace
 from .envelope import Envelopes, EnvelopeViolation
-from .inventory import expected_exit, plan
+from .inventory import expected_exit, invoice_call, plan
 from .lifecycle import initialize
 
 ADAPTERS = {"go": golang, "python": python_cli, "rust": rust}
@@ -158,6 +158,22 @@ def customer_recovery(records, invoke):
     listing(expected)
 
 
+def validate_from_catalog(catalog, records, invoke):
+    """The operation and expected effects come from the fixture, never from help."""
+    args = invoice_call(catalog, {"id": "456"})
+    before = records.read_bytes()
+    result = check_json(invoke(args), "invoice validate")["data"]
+    if not isinstance(result, dict) or result.get("valid") is not True:
+        raise AssertionError("AGENT-006: the described invoice call did not validate the known ID")
+    if records.read_bytes() != before:
+        raise AssertionError("AGENT-006: invoice validation changed customer records")
+    if invoke(args[:-1]).returncode not in (1, 2):
+        raise AssertionError("AGENT-006: expected a usage error without the required ID")
+    check_json(invoke([*args[:-1], "bad"]), "invoice validate", 42)
+    if records.read_bytes() != before:
+        raise AssertionError("AGENT-006: rejected validation changed customer records")
+
+
 def exercise(work, language):
     adapter = ADAPTERS[language]
     # Do not let the lifecycle smoke tests consume a real routing or exit
@@ -179,6 +195,8 @@ def exercise(work, language):
     catalog = check_json(invoke(["--output", "json", "catalog"]), "catalog", envelopes=envelopes)["data"]
     cases = [case for case in plan(language, catalog, upstream, project) if case.command != "completion"]
     records = project / "customers.txt"
+    validate_from_catalog(catalog, records, invoke)
+    print("AGENT-006", language, "invoice ID bound from catalog, omission and invalid ID rejected", flush=True)
     customer_recovery(records, invoke)
     print("AGENT-005", language, "usage recovery, validation and one persisted customer confirmed", flush=True)
     records.write_text("123\n")  # Restore the seed for the independent inventory checks.
@@ -231,6 +249,7 @@ def exercise(work, language):
     print("OUT-002", language, len(paths), "JSON command paths passed", flush=True)
     scope = envelopes.finish(language, paths)
     _record("agent005=partial")
+    _record("agent006=partial")
     return scope
 
 

@@ -340,6 +340,15 @@
       "status": "discussing",
       "decision": "discuss",
       "rationale": "Keep the CLI-first MUST. For the next revision, define the scope as the supported user operations and ask reviewers to compare it with operations available through other interfaces. Use an independently known effect and recovery from bad input for each representative workflow. Do not infer the operation list from the CLI alone. Optional positional metadata under AGENT-006 and native usage errors under OUT-002 are legitimate today. Test whether a second operation needs richer discovery before requiring more catalog fields. The real write and a fresh listing caught a false success without another build. Fixed commands still assume the path. Asking someone to imagine the app supplied no review evidence. Next time provide a runnable demo and its guide before revealing commands."
+    },
+    {
+      "id": "FB-038",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-AGENT-006",
+      "summary": "Does a catalog derived from the parser always describe a usable call? In the generated invoice demo at spec 5066a6b a caller given only the operation and id=456 could bind the ID in Rust 735d271. Go 861407a and Python 3e6e534 listed the operation without that positional argument. The Python fixture added it directly to argparse. Cobra exposed an opaque count validator. Positional metadata is optional in spec 0.17.1.",
+      "status": "discussing",
+      "decision": "discuss",
+      "rationale": "Keep the SHOULD and the existing core. Propose that a catalog describe ordered names, requiredness and fixed choices for positional arguments when the parser or a shared declaration exposes them. Omission means unknown. Never infer arguments from display text or promise validity under business rules. Test the proposal on repeated arguments and alternative forms before standardizing richer constraints. A shared parser tree prevents some name drift but can still lose information during serialization. The invoice caller now binds one known operation without help and checks parser rejection and business validation separately. It cannot establish independent discovery or complete coverage. Reusing the existing build kept the check small. Try a different reader and a command with alternatives before adding more fields."
     }
   ]
 }
