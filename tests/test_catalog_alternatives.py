@@ -85,3 +85,18 @@ def test_other_group_cannot_explain_lookup_refusal(names):
     trial_result = CompletedProcess([], 1, "", f"one of the flags in [{names}] is required")
     with pytest.raises(AssertionError):
         trial.check_refusal(trial_result, "neither")
+
+
+def test_accepted_switch_must_affect_the_result(tmp_path):
+    (tmp_path / "customers.txt").write_bytes(b"123\n")
+    (tmp_path / "ids.txt").write_bytes(b"789\n")
+
+    def ignore_switch(args):
+        assert "--show-source" in args
+        if "--id" not in args:
+            return CompletedProcess(args, 2, "", "one of --id --file required")
+        return CompletedProcess(args, 0,
+            '{"command":"lookup","status":"success","data":{"customers":["456"]},"error":null}', "")
+
+    with pytest.raises(AssertionError, match="returned"):
+        trial.check_inputs(tmp_path, "exactly-one", surface("id", "file"), ignore_switch, show_source=True)

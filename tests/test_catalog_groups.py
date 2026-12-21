@@ -87,3 +87,77 @@ def test_isolated_caller_gets_the_catalog_only():
     assert ask(view) == predict(view)
     del view["commands"][0]["exclusive_groups"]
     assert ask(view) is None
+
+
+def mixed(required=True):
+    view = catalog(required)
+    view["commands"][0]["flags"].insert(1, {"long": "show-source", "takes_value": False, "required": False})
+    return view
+
+
+@pytest.mark.parametrize("required", [True, False])
+def test_switch_has_no_effect_on_the_group(required):
+    from acceptance.catalog_groups import ask
+    predictions = ask(mixed(required))
+    assert predictions == {
+        "": not required, "file": True, "id": True, "file id": False,
+        "show-source": not required, "file show-source": True, "id show-source": True,
+        "file id show-source": False,
+    }
+
+
+def test_switch_order_and_name_are_not_hardcoded():
+    view = mixed()
+    command = view["commands"][0]
+    command["flags"][1]["long"] = "annotate"
+    command["flags"].reverse()
+    assert predict(view)["annotate id"] is True
+    assert predict(view)["annotate"] is False
+
+
+def test_unknown_stays_unknown_with_an_extra_switch():
+    view = mixed()
+    del view["commands"][0]["exclusive_groups"]
+    assert predict(view) is None
+
+
+@pytest.mark.parametrize("members", [["id", "file", "show-source"], ["file", "show-source"]])
+def test_do_not_silently_count_the_switch_as_an_input(members):
+    view = mixed()
+    view["commands"][0]["exclusive_groups"][0]["flags"] = members
+    with pytest.raises(ValueError):
+        predict(view)
+
+
+def test_wrong_group_rule_fails_in_both_switch_states():
+    from acceptance.catalog_groups import differences
+    actual = {"neither": 0, "id": 0, "file": 0, "both": 2}
+    actual.update({key + "+show-source": code for key, code in actual.items()})
+    assert differences(predict(mixed(False)), actual) == []
+    assert differences(predict(mixed(True)), actual) == ["neither", "neither+show-source"]
+
+
+@pytest.mark.parametrize("fault", ["absent", "required", "value", "duplicate", "wrong flag"])
+def test_fixture_must_actually_publish_one_optional_switch(fault):
+    from acceptance.catalog_groups import without_switch
+    view = mixed()
+    flags = view["commands"][0]["flags"]
+    if fault == "absent":
+        flags.pop(1)
+    elif fault == "required":
+        flags[1]["required"] = True
+    elif fault == "value":
+        flags[1]["takes_value"] = True
+    elif fault == "duplicate":
+        flags.append(flags[1])
+    else:
+        flags[1]["long"] = "other"
+    with pytest.raises(AssertionError):
+        without_switch(view)
+
+
+def test_projection_preserves_legacy_fields_without_changing_the_catalog():
+    from acceptance.catalog_groups import without_switch
+    view = mixed()
+    assert without_switch(view) == catalog()
+    assert view == mixed()

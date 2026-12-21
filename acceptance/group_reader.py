@@ -1,7 +1,8 @@
-"""Experimental catalog-only caller for the two-input lookup exercise."""
+"""Experimental catalog-only caller for a lookup pair and an optional switch."""
 
 import json
 import sys
+from itertools import combinations
 
 
 def predict(catalog):
@@ -9,10 +10,13 @@ def predict(catalog):
     command, = [c for c in catalog["commands"] if c["name"] == "lookup"]
     flags = command["flags"]
     names = [f["long"] for f in flags]
-    if (len(names) != 2 or not all(isinstance(n, str) and n and n.split() == [n] for n in names)
-            or len(set(names)) != 2 or any(f["required"] is not False or f["takes_value"] is not True
-                                          for f in flags)):
-        raise ValueError("Expected two distinct, individually optional value flags")
+    if (len(names) not in (2, 3) or not all(isinstance(n, str) and n and n.split() == [n] for n in names)
+            or len(set(names)) != len(names)
+            or any(f["required"] is not False or not isinstance(f["takes_value"], bool) for f in flags)):
+        raise ValueError("Expected distinct, individually optional flags")
+    values = {f["long"] for f in flags if f["takes_value"]}
+    if len(values) != 2:
+        raise ValueError("Expected two values and at most one switch")
     if "exclusive_groups" not in command:
         return None
     groups = command["exclusive_groups"]
@@ -22,10 +26,14 @@ def predict(catalog):
     members = group.get("flags")
     required = group.get("required")
     if (not isinstance(required, bool) or not isinstance(members, list)
-            or not all(isinstance(n, str) for n in members) or sorted(members) != sorted(names)):
-        raise ValueError("Expected an explicit group rule over both flags")
-    a, b = sorted(members)
-    return {"": not required, a: True, b: True, f"{a} {b}": False}
+            or not all(isinstance(n, str) for n in members) or sorted(members) != sorted(values)):
+        raise ValueError("Expected an explicit group rule over the two input flags")
+    table = {}
+    for size in range(len(names) + 1):
+        for selection in combinations(sorted(names), size):
+            count = len(set(members).intersection(selection))
+            table[" ".join(selection)] = count == 1 or (not required and count == 0)
+    return table
 
 
 if __name__ == "__main__":
