@@ -131,7 +131,9 @@ def check_refusal(result, case):
         message = check_json(result, "lookup", result.returncode)["error"]["message"]
     else:
         message = result.stderr
-    mentions_pair = ("--id" in message and "--file" in message) or "[id file]" in message
+    mentions_pair = ("--id" in message and "--file" in message) or any(
+        names in message for names in ("[id file]", "[file id]")
+    )
     markers = {"neither": ("required",),
                "both": ("not allowed with", "cannot be used with", "none of the others")}
     if result.returncode not in (1, 2) or not mentions_pair or not any(m in message for m in markers[case]):
@@ -140,13 +142,14 @@ def check_refusal(result, case):
 
 def check_inputs(project, policy, catalog, invoke):
     expected = {"neither": [], "id": ["456"], "file": ["789"], "both": ["456", "789"]}
+    rejected = {"independent": (), "exactly-one": ("neither", "both"), "at-most-one": ("both",)}[policy]
     observed = {}
     for case, args in calls(catalog).items():
         result = invoke(["--output", "json", "lookup", *args])
         if ((project / "customers.txt").read_bytes() != b"123\n"
                 or (project / "ids.txt").read_bytes() != b"789\n"):
             raise AssertionError(f"{policy} {case} changed fixture data")
-        if policy == "exactly-one" and case in ("neither", "both"):
+        if case in rejected:
             check_refusal(result, case)
         else:
             data = check_json(result, "lookup")["data"]
