@@ -272,6 +272,51 @@ not infer relationships from an absent group, or predict repeated
 arguments, hidden validation or human discovery. The builds stay opt-in
 and receive no conformance credit. See [FB-039](../feedback/register.json).
 
+**AGENT-006 compatibility · What survives an older reader?**
+
+Run the [replay](catalog_compat.py) with Go installed. Each invocation
+includes the group experiment above, so run just this set for both.
+
+```sh
+.venv/bin/python -m acceptance.catalog_compat go
+.venv/bin/python -m acceptance.catalog_compat python
+.venv/bin/python -m acceptance.catalog_compat rust
+```
+
+For each rule, remove only `exclusive_groups` from a copy of the emitted
+catalog. Both views describe the **same binary** with the same three flags.
+A [small harness](consumer/catalog_reader.go) decodes both views into the
+unchanged Go catalog types from a separate copy of the Go `next` pin.
+It then writes the data back out. This tests one typed reader and two
+decoder settings. It cannot establish compatibility with every client.
+
+| Catalog | Default decoding, both rules | Strict without groups | Strict with groups |
+| --- | --- | --- | --- |
+| Go | Core preserved | Accepted | Rejected `exclusive_groups` |
+| Python | Core preserved | Accepted | Rejected `exclusive_groups` |
+| Rust | Core preserved | Rejected `value_type` | Rejected `exclusive_groups` |
+
+Default decoding preserved the recursive command tree and every core
+flag field in all six pairs. The existing invoice planner produced the
+same arguments. After checking and removing the independent switch, the
+two-input lookup planner also produced the same combinations. **The group
+was lost on re-encoding.** The group-aware reader returned unknown both
+on the copy without the field and after the round trip. A forwarding tool
+that needs to retain constraints must preserve unfamiliar fields.
+
+Strict mode reports the first unknown field. Rust already had an
+unsupported optional field, so its refusal alone cannot demonstrate a new
+break. Report these diagnostics separately from the core checks.
+
+**Proposal for discussion.** Allow one optional `exclusive_groups` entry
+for a pair of individually optional, command-local value flags. Derive
+both distinct long names and the group’s boolean `required` from the parser
+or its shared declaration. Omit the group when it cannot be derived.
+Readers should ignore unfamiliar fields for discovery and treat an absent
+group as unknown. Keep the published core and level unchanged. Check strict
+clients before enabling emission. Multiple groups and other constraints
+remain open.
+
 For AGENT-002 the [trial](provider_guides.py) checks the original guide,
 a link and ordinary uses of product names, cursor keys and an identifier.
 It then puts a direct instruction alone, after a reference and before a
