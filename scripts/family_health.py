@@ -96,6 +96,7 @@ def outcome(jobs, name, run, attempt):
         return observation(check, f"Record {rule} violation", scope)
 
     return {"status": state or "unknown", "url": f"{RUNS}/{run}/job/{int(job['id'])}",
+            "recovery_confirmed": confirmed("Record AGENT-005 partial evidence"),
             "machine": output_observation(machine, "OUT-002", "OUT-003", "verified"),
             "envelope": output_observation(machine, "OUT-003", "OUT-002", None),
             "streams": output_observation(shadow, "OUT-001", "OUT-004", "verified"),

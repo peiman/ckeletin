@@ -181,6 +181,13 @@ def assess(lang, root, spec, lifecycle):
     observations["CKSPEC-AGENT-004"] = finding(
         "unverified", "A reviewer needs to try a common task in a fresh checkout with AGENTS.md alone. "
         "Record prerequisites, recovery, actual scope and any outside help.")
+    if (lifecycle and lifecycle.get("status") == "success" and lifecycle.get("machine") == "verified"
+            and lifecycle.get("recovery_confirmed") is True):
+        observations["CKSPEC-AGENT-005"] = finding(
+            "partial", "The generated demo exposed help and a catalog. Shell commands recovered from a missing "
+            "ID, rejected bad input and saved one customer, confirmed by a fresh listing and the stored records. "
+            "Review whether the guide and shell suffice for every supported task without another interface.",
+            url=lifecycle["url"])
     for suffix, reason in {
         "005": "The declared IDs match the manifest. Generator behavior on omission is untested here.",
         "006": "Violation references or explanations are present. Their effectiveness still needs evidence.",

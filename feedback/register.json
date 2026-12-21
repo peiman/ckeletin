@@ -331,6 +331,15 @@
       "status": "discussing",
       "decision": "discuss",
       "rationale": "Keep the SHOULD and manual judgment. For the next revision, distinguish AGENT-001 topic coverage from usefulness. Name a task and starting tools. Ask a reviewer to follow the guide, recognize success at the intended scope and recover from a likely failure without outside project knowledge. Allow ordinary tool knowledge and references to version files. See acceptance/README.md for the test rehearsal. A planted failure exposed misleading success. Running three full suites on every guide edit would still miss unclear prose, so keep the rehearsal opt-in. Repeat with a different task and a new reader before deciding whether the distinction earns a separate rule."
+    },
+    {
+      "id": "FB-037",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-AGENT-005",
+      "summary": "What does full shell access cover? In the generated customer demo at spec 8f73b3a, replace the write in acceptance/consumer/python/app/logic/customers.py with pass in a disposable copy. The machine-mode check accepted all 11 paths even though adding a customer saved nothing. At Go 861407a and Python 3e6e534 the catalog lists add without its required ID. Rust 735d271 exposes it. Command help supplies it in all three.",
+      "status": "discussing",
+      "decision": "discuss",
+      "rationale": "Keep the CLI-first MUST. For the next revision, define the scope as the supported user operations and ask reviewers to compare it with operations available through other interfaces. Use an independently known effect and recovery from bad input for each representative workflow. Do not infer the operation list from the CLI alone. Optional positional metadata under AGENT-006 and native usage errors under OUT-002 are legitimate today. Test whether a second operation needs richer discovery before requiring more catalog fields. The real write and a fresh listing caught a false success without another build. Fixed commands still assume the path. Asking someone to imagine the app supplied no review evidence. Next time provide a runnable demo and its guide before revealing commands."
     }
   ]
 }

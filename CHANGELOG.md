@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Family reports now distinguish [one demonstrated CLI task](acceptance/README.md#reading-the-evidence) from a full AGENT-005 review. The customer demo checks error recovery, the saved record and a fresh listing.
+
 - Family reports now explain the manual review for AGENT-004. An [optional rehearsal](acceptance/README.md#reading-the-evidence) shows how a passing test subset can hide a regression in each implementation.
 
 - The [daily conformance check](CONTRIBUTING.md#conformance-drift) now reports drift without pushing a branch or opening a PR. It and `task check:conformance` fail on changed or missing snapshots and invalid or unreachable publications. Plain `--check` retains its listing behavior.

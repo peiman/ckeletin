@@ -353,7 +353,12 @@ jobs:
       - name: Check generated machine mode
         id: machine
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
-        run: python -m acceptance.machine "${{ matrix.case }}"
+        run: |
+          python -m acceptance.machine "${{ matrix.case }}"
+          grep -Fx agent005=partial "$GITHUB_OUTPUT"
+      - name: Record AGENT-005 partial evidence
+        if: steps.machine.outputs.agent005 == 'partial'
+        run: echo "The generated CLI recovered from an omitted ID and saved one customer through the shell."
       - name: Record OUT-002 violation
         if: failure() && steps.machine.outputs.violation == 'true'
         run: echo "Machine output, mode selection or the process exit violated OUT-002. See the failed case above."

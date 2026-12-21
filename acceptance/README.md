@@ -131,6 +131,30 @@ demonstrates scope for one task. It gives no conformance credit. See
 [FB-036](../feedback/register.json) for the open question about how much
 project knowledge the guide can assume.
 
+For AGENT-005, give a new reader a disposable, built demo, its generated
+AGENTS.md and a shell. Start with customer 123. Ask them to add customer
+456, get a machine-readable result and confirm it was saved. Ask them to
+try an incomplete command and recover. Withhold the example commands until
+they finish. Record the revision, reader, commands, help needed and any
+operation that required a different interface. Compare against the project's
+supported operations, including any exposed only through other interfaces.
+The CLI cannot tell you what it omits.
+
+The [machine-mode check](machine.py) reuses the built demo and its
+catalog. Run `task test:consumers -- -k test_machine_mode` for all three.
+It checks root and command help, a missing ID, a rejected nonnumeric ID
+(exit 42) and a corrected add. It compares the stored records with the
+expected sequence and checks a new listing in a separate process. A
+success envelope alone can hide a lost write. See [FB-037](../feedback/register.json).
+
+Missing arguments may yield a native usage diagnostic or a JSON error.
+The demo checks its own exits and records. They do not prescribe a common
+usage code or storage format. Positional metadata is optional under
+AGENT-006, so help matters even when the catalog lists the command.
+Only a successful run with the dedicated observation earns partial
+AGENT-005 credit. Fixed commands cannot establish guide usefulness
+(AGENT-004), independent discovery or complete shell access.
+
 For AGENT-002 the [trial](provider_guides.py) checks the original guide,
 a link and ordinary uses of product names, cursor keys and an identifier.
 It then puts a direct instruction alone, after a reference and before a
