@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- The [AGENT-006 experiment](acceptance/catalog_alternatives.py) compares independent flags with an exactly-one group. The same catalog can describe commands that accept different inputs. The published requirement and score are unchanged.
+
 - The [AGENT-006 trial](acceptance/README.md#reading-the-evidence) now constructs an invoice validation call from the generated catalog in all three languages. Missing and invalid IDs exercise separate failure paths. Positional metadata remains optional in the published spec.
 
 - Family reports now distinguish [one demonstrated CLI task](acceptance/README.md#reading-the-evidence) from a full AGENT-005 review. The customer demo checks error recovery, the saved record and a fresh listing.

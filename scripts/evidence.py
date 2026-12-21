@@ -482,7 +482,7 @@ def assess(lang, root, spec, lifecycle):
             catalog_result += (" A caller used the catalog to bind a required invoice ID without help. "
                                "The parser rejected its omission and the command rejected a nonnumeric ID.")
         observations["CKSPEC-AGENT-006"] = finding(
-            "partial", catalog_result + " Check completeness and derivation across the remaining command surface.",
+            "partial", catalog_result + " Check flag combinations and the completeness and derivation of the remaining commands.",
             url=lifecycle["url"])
     if lifecycle and lifecycle["status"] == "success" and lifecycle.get("injection_confirmed") is True:
         scope = {"go": "imports in _test.go files", "rust": "package names in Cargo.lock",

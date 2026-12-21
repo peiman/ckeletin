@@ -176,6 +176,45 @@ information to bind the ID. See [FB-038](../feedback/register.json).
 One successful call leaves AGENT-006 partial. Independently compare
 other commands, flags and constraints with their actual parsers.
 
+**AGENT-006 experiment · Can a caller predict which flags work together?**
+
+Run this [opt-in comparison](catalog_alternatives.py) after `task setup`
+with the native tools for the selected language. It builds two versions
+of one disposable consumer and leaves the published score alone.
+
+```sh
+.venv/bin/python -m acceptance.catalog_alternatives go
+.venv/bin/python -m acceptance.catalog_alternatives python
+.venv/bin/python -m acceptance.catalog_alternatives rust
+```
+
+For a fresh reader, give them the catalog and ask them to look up
+customer 456. Offer a file containing a different ID. Record their
+predictions for the four combinations before they use help or run the
+command. Keep any hints and observed outcomes separate.
+
+The first run used Go `0551ed2e`, Python `1ecbf540` and Rust `735d271e`.
+Each pair had identical catalog data. Both flags took a value and
+reported `required: false`. Only the parser's group rule changed.
+
+| Inputs to `lookup` | Independent flags | Exactly one required |
+| --- | --- | --- |
+| Neither | Empty list | Usage error |
+| `--id 456` | 456 | 456 |
+| `--file ids.txt` | 789 | 789 |
+| Both | 456 and 789 | Usage error |
+
+The trial checks returned IDs, rejection diagnostics and unchanged
+input files. It repeats the single-ID invoice check in both versions.
+Rust and Python showed the group in command help. Go's help was
+identical across the two versions. This comparison uses known, safe
+arguments. It supplies no independent reader assessment.
+
+A caller can succeed with one input without knowing the relationship.
+Treat an absent relationship as unknown. [FB-039](../feedback/register.json)
+asks how to expose parser-declared groups. A future difference between
+the catalogs warrants inspection. The trial does not require the gap to persist.
+
 For AGENT-002 the [trial](provider_guides.py) checks the original guide,
 a link and ordinary uses of product names, cursor keys and an identifier.
 It then puts a direct instruction alone, after a reference and before a
