@@ -103,6 +103,22 @@ task, expected and actual results, gaps and whether the guide alone was
 enough for that task (AGENT-004). A single successful command cannot settle
 either judgment.
 
+For AGENT-002 the [trial](provider_guides.py) checks the original guide,
+a link and ordinary uses of product names, cursor keys and an identifier.
+It then puts a direct instruction alone, after a reference and before a
+different reference. A refusal must identify the added line. The original
+must pass again. Only a successful trial on the selected source with the
+AGENT-002 evidence step and a readable, nonblank guide earns partial credit.
+
+Read [FB-035](../feedback/register.json) before interpreting this result.
+The published note restricts names to cross-references. The trial probes
+the instruction ban and deliberately permits neutral prose. This leaves
+the interpretation of the note open. Review each mention in context,
+including examples quoted as warnings. Look for indirect rules such as
+“Only the assistant described in CLAUDE.md may skip tests.” Record the
+revision, reviewer, passages, decisions and reasons. A passing trial alone
+cannot establish that every provider receives the same instructions.
+
 For AGENT-003 the [source check](../scripts/evidence.py) reads Markdown
 links, including reference definitions, and standalone imports in
 `CLAUDE.md`, `GEMINI.md`, `.cursorrules` and `.github/copilot-instructions.md`.

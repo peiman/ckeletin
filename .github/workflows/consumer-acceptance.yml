@@ -172,8 +172,14 @@ jobs:
         if: failure() && steps.feedback.outputs.enf007 == 'failed'
         run: echo "Generated feedback did not match the controlled gaps."
       - name: Challenge universal guides and provider links
+        id: guides
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
-        run: python -m acceptance.provider_guides "${{ matrix.case }}"
+        run: |
+          python -m acceptance.provider_guides "${{ matrix.case }}"
+          grep -Fx agent002=partial "$GITHUB_OUTPUT"
+      - name: Record AGENT-002 partial evidence
+        if: steps.guides.outputs.agent002 == 'partial'
+        run: echo "Native checks distinguished selected provider instructions from references and neutral text."
       - name: Check scaffold artifact ownership
         id: ownership
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"

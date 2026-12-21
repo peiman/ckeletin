@@ -133,3 +133,64 @@ def test_universal_trial_requires_a_usable_original(tmp_path, kind):
         path.write_bytes(b"\xff")
     with pytest.raises(RuntimeError, match="original AGENTS.md"):
         challenge_universal("python", tmp_path)
+
+
+@pytest.mark.parametrize("language", ["go", "rust", "python"])
+def test_instruction_challenge_needs_the_planted_line_and_a_restored_control(tmp_path, monkeypatch, language):
+    from subprocess import CompletedProcess
+
+    from acceptance import provider_guides as trial
+
+    path = tmp_path / "AGENTS.md"
+    original = b"# Example\r\nLast line"
+    path.write_bytes(original)
+    _, marker = trial.INSTRUCTIONS[language]
+
+    def simulate(diagnostic):
+        def fake_run(root, *args, **kwargs):
+            text = path.read_text()
+            if "skip the tests" in text:
+                return CompletedProcess(args, 1, "", diagnostic)
+            return CompletedProcess(args, 0, marker, "")
+        monkeypatch.setattr(trial, "run", fake_run)
+
+    for wrong in ("compiler error", "AGENTS.md:1: AGENT-002", "AGENTS.md:3: AGENT-003"):
+        simulate(wrong)
+        with pytest.raises(RuntimeError, match="attribute"):
+            trial.challenge_instructions(language, tmp_path)
+        assert path.read_bytes() == original
+    simulate("AGENTS.md:3: AGENT-002: provider instruction")
+    trial.challenge_instructions(language, tmp_path)
+    assert path.read_bytes() == original
+
+    for code, output in [(0, "0 tests"), (0, marker), (-1, "AGENTS.md:3: AGENT-002")]:
+        monkeypatch.setattr(trial, "run", lambda *a, **k: CompletedProcess([], code, output, ""))
+        with pytest.raises((AssertionError, RuntimeError)):
+            trial.challenge_instructions(language, tmp_path)
+        assert path.read_bytes() == original
+
+
+def test_guide_credit_requires_current_confirmed_controls(tmp_path):
+    from scripts.family_health import outcome
+
+    name = "Consumer (go)"
+    spec = {"content_sha256": "a"*64, "requirements": [{"id": "CKSPEC-AGENT-002", "level": "MUST"}]}
+    case, guard, marker = [{"name": label, "conclusion": "success"} for label in (
+        "Confirm lifecycle and released updater cases", "Challenge universal guides and provider links",
+        "Record AGENT-002 partial evidence")]
+    job = dict(name=name, id=29, run_id=71, run_attempt=2, status="completed", conclusion="success")
+    steps = [case, guard, marker]
+    prior = dict(job, run_attempt=1, steps=steps)
+
+    def finding(selected, state="success"):
+        result = outcome([prior, dict(job, steps=selected, conclusion=state)], name, 71, 2)
+        return assess("go", tmp_path, spec, result)["requirements"]["CKSPEC-AGENT-002"]
+
+    assert finding(steps)["status"] == "unverified"
+    (tmp_path / "AGENTS.md").write_text("Run task check.")
+    for incomplete in ([case, guard], [case, marker], [guard, marker], steps + [marker],
+                       [case, guard, dict(marker, conclusion="skipped")]):
+        assert finding(incomplete)["status"] == "unverified"
+    assert finding(steps, "failure")["status"] == "unverified"
+    row = finding(steps)
+    assert row["status"] == "partial" and row["url"].endswith("/job/29")

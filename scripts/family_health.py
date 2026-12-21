@@ -106,6 +106,8 @@ def outcome(jobs, name, run, attempt):
             "completeness": marked_observation("Check generator completeness", "ENF-005"),
             "release_gate": marked_observation("Check release gate and conformance subject", "ENF-009"),
             "feedback": marked_observation("Check automatic feedback signals", "ENF-007"),
+            "guides_confirmed": confirmed("Challenge universal guides and provider links")
+                                and confirmed("Record AGENT-002 partial evidence"),
             "ownership": marked_observation("Check scaffold artifact ownership", "AGENT-007"),
             "nested": marked_observation("Check nested checkout boundaries", "ENF-011", "partial"),
             "update_notice": marked_observation("Check framework update notice", "UPD-001"),

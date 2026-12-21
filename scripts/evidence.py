@@ -171,6 +171,12 @@ def assess(lang, root, spec, lifecycle):
     observations = changelog(root, lang)
     guide = universal_guide(root)
     observations["CKSPEC-AGENT-001"] = guide
+    if (guide["status"] == "partial" and lifecycle and lifecycle["status"] == "success"
+            and lifecycle.get("cases_confirmed") is True and lifecycle.get("guides_confirmed") is True):
+        observations["CKSPEC-AGENT-002"] = finding(
+            "partial", "The native check accepted the guide, a reference and neutral text. "
+            "It caught direct instructions on their own and beside references. "
+            "Review context, indirect instructions and other providers or languages.", url=lifecycle["url"])
     observations["CKSPEC-AGENT-003"] = provider_guides(root, guide)
     for suffix, reason in {
         "005": "The declared IDs match the manifest. Generator behavior on omission is untested here.",
