@@ -53,8 +53,7 @@ PUBLISHED_REPORTS = {
 }
 
 # Drift classification produced by check_drift(). NEEDS_REFRESH are the statuses
-# that warrant regenerating a snapshot — the single source of truth the scheduled
-# workflow's detect→refresh seam depends on (mirrors validate_spec.VALID_STATUSES).
+# that can be resolved by regenerating a snapshot after review.
 DRIFT_STATUSES = ("unchanged", "drifted", "new", "malformed", "unreachable")
 NEEDS_REFRESH = ("drifted", "new")
 
@@ -407,32 +406,47 @@ def _read_committed(path):
     try:
         with open(path, "r") as f:
             data = yaml.safe_load(f)
-    except (OSError, yaml.YAMLError):
+    except (OSError, UnicodeError, yaml.YAMLError):
         return None
     return data if isinstance(data, dict) else None
 
 
-def check_drift(conformance_dir, registry=None):
-    """Classify each registered implementation WITHOUT writing anything.
+def _differences(committed, fresh):
+    """Report changed fields without printing arbitrary publication text to CI."""
+    if committed is None:
+        return ["Unreadable snapshot"]
+    changes = []
+    for field in sorted((set(committed) | set(fresh)) - {"requirements"}, key=str):
+        if field not in committed or field not in fresh or committed[field] != fresh[field]:
+            changes.append(field if field in SNAPSHOT else "Unexpected header field")
+    old, new = committed.get("requirements"), fresh["requirements"]
+    if not isinstance(old, dict):
+        return changes + ["Invalid requirements table"]
+    for rid in sorted(set(old) | set(new), key=str):
+        if not isinstance(rid, str) or not re.fullmatch(r"CKSPEC-[A-Z0-9]+-[0-9]+", rid):
+            changes.append("Unexpected requirement ID")
+        elif rid not in old:
+            changes.append(f"{rid}: added to publication")
+        elif rid not in new:
+            changes.append(f"{rid}: absent from publication")
+        elif not isinstance(old[rid], dict):
+            changes.append(f"{rid}: invalid snapshot entry")
+        elif old[rid] != new[rid]:
+            missing = object()
+            fields = [
+                key for key in sorted(ENTRY)
+                if old[rid].get(key, missing) != new[rid].get(key, missing)
+            ]
+            changes.append(f"{rid}: {', '.join(fields) or 'unexpected field'}")
+    return changes
 
-    Returns ``{impl: status}`` where status is one of ``DRIFT_STATUSES``:
-      - ``"unchanged"``   — the committed snapshot already matches the report
-      - ``"drifted"``     — the report's conformance data changed, OR the committed
-                            snapshot is unreadable / non-conformant (regenerate to
-                            self-heal)
-      - ``"new"``         — registered but never aggregated (no committed file yet)
-      - ``"malformed"``   — the report fetched but cannot be transformed (the
-                            implementation published an invalid report); it cannot
-                            be aggregated, so it is surfaced, not auto-refreshed
-      - ``"unreachable"`` — the report could not be fetched (network / moved repo)
 
-    The fetch is the ONLY step a failure is treated as transient. A failure to
-    transform a fetched report is "malformed" (the impl's fault), and a failure to
-    read our own committed file becomes "drifted" (regenerate) — neither is blamed
-    on reachability. ``report_date`` is ignored: the committed snapshot's own date
-    is reused for the comparison, so a re-stamp is never drift — only a real
-    conformance change is. This is the cheap pre-check the scheduled refresh runs
-    before aggregating.
+def check_drift(conformance_dir, registry=None, *, details=None):
+    """Compare every snapshot with one validated publication, without writes.
+
+    A missing snapshot is new, a changed or unreadable one is drifted.
+    Malformed and unreachable describe the publisher, never the local file.
+    Reuse the stored date so a re-stamp alone cannot cause drift.
     """
     registry = PUBLISHED_REPORTS if registry is None else registry
     results = {}
@@ -452,32 +466,33 @@ def check_drift(conformance_dir, registry=None):
         if not exists:
             results[impl] = "new"
             continue
-        # Drift when the data differs, or the committed file was unreadable /
-        # non-conformant (committed is None → regenerate to self-heal).
-        results[impl] = "unchanged" if (committed is not None and fresh == committed) else "drifted"
+        results[impl] = "unchanged" if fresh == committed else "drifted"
+        if details is not None and results[impl] == "drifted":
+            details[impl] = _differences(committed, fresh)
     return results
 
 
 def run_check(conformance_dir, strict=False, registry=None):
     """Emit the ``--check`` report and return the needs-refresh list.
 
-    Needs-refresh impl names (``drifted``/``new``) go to stdout, one per line —
-    the machine-readable stream the scheduled workflow captures. The full per-impl
-    summary goes to stderr. Under ``strict``, raises ``SystemExit(1)`` if any
-    report is ``malformed`` or ``unreachable`` so CI can alert on a persistently
-    broken or moved report.
+    Stdout lists refreshable names only. Strict mode requires a complete
+    match, including a successful comparison for each publisher.
     """
-    results = check_drift(conformance_dir, registry=registry)
+    details = {}
+    results = check_drift(conformance_dir, registry=registry, details=details)
     needs_refresh = [impl for impl, st in results.items() if st in NEEDS_REFRESH]
     for impl, st in results.items():
         print(f"  {impl}: {st}", file=sys.stderr)
-    print(
-        f"Checked {len(results)} report(s); {len(needs_refresh)} need refresh.",
-        file=sys.stderr,
-    )
+        for change in details.get(impl, []):
+            print(f"    {change}", file=sys.stderr)
+    print(f"Reports checked: {len(results)}. Snapshots that need refresh: {len(needs_refresh)}.", file=sys.stderr)
     for impl in needs_refresh:
         print(impl)
-    if strict and any(st in ("malformed", "unreachable") for st in results.values()):
+    if strict and (not results or any(st != "unchanged" for st in results.values())):
+        if needs_refresh:
+            print("Review changed declarations before refreshing snapshots. See CONTRIBUTING.md.", file=sys.stderr)
+        if not results or any(st in ("malformed", "unreachable") for st in results.values()):
+            print("Comparison incomplete. Check publisher availability and report validity.", file=sys.stderr)
         raise SystemExit(1)
     return needs_refresh
 
@@ -497,15 +512,14 @@ def main():
     parser.add_argument(
         "--strict",
         action="store_true",
-        help="exit non-zero if any registered report could not be fetched",
+        help="fail on invalid or unavailable reports and, with --check, any snapshot drift",
     )
     parser.add_argument(
         "--check",
         action="store_true",
         help="dry run: do not write. Print implementations whose published report "
         "has drifted from (or is missing) its committed snapshot — one name per "
-        "line on stdout, with the full per-impl summary on stderr. This is the "
-        "cheap pre-check the scheduled refresh runs before aggregating.",
+        "line on stdout, with the full per-impl summary on stderr.",
     )
     args = parser.parse_args()
 

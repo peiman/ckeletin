@@ -2,6 +2,7 @@
 
 import json
 import os
+from pathlib import Path
 
 import pytest
 import yaml
@@ -219,8 +220,7 @@ class TestFetchAndAggregate:
 
 
 class TestCheckDrift:
-    """check_drift classifies each registered impl WITHOUT writing — the cheap
-    pre-check the scheduled refresh runs before doing any aggregation."""
+    """Classify every registered implementation without writing."""
 
     def _aggregated(self, tmp_path, report, date="2026-06-04"):
         """Write report.json and aggregate it into conformance/<impl>.yaml,
@@ -340,6 +340,63 @@ class TestRunCheck:
         assert "ckeletin-go: unchanged" in out.err
         assert "need refresh" not in out.out  # machine-readable stream stays clean
 
+    def test_strict_drift_and_recovery(self, tmp_path, capsys):
+        conf_dir, registry = self._two_impls(tmp_path, drift_second=False)
+        rust = conf_dir / "ckeletin-rust.yaml"
+        original = rust.read_bytes()
+        source = tmp_path / "b.json"
+        report = json.loads(source.read_text())
+        claim = report["requirements"]["CKSPEC-ENF-001"]
+        claim["evidence"] = "New evidence for review."
+        source.write_text(json.dumps(report))
+        before = {p.name: p.read_bytes() for p in conf_dir.iterdir()}
+        capsys.readouterr()
+        with pytest.raises(SystemExit) as failure:
+            run_check(conf_dir, strict=True, registry=registry)
+        assert failure.value.code == 1
+        output = capsys.readouterr()
+        assert output.out.splitlines() == ["ckeletin-rust"]
+        assert "ckeletin-go: unchanged" in output.err
+        assert "ckeletin-rust: drifted" in output.err
+        assert "CKSPEC-ENF-001: evidence" in output.err
+        assert {p.name: p.read_bytes() for p in conf_dir.iterdir()} == before
+
+        # A separate, explicit refresh must resolve the discrepancy.
+        aggregate(conf_dir, "2026-06-05", only_impl="ckeletin-rust", registry=registry)
+        assert rust.read_bytes() != original
+        capsys.readouterr()
+        assert run_check(conf_dir, strict=True, registry=registry) == []
+        assert "ckeletin-rust: unchanged" in capsys.readouterr().err
+
+    def test_strict_missing_snapshot_and_broken_source(self, tmp_path, capsys):
+        conf_dir, registry = self._two_impls(tmp_path, drift_second=False)
+        missing = conf_dir / "ckeletin-go.yaml"
+        missing.unlink()
+        (tmp_path / "b.json").write_text("invalid json")
+        capsys.readouterr()
+        with pytest.raises(SystemExit):
+            run_check(conf_dir, strict=True, registry=registry)
+        output = capsys.readouterr()
+        assert output.out.splitlines() == ["ckeletin-go"]
+        assert "ckeletin-go: new" in output.err
+        assert "ckeletin-rust: malformed" in output.err
+        assert not missing.exists()
+
+    def test_strict_missing_snapshot_alone_fails(self, tmp_path):
+        conf_dir, registry = self._two_impls(tmp_path, drift_second=False)
+        (conf_dir / "ckeletin-go.yaml").unlink()
+        with pytest.raises(SystemExit):
+            run_check(conf_dir, strict=True, registry=registry)
+
+    def test_strict_unreadable_snapshot_keeps_other_results(self, tmp_path, capsys):
+        conf_dir, registry = self._two_impls(tmp_path, drift_second=False)
+        (conf_dir / "ckeletin-go.yaml").write_bytes(b"\xff")
+        with pytest.raises(SystemExit):
+            run_check(conf_dir, strict=True, registry=registry)
+        err = capsys.readouterr().err
+        assert "ckeletin-go: drifted" in err
+        assert "ckeletin-rust: unchanged" in err
+
     def test_strict_exits_on_unreachable(self, tmp_path):
         conf_dir = tmp_path / "conformance"
         conf_dir.mkdir()
@@ -356,7 +413,7 @@ class TestRunCheck:
         assert capsys.readouterr().out.strip() == ""
 
     def test_needs_refresh_grouping_constant(self):
-        # The grouping the workflow depends on is a single named source of truth.
+        # Only valid publications can be used to prepare a snapshot update.
         assert set(NEEDS_REFRESH) == {"drifted", "new"}
 
     def test_mixed_registry_classified_independently(self, tmp_path):
@@ -404,3 +461,19 @@ def test_invalid_publication_never_replaces_snapshot(tmp_path, defect):
     assert check_drift(str(tmp_path), registry=registry) == {"ckeletin-go": "malformed"}
     snapshot.unlink()
     assert check_drift(str(tmp_path), registry=registry) == {"ckeletin-go": "malformed"}
+
+def test_daily_check_is_read_only_and_strict():
+    root = Path(__file__).resolve().parents[1]
+    workflow = yaml.load((root / ".github/workflows/refresh-conformance.yml").read_text(),
+                         Loader=yaml.BaseLoader)
+    assert {"schedule", "workflow_dispatch"} <= set(workflow["on"])
+    assert workflow["permissions"] == {"contents": "read"}
+    job, = workflow["jobs"].values()
+    assert job.get("permissions", workflow["permissions"]) == {"contents": "read"}
+    checkout, = (step for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@"))
+    assert checkout["with"]["persist-credentials"] == "false"
+    command, = (step["run"] for step in job["steps"] if "aggregate_conformance.py" in step.get("run", ""))
+    assert "aggregate_conformance.py --check --strict" in command
+    assert "pipefail" in command
+    task = yaml.safe_load((root / "Taskfile.yml").read_text())["tasks"]["check:conformance"]
+    assert any("aggregate_conformance.py --check --strict" in cmd for cmd in task["cmds"])
