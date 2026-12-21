@@ -227,7 +227,7 @@ def exercise(work, language):
     build = ADAPTERS[language].build
     exact, prior, _ = observe(project, build(project), "exactly-one", baseline=baseline, mixed=True)
     replace(source, required, optional)
-    _, _, actual = observe(project, build(project), "at-most-one", baseline=baseline, mixed=True)
+    limited, _, actual = observe(project, build(project), "at-most-one", baseline=baseline, mixed=True)
     if differences(prior, actual) != ["neither", "neither+show-source"]:
         raise AssertionError("Stale catalog did not mispredict both cases without an input")
     # Removing a restriction must not invent a promise about opaque validation.
@@ -242,6 +242,7 @@ def exercise(work, language):
     if restored != exact:
         raise AssertionError("Reverting the declaration did not restore the catalog")
     print(language, "stale prediction detected, independent flags preserved and original group restored")
+    return exact, limited
 
 
 if __name__ == "__main__":

@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- The [AGENT-006 compatibility experiment](acceptance/catalog_compat.py) compares the same catalog with and without flag groups. The existing Go types retain the core but drop the group on re-encoding. Strict readers can reject the extension.
+
 - The [AGENT-006 prototype](acceptance/catalog_groups.py) now checks an independent switch alongside two grouped inputs. The Python demo declares group membership explicitly so the switch can accompany either input without counting as one.
 
 - The [AGENT-006 prototype](acceptance/catalog_groups.py) tests whether optional group metadata lets a caller predict the effect of changing one parser declaration. The comparison now recognizes either flag order in Go diagnostics. The published catalog format is unchanged.
