@@ -161,3 +161,41 @@ def test_projection_preserves_legacy_fields_without_changing_the_catalog():
     view = mixed()
     assert without_switch(view) == catalog()
     assert view == mixed()
+
+
+def test_one_visible_input_cannot_reveal_the_rule():
+    view = mixed()
+    command = view["commands"][0]
+    command["flags"].pop()  # --file remains accepted by the parser.
+    with pytest.raises(ValueError):
+        predict(view)  # dangling reference
+    command["exclusive_groups"][0]["flags"] = ["id"]
+    with pytest.raises(ValueError):
+        predict(view)  # misleading singleton
+    del command["exclusive_groups"]
+    assert predict(view) is None
+    command["flags"].pop()  # no independent switch either
+    assert predict(view) is None
+
+
+@pytest.mark.parametrize("fault", ["leak", "singleton", "required", "switch", "other"])
+def test_hiding_a_member_preserves_all_other_data(fault):
+    from acceptance.catalog_groups import check_hidden, without_group
+    visible = mixed()
+    hidden = without_group(visible)
+    command = hidden["commands"][0]
+    command["flags"].pop()
+    check_hidden(visible, hidden)
+    assert visible == mixed()
+    if fault == "leak":
+        command["exclusive_groups"] = visible["commands"][0]["exclusive_groups"]
+    elif fault == "singleton":
+        command["exclusive_groups"] = [{"flags": ["id"], "required": True}]
+    elif fault == "required":
+        command["flags"][0]["required"] = True
+    elif fault == "switch":
+        command["flags"].pop()
+    else:
+        hidden["commands"].append({"name": "other"})
+    with pytest.raises(AssertionError, match="hidden"):
+        check_hidden(visible, hidden)

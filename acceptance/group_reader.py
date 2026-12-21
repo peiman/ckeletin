@@ -10,11 +10,13 @@ def predict(catalog):
     command, = [c for c in catalog["commands"] if c["name"] == "lookup"]
     flags = command["flags"]
     names = [f["long"] for f in flags]
-    if (len(names) not in (2, 3) or not all(isinstance(n, str) and n and n.split() == [n] for n in names)
+    if (len(names) not in (1, 2, 3) or not all(isinstance(n, str) and n and n.split() == [n] for n in names)
             or len(set(names)) != len(names)
             or any(f["required"] is not False or not isinstance(f["takes_value"], bool) for f in flags)):
         raise ValueError("Expected distinct, individually optional flags")
     values = {f["long"] for f in flags if f["takes_value"]}
+    if "exclusive_groups" not in command and len(values) == 1 and len(flags) <= 2:
+        return None  # Another input might have been omitted.
     if len(values) != 2:
         raise ValueError("Expected two values and at most one switch")
     if "exclusive_groups" not in command:

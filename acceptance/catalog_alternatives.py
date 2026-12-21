@@ -125,12 +125,16 @@ def calls(catalog):
     return {"neither": [], "id": by_id, "file": by_file, "both": by_id + by_file}
 
 
-def check_refusal(result, case):
+def check_refusal(result, case, *, hidden_file=False):
     """Identify the observed group errors. Unrecognized diagnostics need inspection."""
     if result.stdout:
         message = check_json(result, "lookup", result.returncode)["error"]["message"]
     else:
         message = result.stderr
+    # argparse lists only visible members when the entire group is missing.
+    if (hidden_file and case == "neither" and result.returncode == 2 and not result.stdout
+            and message.rstrip().endswith("error: one of the arguments --id is required")):
+        return
     mentions_pair = ("--id" in message and "--file" in message) or any(
         names in message for names in ("[id file]", "[file id]")
     )
@@ -140,7 +144,7 @@ def check_refusal(result, case):
         raise AssertionError(f"Unexpected refusal: {result.returncode} {message!r}")
 
 
-def check_inputs(project, policy, catalog, invoke, *, show_source=False):
+def check_inputs(project, policy, catalog, invoke, *, show_source=False, hidden_file=False):
     expected = {"neither": [], "id": ["456"], "file": ["789"], "both": ["456", "789"]}
     if show_source:
         expected = {"neither": [], "id": ["id=456"], "file": ["file=789"], "both": ["id=456", "file=789"]}
@@ -154,7 +158,7 @@ def check_inputs(project, policy, catalog, invoke, *, show_source=False):
                 or (project / "ids.txt").read_bytes() != b"789\n"):
             raise AssertionError(f"{policy} {case} changed fixture data")
         if case in rejected:
-            check_refusal(result, case)
+            check_refusal(result, case, hidden_file=hidden_file)
         else:
             data = check_json(result, "lookup")["data"]
             if data["customers"] != expected[case]:
