@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Family reports now explain the manual review for AGENT-004. An [optional rehearsal](acceptance/README.md#reading-the-evidence) shows how a passing test subset can hide a regression in each implementation.
+
 - The [daily conformance check](CONTRIBUTING.md#conformance-drift) now reports drift without pushing a branch or opening a PR. It and `task check:conformance` fail on changed or missing snapshots and invalid or unreachable publications. Plain `--check` retains its listing behavior.
 
 - [AGENT-002](acceptance/provider_guides.py) now checks whether a reference hides a direct provider instruction. The family report requires a successful native trial for partial evidence. [FB-035](feedback/register.json) records the open question about neutral mentions.

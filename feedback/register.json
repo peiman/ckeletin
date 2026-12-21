@@ -322,6 +322,15 @@
       "status": "discussing",
       "decision": "discuss",
       "rationale": "Keep the prohibition on provider-specific instructions. Proposed replacement guidance for the next specification revision: allow neutral mentions and cross-references, check the rest of each line for instructions and review meaning in context. The current note restricts provider names more broadly. Run acceptance/provider_guides.py to exercise the distinction. Testing both sides of the rule exposed false refusals and a same-line bypass. All three new checks still miss indirect wording. Keep the shared controls small and record the indirect example for review instead of teaching a test to require acceptance of a violation. Revisit with a real ambiguous passage and test whether a reviewer can distinguish a quoted warning from a directive before adding more patterns."
+    },
+    {
+      "id": "FB-036",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-AGENT-004",
+      "summary": "Does a list of topics establish whether someone can complete a common task? Try the first full test run with only AGENTS.md. Go 125b200 passed literal templates to go install and omitted the coverage merger. Rust 4236a1e still called just during cargo test --workspace. Python b9a2a60 accepted the interpreter without pytest installed. In every project a plausible subset passed with a broken test outside its scope.",
+      "status": "discussing",
+      "decision": "discuss",
+      "rationale": "Keep the SHOULD and manual judgment. For the next revision, distinguish AGENT-001 topic coverage from usefulness. Name a task and starting tools. Ask a reviewer to follow the guide, recognize success at the intended scope and recover from a likely failure without outside project knowledge. Allow ordinary tool knowledge and references to version files. See acceptance/README.md for the test rehearsal. A planted failure exposed misleading success. Running three full suites on every guide edit would still miss unclear prose, so keep the rehearsal opt-in. Repeat with a different task and a new reader before deciding whether the distinction earns a separate rule."
     }
   ]
 }
