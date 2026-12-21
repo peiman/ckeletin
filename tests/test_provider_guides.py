@@ -93,6 +93,9 @@ def test_universal_guide_and_provider_agree_on_blank_text(tmp_path, content):
     expected = "partial" if content and content.strip() else "failed"
     assert rows[ids[0]]["status"] == rows[ids[1]]["status"] == expected
     assert rows[ids[2]]["status"] == "unverified"
+    assert "fresh checkout" in rows[ids[2]]["reason"]
+    assert "scope" in rows[ids[2]]["reason"]
+    assert "reviewer" in rows[ids[2]]["reason"]
 
 
 def test_unreadable_project_guide_does_not_earn_credit(tmp_path):

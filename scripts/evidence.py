@@ -178,6 +178,9 @@ def assess(lang, root, spec, lifecycle):
             "It caught direct instructions on their own and beside references. "
             "Review context, indirect instructions and other providers or languages.", url=lifecycle["url"])
     observations["CKSPEC-AGENT-003"] = provider_guides(root, guide)
+    observations["CKSPEC-AGENT-004"] = finding(
+        "unverified", "A reviewer needs to try a common task in a fresh checkout with AGENTS.md alone. "
+        "Record prerequisites, recovery, actual scope and any outside help.")
     for suffix, reason in {
         "005": "The declared IDs match the manifest. Generator behavior on omission is untested here.",
         "006": "Violation references or explanations are present. Their effectiveness still needs evidence.",

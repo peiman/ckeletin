@@ -103,6 +103,34 @@ task, expected and actual results, gaps and whether the guide alone was
 enough for that task (AGENT-004). A single successful command cannot settle
 either judgment.
 
+For AGENT-004, try **running the full test suite from a fresh checkout**.
+Before looking at the solution, give the reviewer the pinned source,
+a shell and the stated prerequisites. Ask them to use only AGENTS.md for
+project instructions. Withhold one helper from the initial environment
+(`gotestsum`, `just` or `pytest`). Record what they tried, elapsed time,
+where they needed help and how they knew which tests ran. Keep the
+reader's judgment separate from the command results.
+
+Once the tools work, compare the guide with the fixed commands in
+[guide_task.py](guide_task.py). From the spec root, run the matching
+rehearsal with Python 3.11+ and the project's tools on PATH. For Python,
+use the interpreter with the implementation's test dependencies installed.
+
+```sh
+python -m acceptance.guide_task go
+python -m acceptance.guide_task rust
+python -m acceptance.guide_task py
+```
+
+Each run downloads the pinned `next` archive into a disposable directory
+and executes its tests. It never interprets Markdown as shell input.
+With a failing test outside a plausible subset, the subset should pass,
+the full command should fail with `GUIDE_TRIAL_004` and the restored
+suite should pass. Stop and investigate any other result. This comparison
+demonstrates scope for one task. It gives no conformance credit. See
+[FB-036](../feedback/register.json) for the open question about how much
+project knowledge the guide can assume.
+
 For AGENT-002 the [trial](provider_guides.py) checks the original guide,
 a link and ordinary uses of product names, cursor keys and an identifier.
 It then puts a direct instruction alone, after a reference and before a
