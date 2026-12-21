@@ -29,15 +29,22 @@ pub struct ExclusiveGroup {
     replace(schema, "                flags: vec![],", """                flags: vec![],
                 exclusive_groups: vec![],""")
     walker = project / ".ckeletin/catalog-clap/src/lib.rs"
+    predicate = "!arg.is_global_set() && !arg.is_positional() && !is_help_or_version(arg)"
+    replace(walker, f".filter(|arg| {predicate})", ".filter(|arg| published_flag(arg))")
+    replace(walker, "fn walk(cmd:", """fn published_flag(arg: &Arg) -> bool {
+    !arg.is_hide_set() && """ + predicate + """
+}
+
+fn walk(cmd:""")
     replace(walker, "        commands: child_commands(cmd),", """        commands: child_commands(cmd),
         exclusive_groups: cmd.get_groups().filter_map(|group| {
             if group.clone().is_multiple() { return None; }
             let mut flags = group.get_args().map(|id| {
                 cmd.get_arguments()
-                    .find(|arg| arg.get_id() == id && !arg.is_global_set() && !is_help_or_version(arg))
+                    .find(|arg| arg.get_id() == id && published_flag(arg))
                     .and_then(Arg::get_long).map(str::to_owned)
             }).collect::<Option<Vec<_>>>()?;
-            if flags.len() < 2 { return None; }
+            if flags.len() != 2 { return None; }
             flags.sort();
             Some(ckeletin::catalog::ExclusiveGroup { flags, required: group.is_required_set() })
         }).collect(),""")
@@ -66,7 +73,8 @@ def python(project):
     commands = project / "app/commands"
     surface = commands / "surface.py"
     replace(surface, "    description: str | None = None", """    description: str | None = None
-    in_group: bool = False""")
+    in_group: bool = False
+    hidden: bool = False""")
     replace(surface, 'Flag("--id", False, True), Flag("--file", False, True)', """
             Flag("--id", False, True, in_group=True),
             Flag("--show-source", False, False),
@@ -88,15 +96,19 @@ def python(project):
         if command.exclusive_required is not None:
             group = command_parser.add_mutually_exclusive_group(required=command.exclusive_required)''')
     replace(commands / "dispatch.py", "        for flag in command.flags:", '''        for flag in command.flags:
-            target = group if flag.in_group else command_parser''')
+            target = group if flag.in_group else command_parser
+            help_text = argparse.SUPPRESS if flag.hidden else None''')
     for argument in ("required=flag.required", 'action="store_true"'):
         call = f'add_argument(flag.long, dest=dest, {argument})'
-        replace(commands / "dispatch.py", "command_parser." + call, "target." + call)
-    replace(commands / "catalog.py", "    if command.positionals:", '''    if command.exclusive_required is not None:
-        result["exclusive_groups"] = [{
-            "flags": sorted(flag.long.lstrip("-") for flag in command.flags if flag.in_group),
-            "required": command.exclusive_required,
-        }]
+        replace(commands / "dispatch.py", "command_parser." + call, "target." + call[:-1] + ", help=help_text)")
+    replace(commands / "catalog.py", "[_flag(flag) for flag in command.flags]",
+            "[_flag(flag) for flag in command.flags if not flag.hidden]")
+    replace(commands / "catalog.py", "    if command.positionals:", '''    members = sorted(
+        flag.long.lstrip("-") for flag in command.flags if flag.in_group
+    )
+    visible = {flag["long"] for flag in result["flags"]}
+    if command.exclusive_required is not None and len(members) == 2 and visible.issuperset(members):
+        result["exclusive_groups"] = [{"flags": members, "required": command.exclusive_required}]
     if command.positionals:''')
     return surface, "exclusive_required=True", "exclusive_required=False", "exclusive_required=None"
 
@@ -113,8 +125,11 @@ def go(project):
     replace(schema, "type Command struct {", '''type Command struct {
     ExclusiveGroups []ExclusiveGroup `json:"exclusive_groups,omitempty"`''')
     catalog = project / "cmd/catalog.go"
+    replace(catalog, "catalogFlags(c.LocalNonPersistentFlags()),", "flags,")
+    replace(catalog, "out = append(out, catalog.Command{", """flags := catalogFlags(c.LocalNonPersistentFlags())
+        out = append(out, catalog.Command{""")
     replace(catalog, "PositionalArgs: catalogPositionals(c),", """PositionalArgs: catalogPositionals(c),
-            ExclusiveGroups: exclusiveGroups(c),""")
+            ExclusiveGroups: exclusiveGroups(c, flags),""")
     with catalog.open("a") as out:
         out.write('''
 const exclusiveKey = "demo.exclusive"
@@ -128,10 +143,14 @@ func exclusive(c *cobra.Command, required bool, names ...string) {
     c.Annotations[exclusiveKey] = mode + " " + strings.Join(names, " ")
 }
 
-func exclusiveGroups(c *cobra.Command) []catalog.ExclusiveGroup {
+func exclusiveGroups(c *cobra.Command, flags []catalog.Flag) []catalog.ExclusiveGroup {
     spec, ok := c.Annotations[exclusiveKey]
     if !ok { return nil }
     fields := strings.Fields(spec)
+    if len(fields) != 3 { return nil }
+    visible := make(map[string]bool)
+    for _, flag := range flags { visible[flag.Long] = true }
+    if !visible[fields[1]] || !visible[fields[2]] { return nil }
     return []catalog.ExclusiveGroup{{Flags: fields[1:], Required: fields[0] == "required"}}
 }
 ''')
@@ -192,22 +211,51 @@ def without_switch(catalog):
     return copy
 
 
-def observe(project, program, policy, *, baseline=None, mixed=False):
+def check_hidden(visible, hidden):
+    """Only the omitted flag and the relation that depends on it may disappear."""
+    expected = without_group(visible)
+    lookup, = [c for c in expected["commands"] if c["name"] == "lookup"]
+    member, = [f for f in lookup["flags"] if f["long"] == "file"]
+    lookup["flags"].remove(member)
+    if hidden != expected:
+        raise AssertionError("Unexpected catalog change for hidden --file")
+
+
+def hide_file(language, source):
+    if language == "go":
+        replace(source, "    MustAddToRoot(c)", """    if err := c.Flags().MarkHidden("file"); err != nil { panic(err) }
+    MustAddToRoot(c)""")
+    elif language == "rust":
+        replace(source, "#[arg(long)]\n        file: Option<String>",
+                "#[arg(long, hide = true)]\n        file: Option<String>")
+    else:
+        replace(source, 'Flag("--file", False, True, in_group=True)',
+                'Flag("--file", False, True, in_group=True, hidden=True)')
+
+
+def observe(project, program, policy, *, baseline=None, mixed=False, visible=None):
     def invoke(args):
         return run(project, *program, *args, check=False, redirect_log=False)
 
     catalog = check_json(invoke(["--output", "json", "catalog"]), "catalog")["data"]
     prediction = ask(catalog)
     print(policy, "prediction", json.dumps(prediction), flush=True)
-    inputs = without_switch(catalog) if mixed else catalog
+    if visible is not None:
+        check_hidden(visible, catalog)
+        # Exercise the still-valid hidden input with the original fixture plan.
+        # The isolated reader above receives only the current public catalog.
+        print(policy, "hidden --file, incomplete group omitted", flush=True)
+    view = visible if visible is not None else catalog
+    inputs = without_switch(view) if mixed else view
     if baseline is None:
         if prediction is not None:
             raise AssertionError("Revisit the control if the pinned catalog starts describing groups")
     elif prediction is None or without_group(inputs) != baseline:
         raise AssertionError("Missing group or changed pre-existing catalog data")
-    actual = check_inputs(project, policy, inputs, invoke)
+    hidden = visible is not None
+    actual = check_inputs(project, policy, inputs, invoke, hidden_file=hidden)
     if mixed:
-        switched = check_inputs(project, policy, inputs, invoke, show_source=True)
+        switched = check_inputs(project, policy, inputs, invoke, show_source=True, hidden_file=hidden)
         actual.update({case + "+show-source": code for case, code in switched.items()})
     print(policy, "exits", json.dumps(actual), flush=True)
     if prediction is not None and (misses := differences(prediction, actual)):
@@ -230,8 +278,12 @@ def exercise(work, language):
     limited, _, actual = observe(project, build(project), "at-most-one", baseline=baseline, mixed=True)
     if differences(prior, actual) != ["neither", "neither+show-source"]:
         raise AssertionError("Stale catalog did not mispredict both cases without an input")
-    # Removing a restriction must not invent a promise about opaque validation.
     before = source.read_text()
+    hide_file(language, source)
+    observe(project, build(project), "at-most-one", visible=limited, mixed=True)
+    replace(source, optional, required)
+    observe(project, build(project), "exactly-one", visible=exact, mixed=True)
+    source.write_text(before)
     replace(source, optional, independent)
     ungrouped, _, _ = observe(project, build(project), "independent", mixed=True)
     if without_switch(ungrouped) != original:

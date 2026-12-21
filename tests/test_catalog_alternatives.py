@@ -100,3 +100,14 @@ def test_accepted_switch_must_affect_the_result(tmp_path):
 
     with pytest.raises(AssertionError, match="returned"):
         trial.check_inputs(tmp_path, "exactly-one", surface("id", "file"), ignore_switch, show_source=True)
+
+
+def test_argparse_can_omit_a_hidden_member_only_from_the_missing_input_error():
+    refusal = CompletedProcess([], 2, "", "demo lookup: error: one of the arguments --id is required\n")
+    trial.check_refusal(refusal, "neither", hidden_file=True)
+    with pytest.raises(AssertionError):
+        trial.check_refusal(refusal, "neither")
+    with pytest.raises(AssertionError):
+        trial.check_refusal(refusal, "both", hidden_file=True)
+    with pytest.raises(AssertionError):
+        trial.check_refusal(CompletedProcess([], 2, "", "error: --id is required"), "neither", hidden_file=True)

@@ -308,14 +308,52 @@ Strict mode reports the first unknown field. Rust already had an
 unsupported optional field, so its refusal alone cannot demonstrate a new
 break. Report these diagnostics separately from the core checks.
 
-**Proposal for discussion.** Allow one optional `exclusive_groups` entry
-for a pair of individually optional, command-local value flags. Derive
-both distinct long names and the group’s boolean `required` from the parser
-or its shared declaration. Omit the group when it cannot be derived.
-Readers should ignore unfamiliar fields for discovery and treat an absent
-group as unknown. Keep the published core and level unchanged. Check strict
-clients before enabling emission. Multiple groups and other constraints
-remain open.
+**Draft amendment to AGENT-006 · FB-039 · for discussion**
+
+Add to the optional command fields in [AGENT-006](../spec/05-agent-readiness.yaml).
+
+> A command MAY include `exclusive_groups` with one entry describing
+> a mutually exclusive pair. Its `flags` array MUST contain the two
+> distinct long names of individually optional, value-taking flags
+> listed on that command. Its boolean `required` means exactly one
+> member when true and at most one when false.
+>
+> Derive the entire pair and its rule from the command definition.
+> If either member is omitted or the complete rule is unavailable,
+> omit the group. Never mark a remaining flag required because
+> another member was omitted. An absent group leaves the relationship
+> unknown.
+
+Keep the SHOULD level and required core. Readers can ignore unfamiliar
+fields for discovery. A tool forwarding constraints needs to preserve
+them. Test strict clients before enabling emission. Multiple groups and
+other constraints remain outside this draft.
+
+Revise the claim in the enforcement notes that derivation makes
+disagreement impossible. Derivation prevents a second list from drifting.
+A catalog can still lose information while selecting what to publish.
+
+**Counterexample · A hidden alternative**
+
+The same [trial](catalog_groups.py) now hides `--file` from the catalog
+under each rule. Go already filtered hidden flags. The Rust and Python
+fixtures explicitly choose to omit them. The earlier group emitters in
+all three demos still named `file` after the flag disappeared. Filtering
+the group down to `id` would also mislead a caller. The parser still
+accepts `--file ids.txt` alone and returns customer 789.
+
+The revised demos omit the entire group and keep `--id` individually
+optional. The isolated reader sees only the current catalog and returns
+unknown for both policies. The test harness keeps the previous visible
+inputs so it can still exercise all eight combinations per policy.
+All 48 hidden-member calls across the three languages matched the
+expected exits, results and unchanged files. Restoring visibility and
+the original rule restored the original grouped catalog.
+
+Catalog omission concerns discovery. It does not guarantee secrecy.
+With the required group, Python usage showed only `--id` as required,
+while Rust usage still named both members. Help text and diagnostics
+remain separate observations.
 
 For AGENT-002 the [trial](provider_guides.py) checks the original guide,
 a link and ordinary uses of product names, cursor keys and an identifier.

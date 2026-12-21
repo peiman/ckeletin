@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- The [AGENT-006 draft](acceptance/README.md) now covers hidden alternatives. The opt-in demos remove an incomplete group from the catalog and verify that the hidden input still works. The published spec is unchanged.
+
 - The [AGENT-006 compatibility experiment](acceptance/catalog_compat.py) compares the same catalog with and without flag groups. The existing Go types retain the core but drop the group on re-encoding. Strict readers can reject the extension.
 
 - The [AGENT-006 prototype](acceptance/catalog_groups.py) now checks an independent switch alongside two grouped inputs. The Python demo declares group membership explicitly so the switch can accompany either input without counting as one.
