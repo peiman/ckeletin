@@ -1,7 +1,8 @@
-"""OUT-002 and OUT-003 on the full catalog of each disposable application."""
+"""OUT-002 and OUT-003 across the demo catalog, plus one AGENT-005 task."""
 
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -108,6 +109,55 @@ def precedence(work, language, invoke, default, envelopes=None):
             print("OUT-002", language, label, expected, command, code, flush=True)
 
 
+def customer_recovery(records, invoke):
+    """AGENT-005 sample. The caller has checked the catalog against the safe plan."""
+    def check_records(expected):
+        if records.read_text() != "".join(item + "\n" for item in expected):
+            raise AssertionError(f"AGENT-005: unexpected saved records, expected {expected}")
+
+    def listing(expected):
+        result = invoke(["--output", "json", "customer", "list"])
+        data = check_json(result, "customer list")["data"]
+        if not isinstance(data, dict) or data.get("customers") != expected:
+            raise AssertionError("AGENT-005: customer list contradicted the expected records")
+        check_records(expected)
+
+    initial = ["123"]
+    root = invoke(["--help"])
+    if root.returncode or not all(word in root.stdout for word in ("catalog", "customer", "--output", "json")):
+        raise AssertionError("AGENT-005: root help did not expose the demo commands and JSON option")
+    check_records(initial)
+    listing(initial)
+
+    add = ["--output", "json", "customer", "add"]
+    missing = invoke(add)
+    # Usage diagnostics may precede dispatch. Both parser conventions are valid.
+    if missing.returncode not in (1, 2):
+        raise AssertionError("AGENT-005: missing ID did not produce the demo usage exit")
+    if missing.stdout:
+        try:
+            check_json(missing, "customer add", missing.returncode)
+        except (Violation, EnvelopeViolation) as exc:
+            # Parser output is outside the dispatched OUT-002/003 contract.
+            raise AssertionError("AGENT-005: unrecognized usage response") from exc
+    elif not re.search(r"\bid\b", missing.stderr, re.IGNORECASE):
+        raise AssertionError("AGENT-005: missing ID diagnostic did not identify the argument")
+    check_records(initial)
+    help_result = invoke(["customer", "add", "--help"])
+    if help_result.returncode or not re.search(r"\bid\b", help_result.stdout, re.IGNORECASE):
+        raise AssertionError("AGENT-005: command help omitted the ID")
+    check_records(initial)
+
+    check_json(invoke([*add, "bad"]), "customer add", 42)
+    check_records(initial)
+    data = check_json(invoke([*add, "456"]), "customer add")["data"]
+    if not isinstance(data, dict) or data.get("valid") is not True:
+        raise AssertionError("AGENT-005: customer add did not confirm the valid ID")
+    expected = ["123", "456"]
+    check_records(expected)
+    listing(expected)
+
+
 def exercise(work, language):
     adapter = ADAPTERS[language]
     # Do not let the lifecycle smoke tests consume a real routing or exit
@@ -128,6 +178,10 @@ def exercise(work, language):
     envelopes = Envelopes()
     catalog = check_json(invoke(["--output", "json", "catalog"]), "catalog", envelopes=envelopes)["data"]
     cases = [case for case in plan(language, catalog, upstream, project) if case.command != "completion"]
+    records = project / "customers.txt"
+    customer_recovery(records, invoke)
+    print("AGENT-005", language, "usage recovery, validation and one persisted customer confirmed", flush=True)
+    records.write_text("123\n")  # Restore the seed for the independent inventory checks.
     for case in cases:
         args = ["--output", "json", *case.command.split(), *case.args]
         code = expected_exit(case)
@@ -175,7 +229,9 @@ def exercise(work, language):
     precedence(work, language, invoke, "text", envelopes)
     paths = {case.command for case in cases}
     print("OUT-002", language, len(paths), "JSON command paths passed", flush=True)
-    return envelopes.finish(language, paths)
+    scope = envelopes.finish(language, paths)
+    _record("agent005=partial")
+    return scope
 
 
 @pytest.mark.parametrize("language", ADAPTERS)
@@ -202,7 +258,7 @@ def main(language):
             print(f"OUT-002 violation: {exc}", file=sys.stderr)
             return 1
         except (AssertionError, KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError) as exc:
-            print(f"OUT-002/OUT-003 inconclusive: {exc}", file=sys.stderr)
+            print(f"Generated CLI check inconclusive: {exc}", file=sys.stderr)
             return 1
     _record(f"out003={scope}")
     return 0
