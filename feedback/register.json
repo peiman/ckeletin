@@ -349,6 +349,15 @@
       "status": "discussing",
       "decision": "discuss",
       "rationale": "Keep the SHOULD and the existing core. Propose that a catalog describe ordered names, requiredness and fixed choices for positional arguments when the parser or a shared declaration exposes them. Omission means unknown. Never infer arguments from display text or promise validity under business rules. Test the proposal on repeated arguments and alternative forms before standardizing richer constraints. A shared parser tree prevents some name drift but can still lose information during serialization. The invoice caller now binds one known operation without help and checks parser rejection and business validation separately. It cannot establish independent discovery or complete coverage. Reusing the existing build kept the check small. Try a different reader and a command with alternatives before adding more fields."
+    },
+    {
+      "id": "FB-039",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-AGENT-006",
+      "summary": "Can a caller tell which flags may be used together? In acceptance/catalog_alternatives.py each language produced identical catalogs for two lookup commands. With independent options, all four combinations worked. With an exactly-one group, each single input worked but both and neither were refused. Both flags correctly reported required=false. See the AGENT-006 experiment in acceptance/README.md for the pins and reproduction.",
+      "status": "discussing",
+      "decision": "discuss",
+      "rationale": "Keep the published SHOULD and scoring. One parser tree can still lose information when serialized. Treat missing relationships as unknown. Explore an optional description of groups derived from the parser or its shared declarations. Distinguish mutual exclusion from requiring a choice. A handwritten copy or attempts to infer rules from help would introduce drift. Keep the two-policy comparison because a single successful call hid the ambiguity. Run the extra builds on demand while the representation is open. The comparison establishes an information gap, not how readily a new reader can use the tool. Next try changing exactly one to at most one without editing catalog code. A reader should predict the new behavior from structured data alone."
     }
   ]
 }

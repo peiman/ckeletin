@@ -80,6 +80,7 @@ def test_catalog_credit_requires_a_single_completed_observation(tmp_path):
         row = assess("python", tmp_path, spec, result)["requirements"][rule]
         assert row["status"] == "partial"
         assert ("invoice" in row["reason"]) is observed
+        assert "flag combinations" in row["reason"]
 
 
 @pytest.mark.parametrize("choices", ["456", [456], [None, "456"]])

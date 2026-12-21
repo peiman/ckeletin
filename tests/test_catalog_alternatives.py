@@ -1,0 +1,71 @@
+"""Protect the comparison without requiring a catalog to keep losing information."""
+
+from subprocess import CompletedProcess
+
+import pytest
+
+from acceptance import catalog_alternatives as trial
+
+
+def surface(*names):
+    return {"commands": [{"name": "lookup", "flags": [
+        {"long": name, "takes_value": True, "required": False} for name in names
+    ]}]}
+
+
+def test_optional_flags_do_not_predict_a_group():
+    view = surface("file", "id")
+    assert trial.calls(view) == {
+        "neither": [], "id": ["--id", "456"], "file": ["--file", "ids.txt"],
+        "both": ["--id", "456", "--file", "ids.txt"],
+    }
+
+
+@pytest.mark.parametrize("names", [(), ("id",), ("id", "id"), ("id", "file", "delete")])
+def test_incomplete_or_ambiguous_comparison_is_inconclusive(names):
+    with pytest.raises(AssertionError):
+        trial.calls(surface(*names))
+
+
+@pytest.mark.parametrize("field,value", [("required", True), ("takes_value", False), ("required", None)])
+def test_wrong_shape_cannot_stand_in_for_two_optional_values(field, value):
+    view = surface("id", "file")
+    view["commands"][0]["flags"][0][field] = value
+    with pytest.raises(AssertionError):
+        trial.calls(view)
+
+
+@pytest.mark.parametrize("code,out,err", [
+    (2, "", "invalid file"), (2, "", "usage: --id --file\nfile missing"),
+    (2, "", "argument --file: not allowed with argument --id"),
+    (0, "", ""), (2, "", "missing configuration"), (42, "", "--id --file"),
+    (1, '{"status":"success","data":"id file"}', ""),
+])
+def test_arbitrary_failure_is_not_a_group_refusal(code, out, err):
+    with pytest.raises(AssertionError):
+        trial.check_refusal(CompletedProcess([], code, out, err), "neither")
+
+
+def test_recheck_each_input_even_if_a_later_call_restores_it(tmp_path):
+    records = tmp_path / "customers.txt"
+    records.write_bytes(b"123\n")
+    (tmp_path / "ids.txt").write_bytes(b"789\n")
+
+    def invoke(args):
+        records.write_bytes(b"456\n")
+        return CompletedProcess(args, 2, "", "one of --id --file required")
+
+    with pytest.raises(AssertionError, match="changed"):
+        trial.check_inputs(tmp_path, "exactly-one", surface("id", "file"), invoke)
+
+
+def test_cannot_treat_missing_input_as_conflicting_flags():
+    with pytest.raises(AssertionError):
+        trial.check_refusal(CompletedProcess([], 2, "", "one of --id --file required"), "both")
+
+
+def test_ambiguous_path_is_inconclusive():
+    view = surface("file", "id")
+    view["commands"] *= 2
+    with pytest.raises(AssertionError):
+        trial.calls(view)
