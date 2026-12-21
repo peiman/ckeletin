@@ -356,6 +356,10 @@ jobs:
         run: |
           python -m acceptance.machine "${{ matrix.case }}"
           grep -Fx agent005=partial "$GITHUB_OUTPUT"
+          grep -Fx agent006=partial "$GITHUB_OUTPUT"
+      - name: Record AGENT-006 partial evidence
+        if: steps.machine.outputs.agent006 == 'partial'
+        run: echo "The catalog supplied the required invoice argument and the CLI rejected its omission."
       - name: Record AGENT-005 partial evidence
         if: steps.machine.outputs.agent005 == 'partial'
         run: echo "The generated CLI recovered from an omitted ID and saved one customer through the shell."

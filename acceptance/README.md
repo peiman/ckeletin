@@ -155,6 +155,27 @@ Only a successful run with the dedicated observation earns partial
 AGENT-005 credit. Fixed commands cannot establish guide usefulness
 (AGENT-004), independent discovery or complete shell access.
 
+For AGENT-006, start a new reader with a built demo, the generated guide
+and the task of validating invoice 456. Give them the JSON catalog before
+showing the command sequence. Record what they can determine from the
+catalog, when they need help and whether they can distinguish incomplete
+input from an invalid invoice ID.
+
+Run `task test:consumers -- -k test_machine_mode` for the
+[automated caller](inventory.py). It knows the intended operation and
+named value. It binds that value using the nested catalog and checks the
+output selector without reading help. It only constructs the allowed
+invoice validation call. The [runner](machine.py) checks the result, omits
+the ID to exercise the parser and tries a nonnumeric ID to exercise the
+business rule. Customer records must stay unchanged.
+
+The demos require this example to keep working. The published spec still
+allows an absent `positional_args` field. Treat absence as unknown. The
+older Go and Python demo catalogs listed the command without enough
+information to bind the ID. See [FB-038](../feedback/register.json).
+One successful call leaves AGENT-006 partial. Independently compare
+other commands, flags and constraints with their actual parsers.
+
 For AGENT-002 the [trial](provider_guides.py) checks the original guide,
 a link and ordinary uses of product names, cursor keys and an identifier.
 It then puts a direct instruction alone, after a reference and before a

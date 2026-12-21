@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- The [AGENT-006 trial](acceptance/README.md#reading-the-evidence) now constructs an invoice validation call from the generated catalog in all three languages. Missing and invalid IDs exercise separate failure paths. Positional metadata remains optional in the published spec.
+
 - Family reports now distinguish [one demonstrated CLI task](acceptance/README.md#reading-the-evidence) from a full AGENT-005 review. The customer demo checks error recovery, the saved record and a fresh listing.
 
 - Family reports now explain the manual review for AGENT-004. An [optional rehearsal](acceptance/README.md#reading-the-evidence) shows how a passing test subset can hide a regression in each implementation.

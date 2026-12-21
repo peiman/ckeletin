@@ -7,17 +7,19 @@ import (
 	"github.com/spf13/cobra"
 )
 
+func idCommand(name, description string) *cobra.Command {
+	return &cobra.Command{Use: name + " ID", Short: description, Args: cobra.ExactArgs(1), RunE: runDemo}
+}
+
 func init() {
 	customer := &cobra.Command{Use: "customer", Short: "Customer records"}
 	invoice := &cobra.Command{Use: "invoice", Short: "Invoice records"}
 	customer.AddCommand(
-		&cobra.Command{Use: "add ID", Short: "Save a customer", Args: cobra.ExactArgs(1), RunE: runDemo},
+		idCommand("add", "Save a customer"),
 		&cobra.Command{Use: "list", Short: "Show customers", Args: cobra.NoArgs, RunE: runDemo},
 	)
 	for _, parent := range []*cobra.Command{customer, invoice} {
-		parent.AddCommand(&cobra.Command{
-			Use: "validate ID", Short: "Check a numeric ID", Args: cobra.ExactArgs(1), RunE: runDemo,
-		})
+		parent.AddCommand(idCommand("validate", "Check a numeric ID"))
 		MustAddToRoot(parent)
 	}
 }

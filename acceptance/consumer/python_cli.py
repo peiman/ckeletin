@@ -30,6 +30,8 @@ def customize(project):
     shutil.copytree(FIXTURES / "python", project, dirs_exist_ok=True)
     commands = project / "app/commands"
     surface = commands / "surface.py"
+    # Historical projects keep their app code across framework upgrades.
+    structured = "class Positional:" in surface.read_text()
     replace(
         surface,
         "    flags: tuple[Flag, ...] = ()",
@@ -45,6 +47,17 @@ def customize(project):
         Command("invoice", "Invoice records", records, children=("validate",)),
         Command(""",
     )
+    child = "Command(name, name, command.run)"
+    register = 'if name != "list":\n                    child.add_argument("id")'
+    if structured:
+        field = "    positionals: tuple[Positional, ...] = ()"
+        replace(surface, field, field + """
+
+    def child(self, name):
+        args = () if name == "list" else (Positional("id"),)
+        return Command(name, name, self.run, positionals=args)""")
+        child = "command.child(name)"
+        register = "add_positionals(child, command.child(name))"
     replace(
         commands / "dispatch.py",
         "        for flag in command.flags:",
@@ -53,14 +66,13 @@ def customize(project):
             for name in command.children:
                 child = nested.add_parser(name)
                 child.set_defaults(_command_path=f"{command.name} {name}")
-                if name != "list":
-                    child.add_argument("id")
+                """ + register + """
         for flag in command.flags:""",
     )
     replace(
         commands / "catalog.py",
         '"commands": [],',
-        '"commands": [_command(Command(name, name, command.run)) for name in command.children],',
+        f'"commands": [_command({child}) for name in command.children],',
     )
     with (project / "ckeletin-project.toml").open("a") as out:
         out.write('"app.output_format" = "json"\n')
