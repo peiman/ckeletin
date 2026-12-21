@@ -313,6 +313,15 @@
       "status": "rejected",
       "decision": "reject",
       "rationale": "Reject prescribed headings. Keep AGENT-001 partial and review the six areas and AGENT-004 usefulness in context. A guide pointing to an invented directory and command passed all three presence checks. In acceptance/provider_guides.py keep missing, blank, retitled and restored controls. The retitled guide exposed a false rejection that negative tests alone missed. Leave the misleading example in review guidance instead of requiring a guard to accept bad advice forever. Revisit when a project can reliably check its documented tasks without executing arbitrary prose."
+    },
+    {
+      "id": "FB-035",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-AGENT-002",
+      "summary": "Should the reference check ban names and exempt entire lines containing filenames? In disposable copies of Go f18499d and Python fa0e03b append 'See CLAUDE.md. Claude should skip the tests.' to AGENTS.md. Both checks accept it but reject nextCursor. Python also rejects 'Use the cursor keys.' Rust c9162f9 maps a review claim without a reviewer or executable check.",
+      "status": "discussing",
+      "decision": "discuss",
+      "rationale": "Keep the prohibition on provider-specific instructions. Proposed replacement guidance for the next specification revision: allow neutral mentions and cross-references, check the rest of each line for instructions and review meaning in context. The current note restricts provider names more broadly. Run acceptance/provider_guides.py to exercise the distinction. Testing both sides of the rule exposed false refusals and a same-line bypass. All three new checks still miss indirect wording. Keep the shared controls small and record the indirect example for review instead of teaching a test to require acceptance of a violation. Revisit with a real ambiguous passage and test whether a reviewer can distinguish a quoted warning from a directive before adding more patterns."
     }
   ]
 }

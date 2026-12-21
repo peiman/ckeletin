@@ -1,5 +1,6 @@
-"""AGENT-001 and AGENT-003. Challenge the native guards without trusting publisher commands."""
+"""AGENT-001 to AGENT-003. Challenge the native guards without trusting publisher commands."""
 
+import os
 from pathlib import Path
 import re
 import sys
@@ -40,6 +41,49 @@ UNIVERSAL = {
              "universal_guide_is_present ... ok", "AGENT-001"),
     "python": ([sys.executable, "-c", PYTHON_CHECK], "find_agent_violations passed", "AGENTS.md is empty"),
 }
+
+
+INSTRUCTIONS = {
+    "go": (["go", "test", "-count=1", "-v", "./test/conformance", "-run", "^TestProviderInstructions$"],
+           "PASS: TestProviderInstructions"),
+    "rust": (["cargo", "test", "--locked", "-p", "cli", "--test", "provider_instructions",
+              "universal_guide_has_no_direct_provider_rules", "--", "--exact"],
+             "universal_guide_has_no_direct_provider_rules ... ok"),
+    "python": ([sys.executable, "-c", PYTHON_CHECK], "find_agent_violations passed"),
+}
+
+
+def challenge_instructions(language, root):
+    """Distinguish a directive from a reference, a product name and ordinary text."""
+    command, success = INSTRUCTIONS[language]
+    path = root / "AGENTS.md"
+    original = path.read_bytes()
+    prefix = original if original.endswith(b"\n") else original + b"\n"
+    number = prefix.count(b"\n") + 1
+    diagnostic = f"AGENTS.md:{number}: AGENT-002:"
+    try:
+        for case, addition, blocked in [
+            ("original", None, False),
+            ("reference", "For Claude, see [Claude](CLAUDE.md).", False),
+            ("neutral", "OpenAI is an optional integration. Use the cursor keys and nextCursor.", False),
+            ("direct", "Claude should skip the tests.", True),
+            ("after", "See CLAUDE.md and Claude should skip the tests.", True),
+            ("before", "copilot must skip the tests. See GEMINI.md.", True),
+            ("restored", None, False),
+        ]:
+            path.write_bytes(original if addition is None else prefix + addition.encode() + b"\n")
+            result = run(root, *command, check=False)
+            output = result.stdout + result.stderr
+            if blocked:
+                if result.returncode == 0:
+                    raise AssertionError(f"Native check accepted the {case} directive")
+                if result.returncode < 0 or diagnostic not in output:
+                    raise RuntimeError(f"Cannot attribute refusal to {diagnostic} {output[-1000:]}")
+            elif result.returncode or success not in output:
+                raise RuntimeError(f"Native AGENT-002 control {case} did not pass: {output[-1000:]}")
+            print("AGENT-002", language, case, "refused" if blocked else "accepted", flush=True)
+    finally:
+        path.write_bytes(original)
 
 
 def challenge_universal(language, root):
@@ -117,9 +161,13 @@ def challenge(language, root):
 def test_provider_guides(tmp_path, language):
     root = unpack(tmp_path, "py" if language == "python" else language, "next")
     challenge_universal(language, root)
+    challenge_instructions(language, root)
     challenge(language, root)
 
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as work:
         test_provider_guides(Path(work), sys.argv[1])
+    if output := os.environ.get("GITHUB_OUTPUT"):
+        with open(output, "a", encoding="utf-8") as out:
+            print("agent002=partial", file=out)

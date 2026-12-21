@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- [AGENT-002](acceptance/provider_guides.py) now checks whether a reference hides a direct provider instruction. The family report requires a successful native trial for partial evidence. [FB-035](feedback/register.json) records the open question about neutral mentions.
+
 - [UPD-003](acceptance/update_status.py) now checks which revision the comparison read and which commit an update selected. It covers changed files at the same version, exact replay and a moving default branch.
 
 - [ENF-009](acceptance/release_gate.py) now distinguishes an ordinary consumer skip from a required reference check. It tests a missing subject, a synchronized unmet declaration and recovery.
