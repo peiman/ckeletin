@@ -637,7 +637,13 @@ result partial. Each result applies to one merge.
 
 Go uses the latest `framework-v*` tag. The test exercises a disposable patch
 on the released updater, the same-version refusal and replay on a fresh
-candidate. The patch rehearsal does not publish a release. Python and Rust
+candidate. The disposable patch must request and pass conformance against
+the manifest from the exact spec revision running the rehearsal. It has
+no remote and cannot publish. This lets a proposed spec and a proposed
+implementation qualify together. Using the candidate's own manifest
+would miss a stale pin. Real releases still require the published spec
+on main. The [release gate check](release_gate.py) also exercises changed
+and unavailable manifests. Python and Rust
 exercise an upgrade from their latest stable release to the exact candidate.
 
 ### Statement coverage
