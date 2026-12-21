@@ -70,6 +70,7 @@ def test_catalog_credit_requires_a_single_completed_observation(tmp_path):
     check = dict(name="Check generated machine mode", conclusion="success")
     marker = dict(name="Record AGENT-006 partial evidence", conclusion="success")
     steps = [dict(name="Confirm lifecycle cases", conclusion="success"),
+             dict(name="Record AGENT-006 violation", conclusion="skipped"),
              dict(name="Record OUT-002 violation", conclusion="skipped"),
              dict(name="Record OUT-003 violation", conclusion="skipped")]
     for extra, observed in [
@@ -117,3 +118,25 @@ def test_invoice_task_requires_real_parser_rejection_and_no_write(tmp_path, faul
             validate_from_catalog(catalog(), records, invoke)
     else:
         validate_from_catalog(catalog(), records, invoke)
+
+
+@pytest.mark.parametrize("other", ["skipped", "success", None])
+def test_bad_groups_need_a_distinct_completed_violation(tmp_path, other):
+    from scripts.evidence import assess
+    from scripts.family_health import outcome
+
+    rule = "CKSPEC-AGENT-006"
+    spec = {"requirements": [{"id": rule, "level": "SHOULD"}], "content_sha256": "a" * 64}
+    name = "Consumer (python)"
+    steps = [dict(name="Check generated machine mode", conclusion="failure"),
+             dict(name="Record AGENT-006 partial evidence", conclusion="skipped"),
+             dict(name="Record AGENT-006 violation", conclusion="success"),
+             dict(name="Record OUT-002 violation", conclusion="skipped")]
+    if other:
+        steps.append(dict(name="Record OUT-003 violation", conclusion=other))
+    job = dict(name=name, run_id=41, run_attempt=2, id=1, status="completed", conclusion="failure", steps=steps)
+    result = outcome([job], name, 41, 2)
+    row = assess("python", tmp_path, spec, result)["requirements"][rule]
+    assert row["status"] == ("failed" if other == "skipped" else "unverified")
+    if row["status"] == "failed":
+        assert "exclusive group" in row["reason"] and row["url"] == result["url"]

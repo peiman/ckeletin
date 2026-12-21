@@ -218,7 +218,7 @@ the catalogs warrants inspection. The trial does not require the gap to persist.
 **AGENT-006 prototype · Can a caller predict a change in the group rule?**
 
 The [follow-up](catalog_groups.py) changes only disposable consumers.
-Spec 0.17.1 does not define this field. Run after `task setup` with
+Spec 0.18.0 makes this field optional. Run after `task setup` with
 the same toolchains as the comparison above.
 
 ```sh
@@ -227,7 +227,7 @@ the same toolchains as the comparison above.
 .venv/bin/python -m acceptance.catalog_groups rust
 ```
 
-The proposed command field describes mutually exclusive local flags by
+The optional command field describes mutually exclusive local flags by
 long name. The group’s `required` bit governs whether zero members may
 be supplied. Each member stays individually optional.
 
@@ -247,7 +247,7 @@ must carry its source, such as `id=456` or `file=789`. The switch alone
 cannot satisfy a required group or conflict with either input.
 
 A fresh [reader process](group_reader.py) receives the JSON catalog on
-standard input before each lookup series. It knows the proposed format
+standard input before each lookup series. It knows the optional group format
 and the operation. It gets no language, parser rule, help or exit codes.
 For each declaration the trial compares eight predictions with exits,
 returned data, rejection diagnostics and unchanged files. It also checks
@@ -308,30 +308,19 @@ Strict mode reports the first unknown field. Rust already had an
 unsupported optional field, so its refusal alone cannot demonstrate a new
 break. Report these diagnostics separately from the core checks.
 
-**Draft amendment to AGENT-006 · FB-039 · for discussion**
+**AGENT-006 in 0.18.0 · Optional flag groups**
 
-Add to the optional command fields in [AGENT-006](../spec/05-agent-readiness.yaml).
+The [standard](../spec/05-agent-readiness.yaml) permits one complete
+pair of local, individually optional value flags. Older catalogs can
+omit the field. Omission leaves the relationship unknown.
 
-> A command MAY include `exclusive_groups` with one entry describing
-> a mutually exclusive pair. Its `flags` array MUST contain the two
-> distinct long names of individually optional, value-taking flags
-> listed on that command. Its boolean `required` means exactly one
-> member when true and at most one when false.
->
-> Derive the entire pair and its rule from the command definition.
-> If either member is omitted or the complete rule is unavailable,
-> omit the group. Never mark a remaining flag required because
-> another member was omitted. An absent group leaves the relationship
-> unknown.
-
-Keep the SHOULD level and required core. Readers can ignore unfamiliar
-fields for discovery. A tool forwarding constraints needs to preserve
-them. Test strict clients before enabling emission. Multiple groups and
-other constraints remain outside this draft.
-
-Revise the claim in the enforcement notes that derivation makes
-disagreement impossible. Derivation prevents a second list from drifting.
-A catalog can still lose information while selecting what to publish.
+Run `task test:consumers -- -k test_machine_mode` to check the catalog
+of each generated demo. The [inventory check](inventory.py) visits nested
+commands and rejects malformed groups, dangling or duplicate names,
+switches and individually required members. A confirmed violation is
+reported against AGENT-006. Passing this check establishes the shape of
+any groups encountered. It cannot prove the parser enforces them. The
+disposable demos above exercise that distinction. They remain opt-in.
 
 **Counterexample · A hidden alternative**
 

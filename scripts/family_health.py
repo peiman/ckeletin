@@ -97,7 +97,9 @@ def outcome(jobs, name, run, attempt):
 
     return {"status": state or "unknown", "url": f"{RUNS}/{run}/job/{int(job['id'])}",
             "recovery_confirmed": confirmed("Record AGENT-005 partial evidence"),
-            "catalog_confirmed": confirmed("Record AGENT-006 partial evidence"),
+            "catalog": marked_observation(machine, "AGENT-006", "partial")
+            if all(confirmed(f"Record {rule} violation", "skipped") for rule in ("OUT-002", "OUT-003"))
+            else "unverified",
             "machine": output_observation(machine, "OUT-002", "OUT-003", "verified"),
             "envelope": output_observation(machine, "OUT-003", "OUT-002", None),
             "streams": output_observation(shadow, "OUT-001", "OUT-004", "verified"),

@@ -3,9 +3,37 @@
 from .streams import Case, record_cases
 
 
+class CatalogViolation(AssertionError):
+    """The catalog published an invalid flag relationship."""
+
+
+def check_group(command, path):
+    """An absent field makes no assertion. Resolve a pair locally, never by inheritance."""
+    if "exclusive_groups" not in command:
+        return
+    groups = command["exclusive_groups"]
+    error = f"{path or 'catalog root'}: invalid exclusive_groups"
+    if not path or not isinstance(groups, list) or len(groups) != 1 or not isinstance(groups[0], dict):
+        raise CatalogViolation(f"{error} (expected one group on a command)")
+    group = groups[0]
+    names = group.get("flags")
+    if (not isinstance(group.get("required"), bool) or not isinstance(names, list) or len(names) != 2
+            or not all(isinstance(n, str) and n.split() == [n] and not n.startswith("-") for n in names)
+            or names[0] == names[1]):
+        raise CatalogViolation(f"{error} (expected two distinct long names and boolean required)")
+    flags = command.get("flags")
+    if not isinstance(flags, list) or not all(isinstance(f, dict) for f in flags):
+        raise CatalogViolation(f"{error} (missing or malformed local flags)")
+    for name in names:
+        matches = [f for f in flags if f.get("long") == name]
+        if len(matches) != 1 or matches[0].get("required") is not False or matches[0].get("takes_value") is not True:
+            raise CatalogViolation(f"{error} (each member must identify one local optional value flag)")
+
+
 def _paths(node, prefix=""):
     if not isinstance(node, dict) or not isinstance(node.get("commands"), list):
         raise AssertionError("Invalid catalog node")
+    check_group(node, prefix)
     for child in node["commands"]:
         name = child.get("name") if isinstance(child, dict) else None
         if not isinstance(name, str) or not name or len(name.split()) != 1 or name.strip() != name:

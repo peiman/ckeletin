@@ -6,10 +6,10 @@
 # 'task generate:conformance' to refresh.
 
 implementation: ckeletin-py
-spec_version: 0.17.1
+spec_version: 0.18.0
 report_date: '2026-12-21'
 scope: declarations
-spec_sha256: 30b66e15fb2ca6f5c7c32b938be1d1babd6541268ef5eb780da653ab7acb7956
+spec_sha256: 5b1b245c4b55d25c1ffa73a0d5dc1bd52f78d9168365d4b3d73eee07f85a07b8
 requirements:
   CKSPEC-AGENT-001:
     status: declared

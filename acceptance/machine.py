@@ -1,4 +1,4 @@
-"""OUT-002 and OUT-003 across the demo catalog, plus one AGENT-005 task."""
+"""OUT-002 and OUT-003 across the demo catalog, plus recovery and catalog checks."""
 
 import json
 import os
@@ -13,7 +13,7 @@ import pytest
 from .consumer import golang, python_cli, rust
 from .consumer.project import environment, replace
 from .envelope import Envelopes, EnvelopeViolation
-from .inventory import expected_exit, invoice_call, plan
+from .inventory import CatalogViolation, expected_exit, invoice_call, plan
 from .lifecycle import initialize
 
 ADAPTERS = {"go": golang, "python": python_cli, "rust": rust}
@@ -268,6 +268,10 @@ def main(language):
     with tempfile.TemporaryDirectory() as tmp:
         try:
             scope = exercise(Path(tmp), language)
+        except CatalogViolation as exc:
+            _record("agent006=failed")
+            print(f"AGENT-006 violation: {exc}", file=sys.stderr)
+            return 1
         except EnvelopeViolation as exc:
             _record("out003=failed")
             print(f"OUT-003 violation: {exc}", file=sys.stderr)

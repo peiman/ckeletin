@@ -101,6 +101,7 @@ def test_ignoring_the_requested_format_on_errors_is_detected(tmp_path, default):
 @pytest.mark.parametrize("error,expected", [
     (machine.Violation("wrong exit"), "violation=true"),
     (machine.EnvelopeViolation("missing error"), "out003=failed"),
+    (machine.CatalogViolation("dangling group"), "agent006=failed"),
     (AssertionError("new path"), ""),
     (OSError("cannot build"), ""),
 ])
