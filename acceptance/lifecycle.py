@@ -1,12 +1,16 @@
 """Shared release-to-consumer acceptance. Run explicitly with pytest."""
 
 import json
+from pathlib import Path
 import shutil
+import subprocess
+import tempfile
 
 import pytest
 
 from .consumer import golang, python_cli, rust
 from .consumer.interruption import interrupt_and_recover
+from .consumer.reports import reference_environment
 from .consumer.project import (
     assert_preserved,
     catalog_paths,
@@ -331,6 +335,21 @@ def prepare_go_patch(baseline, candidate):
         log.write_text(log.read_text().replace(heading, heading + "\n\n- Exercise a patch update.", 1))
 
 
+def rehearse_go_patch(candidate, work):
+    """Use the spec being tested for a disposable patch. Actual releases still fetch main."""
+    manifest = Path(__file__).parents[1] / "spec/requirements.json"
+    with tempfile.TemporaryDirectory(dir=work) as directory:
+        probe = Path(directory)
+        shutil.copyfile(manifest, probe / "live.json")
+        result = subprocess.run(
+            ["task", "release:framework", "bump=patch", "push=0"], cwd=candidate,
+            env=reference_environment(candidate, probe), text=True, timeout=1800,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        )
+        assert (probe / "fetched").is_file(), "The patch did not request the conformance manifest"
+        assert result.returncode == 0 and "PASSED — mapping checks" in result.stdout, result.stdout[-3000:]
+
+
 def test_go_patch_candidate(tmp_path):
     """The real patch command may only commit and tag a disposable copy."""
     project, upstream = prepare(tmp_path, "go", golang, "latest")
@@ -341,7 +360,7 @@ def test_go_patch_candidate(tmp_path):
     installed = (project / ".ckeletin/VERSION").read_text().strip()
     version = candidate / ".ckeletin/VERSION"
     if version.read_text().strip() == installed:
-        run(candidate, "task", "release:framework", "bump=patch", "push=0")
+        rehearse_go_patch(candidate, tmp_path)
         prefix, patch = installed.rsplit(".", 1)
         proposed = f"{prefix}.{int(patch) + 1}"
         assert version.read_text().strip() == proposed

@@ -9,15 +9,7 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
-- The [AGENT-006 draft](acceptance/README.md) now covers hidden alternatives. The opt-in demos remove an incomplete group from the catalog and verify that the hidden input still works. The published spec is unchanged.
-
-- The [AGENT-006 compatibility experiment](acceptance/catalog_compat.py) compares the same catalog with and without flag groups. The existing Go types retain the core but drop the group on re-encoding. Strict readers can reject the extension.
-
-- The [AGENT-006 prototype](acceptance/catalog_groups.py) now checks an independent switch alongside two grouped inputs. The Python demo declares group membership explicitly so the switch can accompany either input without counting as one.
-
-- The [AGENT-006 prototype](acceptance/catalog_groups.py) tests whether optional group metadata lets a caller predict the effect of changing one parser declaration. The comparison now recognizes either flag order in Go diagnostics. The published catalog format is unchanged.
-
-- The [AGENT-006 experiment](acceptance/catalog_alternatives.py) compares independent flags with an exactly-one group. The same catalog can describe commands that accept different inputs. The published requirement and score are unchanged.
+- Spec 0.18.0 allows a command to describe one mutually exclusive flag pair in [AGENT-006](spec/05-agent-readiness.yaml). Omit the group when either member is absent. Existing catalogs remain valid. Strict readers may reject new fields. The [shared check](acceptance/README.md) rejects malformed groups and the [behavior trial](acceptance/catalog_groups.py) covers hidden alternatives. See [FB-039](feedback/register.json).
 
 - The [AGENT-006 trial](acceptance/README.md#reading-the-evidence) now constructs an invoice validation call from the generated catalog in all three languages. Missing and invalid IDs exercise separate failure paths. Positional metadata remains optional in the published spec.
 

@@ -478,12 +478,15 @@ def assess(lang, root, spec, lifecycle):
                 "partial", "Consumer lifecycle passed. Pre-merge enforcement requires separate evidence.",
                 url=lifecycle["url"])
         catalog_result = "The demo listed nested commands."
-        if lifecycle.get("machine") == "verified" and lifecycle.get("catalog_confirmed") is True:
+        if lifecycle.get("machine") == "verified" and lifecycle.get("catalog") == "partial":
             catalog_result += (" A caller used the catalog to bind a required invoice ID without help. "
                                "The parser rejected its omission and the command rejected a nonnumeric ID.")
         observations["CKSPEC-AGENT-006"] = finding(
             "partial", catalog_result + " Check flag combinations and the completeness and derivation of the remaining commands.",
             url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("catalog") == "failed":
+        observations["CKSPEC-AGENT-006"] = finding(
+            "failed", "The generated catalog published an invalid exclusive group.", url=lifecycle["url"])
     if lifecycle and lifecycle["status"] == "success" and lifecycle.get("injection_confirmed") is True:
         scope = {"go": "imports in _test.go files", "rust": "package names in Cargo.lock",
                  "py": "imports under tests/"}[lang]

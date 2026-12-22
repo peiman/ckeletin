@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .catalog_alternatives import build_pair, check_inputs
 from .consumer.project import replace, run
+from .inventory import check_group
 from .machine import ADAPTERS, check_json, validate_from_catalog
 
 
@@ -238,6 +239,8 @@ def observe(project, program, policy, *, baseline=None, mixed=False, visible=Non
         return run(project, *program, *args, check=False, redirect_log=False)
 
     catalog = check_json(invoke(["--output", "json", "catalog"]), "catalog")["data"]
+    lookup, = [c for c in catalog["commands"] if c["name"] == "lookup"]
+    check_group(lookup, "lookup")
     prediction = ask(catalog)
     print(policy, "prediction", json.dumps(prediction), flush=True)
     if visible is not None:
