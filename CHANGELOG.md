@@ -59,6 +59,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- An [optional invoice trial](acceptance/catalog_arity.py) compares catalog predictions for zero, one and two IDs with the actual parsers in Go, Rust and Python. It catches handlers that silently ignore an invalid second ID.
+
 - Family health compares generated [shadow logs](acceptance/README.md#shadow-logging) with text and JSON output and tests failures during delivery and audit startup. Passing cases earn partial evidence for OUT-004.
 - Family health checks [build identity](acceptance/README.md#build-identity) in generated Go, Rust and Python applications, including tracked edits, restored files and missing Git metadata.
 - Family health checks [CLI framework isolation](acceptance/README.md#cli-framework-isolation) on all three implementations. Go must demonstrate a separate standard-library renderer and pass a consumer test using both JSON APIs. Rust must show that its executable compiles and rejects a direct clap import.

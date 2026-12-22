@@ -176,6 +176,48 @@ information to bind the ID. See [FB-038](../feedback/register.json).
 One successful call leaves AGENT-006 partial. Independently compare
 other commands, flags and constraints with their actual parsers.
 
+**AGENT-006 experiment · Does one argument mean one value?**
+
+A caller has two invoice IDs, `456` and `789`. Can it safely submit both
+in one call? Run the [comparison](catalog_arity.py) after `task setup`
+with the native tools for the chosen language.
+
+```sh
+.venv/bin/python -m acceptance.catalog_arity go
+.venv/bin/python -m acceptance.catalog_arity rust
+.venv/bin/python -m acceptance.catalog_arity python
+```
+
+Each disposable project starts with the existing single-ID check. A
+second version accepts one or more IDs. Before each version's first
+invoice call, a fresh [reader](arity_reader.py) gets only the catalog.
+Its predictions cover zero, one and two IDs in that order. A required
+ID rules out zero. The reader also tests the stronger assumption that
+one listed argument accepts exactly one value. `null` means unknown.
+
+| Demo | Catalog comparison | What happened with two IDs |
+| --- | --- | --- |
+| Rust `68809bc3` | Identical. Both list one required `id` with type `ID`. | Rejected, then accepted |
+| Python `6556a46d` | Identical. Both list one required `id`. | Rejected, then accepted |
+| Go `21902c10` | The single-ID helper lists `id`. Plain Cobra validators omit it for **both** counts. | Both single-ID forms rejected the pair. The repeated form accepted it. |
+
+In Go the extra single-ID control matters. Losing the field tells us
+which registration path was used. It cannot tell us whether two IDs
+will parse. In Python the trial extends the demo's declaration and
+parser to accept repeated values. In Rust the parser already exposes
+the range. All three catalog emitters are unchanged.
+
+The first three exits correspond to zero, one and two numeric IDs.
+The next three cover `bad`, `456 bad` and `bad 789`. A count error must
+identify missing or extra input. A parsed invalid ID must produce a
+validation error and exit 42. A handler that reads only the first ID
+would wrongly accept `456 bad`. Customer records must stay unchanged.
+
+This is an opt-in experiment. It compares the **whole** catalog and
+reports differences so a better serializer can change the result.
+It provides no human discovery evidence or extra conformance credit.
+See [FB-038](../feedback/register.json).
+
 **AGENT-006 experiment · Can a caller predict which flags work together?**
 
 Run this [opt-in comparison](catalog_alternatives.py) after `task setup`
