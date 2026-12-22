@@ -1,4 +1,4 @@
-"""Fresh reader for the three invoice forms. Only the catalog arrives on stdin."""
+"""Fresh reader for the invoice forms. Only the catalog arrives on stdin."""
 
 import json
 import sys
@@ -19,11 +19,18 @@ def predict(catalog):
     arg = slot(catalog)
     if arg is None:
         return None
+    if "max_values" in arg:
+        high = arg["max_values"]
+        if type(high) is not int or high < 1 or "value_count" in arg or "repeatable" in arg:
+            raise ValueError("Expected only a finite maximum")
+        # A required slot excludes zero. The maximum is attainable.
+        # Counts strictly between them need a minimum to decide.
+        return [False if n == 0 or n > high else True if n == high else None for n in range(4)]
     if "repeatable" in arg:
         bit = arg["repeatable"]
         if type(bit) is not bool or "value_count" in arg:
             raise ValueError("Expected one repeatability bit")
-        # All three fixture forms admit one ID and contiguous counts.
+        # The three bit-comparison forms admit one ID and contiguous counts.
         # A second ID is enough to show repetition. A third is undecided.
         return [False, True, bit, None if bit else False]
     if "value_count" not in arg:
