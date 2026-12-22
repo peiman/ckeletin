@@ -9,7 +9,7 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
-- The [FB-038 trial](acceptance/catalog_bounds.py) checks optional positional counts throughout the catalog. A Rust counterexample shows why a well-formed range still needs a parser check. The [draft](acceptance/README.md) remains experimental.
+- Spec 0.19.0 lets a command with exactly one required positional and no other positional describe the total number of values it accepts. [AGENT-006](spec/05-agent-readiness.yaml) keeps `value_count` optional. Omission leaves the count unknown. The [shared check](acceptance/inventory.py) rejects malformed ranges. The [parser trial](acceptance/catalog_bounds.py) shows why limits per occurrence can mislead callers. Strict readers may reject the new field. See [FB-038](feedback/register.json).
 
 - Spec 0.18.0 allows a command to describe one mutually exclusive flag pair in [AGENT-006](spec/05-agent-readiness.yaml). Omit the group when either member is absent. Existing catalogs remain valid. Strict readers may reject new fields. The [shared check](acceptance/README.md) rejects malformed groups and the [behavior trial](acceptance/catalog_groups.py) covers hidden alternatives. See [FB-039](feedback/register.json).
 

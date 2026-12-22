@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import bounds_reader, catalog_arity
 from .consumer.project import replace, run
+from .inventory import _paths
 from .machine import ADAPTERS, check_json, initialize, validate_from_catalog
 
 
@@ -147,31 +148,11 @@ def ask(catalog):
     return catalog_arity.ask(catalog, "bounds_reader.py")
 
 
-def check_counts(node, path=""):
-    """Check the proposed extension only. The catalog cannot prove the parser's total."""
-    args = node.get("positional_args")
-    # Older catalogs made no promise about the shape of uncounted positionals.
-    for arg in args if isinstance(args, list) else [args]:
-        if not isinstance(arg, dict) or "value_count" not in arg:
-            continue
-        if not isinstance(args, list):
-            raise ValueError(f"{path or 'catalog root'}: expected a positional_args array")
-        error = f"{path or 'catalog root'}: invalid value_count"
-        if not path or len(args) != 1 or arg.get("required") is not True:
-            raise ValueError(f"{error} (expected a single positional, required)")
-        try:
-            bounds_reader.read_total(arg)
-        except ValueError as exc:
-            raise ValueError(f"{error} ({exc})") from exc
-    for child in node.get("commands", []):
-        check_counts(child, f"{path} {child['name']}".strip())
-
-
 def check_append(catalog, exits):
     """Plant a per-occurrence limit as a total. A real second ID must disprove it."""
     planted = deepcopy(catalog)
     bounds_reader.slot(planted)["value_count"] = {"min": 1, "max": 1}
-    check_counts(planted)
+    list(_paths(planted))
     if ask(planted)[2] is not False or exits[2] != 0:
         raise AssertionError("Expected the planted total to reject two IDs that the parser accepts")
 
@@ -222,7 +203,7 @@ def exercise(work, language, *, observe=None):
             return run(project, *program, *args, check=False, redirect_log=False)
 
         catalog = check_json(invoke(["--output", "json", "catalog"]), "catalog")["data"]
-        check_counts(catalog)
+        list(_paths(catalog))
         if observe is not None:
             observe(mode, catalog)
         predictions = {"bounds": ask(catalog)}

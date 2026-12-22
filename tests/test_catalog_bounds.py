@@ -4,12 +4,12 @@ from subprocess import CompletedProcess
 
 import pytest
 
-from acceptance import catalog_bounds as trial
+from acceptance import catalog_bounds as trial, inventory
 
 
 def view(**fields):
     arg = {"name": "id", "required": True, **fields}
-    leaf = {"name": "validate", "positional_args": [arg], "description": "one ID"}
+    leaf = {"name": "validate", "commands": [], "positional_args": [arg], "description": "one ID"}
     return {"commands": [{"name": "invoice", "commands": [leaf]}]}
 
 
@@ -146,15 +146,15 @@ def test_unrelated_fields_do_not_change_the_count():
 ])
 def test_check_all_commands_without_requiring_invoice_metadata(count):
     tree = view()
-    other = {"name": "lookup", "positional_args": [{"name": "key", "required": True}]}
+    other = {"name": "lookup", "commands": [], "positional_args": [{"name": "key", "required": True}]}
     tree["commands"][0]["commands"].append(other)
-    trial.check_counts(tree)
+    list(inventory._paths(tree))
     arg = other["positional_args"][0]
     arg["value_count"] = count
-    with pytest.raises(ValueError, match="invoice lookup.*value_count"):
-        trial.check_counts(tree)
+    with pytest.raises(inventory.CatalogViolation, match="invoice lookup.*value_count"):
+        list(inventory._paths(tree))
     arg["value_count"] = {"min": 2, "max": 2}
-    trial.check_counts(tree)
+    list(inventory._paths(tree))
     assert trial.ask(tree) is None
 
 
@@ -171,11 +171,11 @@ def test_one_required_slot_is_the_only_positional(fault):
         del args[0]["required"]
     else:
         args[0]["required"] = 1 if fault == "numeric" else False
-    with pytest.raises(ValueError, match="value_count"):
-        trial.check_counts(tree)
+    with pytest.raises(inventory.CatalogViolation, match="value_count"):
+        list(inventory._paths(tree))
     # No total is promised when positional information is incomplete.
     del args[-1]["value_count"]
-    trial.check_counts(tree)
+    list(inventory._paths(tree))
 
 
 def test_one_per_occurrence_is_structurally_valid_but_fails_on_two_ids():
@@ -190,12 +190,12 @@ def test_single_object_cannot_replace_the_positional_array():
     tree = view(value_count={"min": 1, "max": 2})
     leaf = tree["commands"][0]["commands"][0]
     leaf["positional_args"] = leaf["positional_args"][0]
-    with pytest.raises(ValueError, match="invoice validate.*positional_args"):
-        trial.check_counts(tree)
+    with pytest.raises(inventory.CatalogViolation, match="invoice validate.*positional_args"):
+        list(inventory._paths(tree))
 
 
 @pytest.mark.parametrize("legacy", [None, ["id"], {"name": "id"}])
 def test_range_check_leaves_older_positional_formats_alone(legacy):
     tree = view()
     tree["commands"][0]["commands"][0]["positional_args"] = legacy
-    trial.check_counts(tree)
+    list(inventory._paths(tree))

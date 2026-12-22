@@ -114,7 +114,7 @@ requirements:
     title: Machine-readable command catalog
     level: SHOULD
     since: v0.8.0
-    modified: v0.18.0
+    modified: v0.19.0
     verification: automated
     description: >
       The CLI SHOULD expose its own command surface as machine-
@@ -139,6 +139,20 @@ requirements:
       the command MUST omit the group. Omitting a member MUST NOT
       make the remaining flag required. Absence of group metadata
       leaves the relationship unknown.
+
+      A catalog MAY include value_count on a positional argument only
+      when the command defines exactly one positional argument, that
+      argument is required, and the parser accepts one contiguous range
+      of total value counts. The command's positional_args array MUST
+      then contain just that argument with required: true.
+
+      If present, value_count MUST be an object with both min and
+      max. The minimum MUST be a positive integer. The maximum MUST be
+      an integer at least as large as the minimum, or explicit null for
+      no upper limit. Encode integers as JSON numbers without a fractional
+      part or exponent. Both bounds MUST come from the command definition.
+      If the total range cannot be derived, the catalog MUST omit
+      value_count. Absence leaves the total unknown.
     rationale: >
       Single Source of Truth (Principle 7) — AGENTS.md
       (CKSPEC-AGENT-001) documents the command surface in prose, which
@@ -173,7 +187,9 @@ requirements:
       forwarding constraints needs to preserve them. Strict readers
       may reject additions.
 
-      Compare the catalog with actual calls. Check that hiding an
+      Compare the catalog with actual calls. A per-occurrence limit
+      can misstate the total. Count acceptance cannot guarantee that
+      an individual value is valid. Check that hiding an
       accepted alternative preserves the remaining flag's requiredness
       and leaves no dangling group. For dynamic registries, also check
       registration completeness. A small single-command CLI may gain

@@ -6,10 +6,10 @@
 # 'task generate:conformance' to refresh.
 
 implementation: ckeletin-rust
-spec_version: 0.18.0
+spec_version: 0.19.0
 report_date: '2026-12-22'
 scope: declarations
-spec_sha256: 5b1b245c4b55d25c1ffa73a0d5dc1bd52f78d9168365d4b3d73eee07f85a07b8
+spec_sha256: dd8a9ac83509bee12ed2d221b4acb3ce411b4d2d61e5700b4c1e07c20e7f0806
 requirements:
   CKSPEC-AGENT-001:
     status: declared
@@ -64,12 +64,12 @@ requirements:
     enforcement_level: script
     tests:
     - cargo test -p cli --test cli catalog
-    violation_evidence: The catalog uses the parser’s clap command tree. Optional exclusive_groups
-      are omitted, so flag relationships remain unknown. crates/cli/tests/cli.rs catalog_*
-      tests assert the emitted catalog is a valid OUT-002 success envelope that lists every
-      subcommand (incl. catalog itself) with global flags carrying takes_value; framework
-      unit tests in .ckeletin/crate/src/catalog.rs cover serialization. A regression fails
-      them in CI (`just check`).
+    violation_evidence: The catalog uses the parser’s clap command tree. The catalog omits
+      optional exclusive_groups and value_count. Flag relationships and total positional counts
+      remain unknown to callers. crates/cli/tests/cli.rs catalog_* tests assert the emitted
+      catalog is a valid OUT-002 success envelope that lists every subcommand (incl. catalog
+      itself) with global flags carrying takes_value; framework unit tests in .ckeletin/crate/src/catalog.rs
+      cover serialization. A regression fails them in CI (`just check`).
   CKSPEC-AGENT-007:
     status: declared
     evidence: 'init (.ckeletin/scripts/init.sh) strips upstream-only artifacts at scaffold

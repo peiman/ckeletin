@@ -121,7 +121,7 @@ def test_invoice_task_requires_real_parser_rejection_and_no_write(tmp_path, faul
 
 
 @pytest.mark.parametrize("other", ["skipped", "success", None])
-def test_bad_groups_need_a_distinct_completed_violation(tmp_path, other):
+def test_catalog_defects_need_a_distinct_completed_violation(tmp_path, other):
     from scripts.evidence import assess
     from scripts.family_health import outcome
 
@@ -139,4 +139,24 @@ def test_bad_groups_need_a_distinct_completed_violation(tmp_path, other):
     row = assess("python", tmp_path, spec, result)["requirements"][rule]
     assert row["status"] == ("failed" if other == "skipped" else "unverified")
     if row["status"] == "failed":
-        assert "exclusive group" in row["reason"] and row["url"] == result["url"]
+        assert "exclusive group" in row["reason"] and "positional count" in row["reason"]
+        assert row["url"] == result["url"]
+        assert result["machine"] == result["envelope"] == "unverified"
+
+
+def test_malformed_count_reaches_catalog_evidence_only(tmp_path, monkeypatch, capsys):
+    from acceptance import machine
+
+    tree = catalog()
+    arg = tree["commands"][0]["commands"][0]["positional_args"][0]
+    arg["value_count"] = {"min": 1}
+    output = tmp_path / "outputs"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+
+    def exercise(work, language):
+        inventory.plan(language, tree, work, work)
+
+    monkeypatch.setattr(machine, "exercise", exercise)
+    assert machine.main("python") == 1
+    assert "invoice validate: invalid value_count" in capsys.readouterr().err
+    assert output.read_text().splitlines() == ["agent006=failed"]
