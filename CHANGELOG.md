@@ -59,6 +59,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- A [follow-up invoice trial](acceptance/catalog_bounds.py) tests whether the catalog can distinguish an upper limit of two IDs from unbounded input. It checks a Rust case where a limit per occurrence would mislead callers about the total.
+
 - An [optional invoice trial](acceptance/catalog_arity.py) compares catalog predictions for zero, one and two IDs with the actual parsers in Go, Rust and Python. It catches handlers that silently ignore an invalid second ID.
 
 - Family health compares generated [shadow logs](acceptance/README.md#shadow-logging) with text and JSON output and tests failures during delivery and audit startup. Passing cases earn partial evidence for OUT-004.

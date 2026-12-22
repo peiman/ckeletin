@@ -70,16 +70,16 @@ def rust(project):
 INSTALL = {"go": go, "python": python, "rust": rust}
 
 
-def ask(catalog):
+def ask(catalog, reader="arity_reader.py"):
     with tempfile.TemporaryDirectory() as work:
         result = subprocess.run(
-            [sys.executable, "-I", "-S", Path(__file__).with_name("arity_reader.py").resolve()],
+            [sys.executable, "-I", "-S", Path(__file__).with_name(reader).resolve()],
             input=json.dumps(catalog), cwd=work, text=True, capture_output=True, timeout=30, check=True,
         )
     return json.loads(result.stdout)
 
 
-def check_usage(result, ids):
+def usage_message(result, ids):
     """Match the actual count failure, since an unrelated refusal proves nothing."""
     if result.stdout:
         message = check_json(result, "invoice validate", 1)["error"]["message"]
@@ -87,6 +87,11 @@ def check_usage(result, ids):
         message = result.stderr
     else:
         raise AssertionError(f"Unexpected usage exit {result.returncode} for {ids}")
+    return " ".join(message.split())
+
+
+def check_usage(result, ids):
+    diagnostic = usage_message(result, ids)
     markers = (
         ("accepts 1 arg(s), received 0", "requires at least 1 arg(s), only received 0",
          "the following arguments are required: id",
@@ -95,20 +100,24 @@ def check_usage(result, ids):
         ("accepts 1 arg(s), received 2", f"unrecognized arguments: {ids[1]}",
          f"unexpected argument '{ids[1]}'")
     )
-    diagnostic = " ".join(message.split())
     if not any(marker in diagnostic for marker in markers):
-        raise AssertionError(f"Unexpected diagnostic for {ids}: {message}")
+        raise AssertionError(f"Unexpected diagnostic for {ids}: {diagnostic}")
 
 
 def check_calls(invoke, records, *, repeated):
+    cases = ([], ["456"], ["456", "789"], ["bad"], ["456", "bad"], ["bad", "789"])
+    return check_cases(invoke, records, cases, None if repeated else 1, check_usage)
+
+
+def check_cases(invoke, records, cases, maximum, usage):
     before = records.read_bytes()
     exits = []
-    for ids in ([], ["456"], ["456", "789"], ["bad"], ["456", "bad"], ["bad", "789"]):
+    for ids in cases:
         result = invoke(["--output", "json", "invoice", "validate", *ids])
         if records.read_bytes() != before:
             raise AssertionError(f"Invoice validation wrote customer records for {ids}")
-        if not ids or (len(ids) > 1 and not repeated):
-            check_usage(result, ids)
+        if not ids or (maximum is not None and len(ids) > maximum):
+            usage(result, ids)
         elif "bad" in ids:
             error = check_json(result, "invoice validate", 42)["error"]
             if error["message"] != "expected a numeric ID":

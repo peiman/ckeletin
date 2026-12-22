@@ -218,6 +218,54 @@ reports differences so a better serializer can change the result.
 It provides no human discovery evidence or extra conformance credit.
 See [FB-038](../feedback/register.json).
 
+**AGENT-006 experiment · Can I send a third invoice ID?**
+
+The [bounds trial](catalog_bounds.py) gives two isolated readers the
+same command with different metadata. One sees a proposed `value_count`
+with `min` and `max`. The other sees only a `repeatable` bit derived
+from that range. Neither sees help, earlier results or the selected
+parser rule. These fields exist only in the experiment.
+
+```sh
+.venv/bin/python -m acceptance.catalog_bounds go
+.venv/bin/python -m acceptance.catalog_bounds rust
+.venv/bin/python -m acceptance.catalog_bounds python
+```
+
+All three forms accept one ID and contiguous counts. Predictions for
+zero through three IDs are recorded before the invoice calls. A missing
+range means unknown. Within an explicit range, `"max": null` means no
+declared upper limit. A missing maximum cannot make that claim.
+
+| Parser rule | Zero | One | Two | Three | Can the bit decide three? |
+| --- | --- | --- | --- | --- | --- |
+| Exactly one | Reject | Accept | Reject | Reject | Yes |
+| One or two | Reject | Accept | Accept | Reject | No |
+| One or more | Reject | Accept | Accept | Accept | No |
+
+Across Go `21902c10`, Rust `68809bc3` and Python `6556a46d`, the bit
+catalogs for the last two rows were identical within each language.
+The [reader](bounds_reader.py) left six of 36 predictions unknown.
+Explicit totals resolved all 36. A maximum of three would also pass
+the unbounded examples, so the trial checks the declaration separately.
+
+Go uses one declaration for the Cobra validator and catalog annotation.
+Python uses the same range in an argparse action and the serializer.
+Their usage strings can still suggest more IDs than the parser accepts.
+Rust reads the range from a required clap positional with the `Set`
+action. With `Append` and one value per occurrence, the parser accepted
+three IDs. The control omits the total and both readers abstain.
+
+Four additional calls per form check invalid IDs, including a bad third
+ID. Excess input must fail during parsing. An accepted count with a bad
+ID must reach business validation and exit 42. Every call preserves
+customer records.
+
+The result supports describing a **total upper bound** where it is
+known. Every minimum was one, so this trial cannot justify a separate
+minimum field. It changes neither AGENT-006 nor its score. See
+[FB-038](../feedback/register.json).
+
 **AGENT-006 experiment · Can a caller predict which flags work together?**
 
 Run this [opt-in comparison](catalog_alternatives.py) after `task setup`
