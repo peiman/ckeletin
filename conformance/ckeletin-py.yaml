@@ -61,13 +61,16 @@ requirements:
       HTTP server is not part of this tree and is not required.
   CKSPEC-AGENT-006:
     status: declared
-    evidence: app/commands/catalog.py::payload reads app/commands/surface.py::command_list,
-      which is also what app/commands/dispatch.py uses to build the parser.
+    evidence: app/commands/catalog.py::payload and app/commands/dispatch.py::build_parser
+      use app/commands/surface.py::command_list. The test compares emitted JSON commands recursively
+      with registered subparsers.
     enforcement_level: test
     tests:
     - app/commands/catalog.py::payload
+    - tests/test_catalog.py::CatalogTest.test_catalog_matches_the_command_list
     violation_tests:
     - tests/test_catalog.py::CatalogTest.test_catalog_matches_the_command_list
+    - tests/test_catalog.py::CatalogTest.test_missing_catalog_command_is_rejected
   CKSPEC-AGENT-007:
     status: declared
     evidence: framework/scaffold.py::init_project classifies artifacts and drops upstream-only
