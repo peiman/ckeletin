@@ -177,7 +177,7 @@ def check_usage(result, ids, maximum, *, minimum=1):
         raise AssertionError(f"Unrelated count failure for {ids}: {message}")
 
 
-def exercise(work, language):
+def exercise(work, language, *, observe=None):
     adapter = ADAPTERS[language]
     project, _ = initialize(work, "py" if language == "python" else language, adapter, "next")
     adapter.customize(project)
@@ -193,6 +193,8 @@ def exercise(work, language):
             return run(project, *program, *args, check=False, redirect_log=False)
 
         catalog = check_json(invoke(["--output", "json", "catalog"]), "catalog")["data"]
+        if observe is not None:
+            observe(mode, catalog)
         predictions = {"bounds": ask(catalog)}
         # The original bit reader assumes one ID is enough. Keep that
         # comparison separate from the trial that varies the minimum.

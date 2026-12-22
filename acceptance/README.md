@@ -297,6 +297,66 @@ declaration. They leave interactions between multiple positional
 arguments and noncontiguous counts open. These are experimental fields,
 with no change to the standard or conformance credit.
 
+**AGENT-006 compatibility · Does the invoice range reach the next reader?**
+
+Run the [compatibility trial](catalog_compat.py) with Go and the
+producer's native tools. Each command includes the bounds experiment,
+so one run covers both.
+
+```sh
+.venv/bin/python -m acceptance.catalog_compat --counts go
+.venv/bin/python -m acceptance.catalog_compat --counts rust
+.venv/bin/python -m acceptance.catalog_compat --counts python
+```
+
+The [harness](consumer/catalog_reader.go) uses the unchanged Go catalog
+types at `21902c10` in a separate checkout. It reads a copy without
+`value_count` and the complete catalog from the same binary. A strict
+decoder also reads a catalog already written by those types, first
+unchanged and then with only the range added. This isolates an unknown
+field even when another extension would fail first.
+
+| Producer | Strict without range | Strict with range | Strict with only the range added to a known catalog |
+| --- | --- | --- | --- |
+| Go `21902c10` | Accepted | Rejected `value_count` | Rejected `value_count` |
+| Rust `68809bc3` | Rejected `value_type` | Rejected `value_type` | Rejected `value_count` |
+| Python `6556a46d` | Accepted | Rejected `value_count` | Rejected `value_count` |
+
+Across four forms in each language, default decoding preserved the
+command tree, core flag fields and the arguments constructed for
+`invoice validate 456`. Writing the typed tree back to JSON discarded
+all 12 ranges. The next reader reported unknown in every case. The
+existing planner can still construct that call for a command requiring
+two IDs. The parser rejects it. A caller that needs a guaranteed count
+cannot rely on the ability to bind one value.
+
+In forwarding mode the harness decodes the same typed tree and sends
+the original JSON value onward. It preserved the complete catalog and
+all 48 count predictions, including the explicit unbounded maximum.
+The extra Rust `Append` control kept the total unknown in both modes.
+This comparison measures one reader and its settings. It supplies
+no human discovery evidence or additional conformance credit.
+
+**FB-038 proposal for review**
+
+Keep AGENT-006 at SHOULD and preserve the existing core. The following
+candidate wording is outside the published standard.
+
+> For a command with one required positional argument whose accepted
+> totals form a contiguous range, a catalog MAY include `value_count`
+> on that argument. If present, it MUST contain a positive integer
+> `min` and either an integer `max` at least as large as `min` or an
+> explicit `null` maximum for an unbounded total. Both ends MUST be
+> derived from the command definition. Omit the field when the total
+> cannot be determined. Absence leaves the count unknown.
+
+The range describes parser counts only. It cannot guarantee that an ID
+is valid. Multiple slots, gaps in accepted counts and per-occurrence
+limits without known totals remain outside the proposal. Before enabling
+emission, check strict clients and any intermediate tools that rewrite
+the catalog. A relay that promises to preserve constraints needs to keep
+unknown fields or report that it cannot forward them.
+
 **AGENT-006 experiment · Can a caller predict which flags work together?**
 
 Run this [opt-in comparison](catalog_alternatives.py) after `task setup`
