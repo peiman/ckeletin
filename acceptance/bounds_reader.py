@@ -15,6 +15,19 @@ def slot(catalog):
     return arg
 
 
+def read_total(arg):
+    """Missing metadata is unknown. Only an explicit null maximum is unbounded."""
+    if "value_count" not in arg:
+        return None
+    count = arg["value_count"]
+    if not isinstance(count, dict) or not {"min", "max"} <= count.keys():
+        raise ValueError("Expected explicit bounds")
+    low, high = count["min"], count["max"]
+    if type(low) is not int or low < 1 or (high is not None and (type(high) is not int or high < low)):
+        raise ValueError("Invalid bounds for a required positional")
+    return low, high
+
+
 def predict(catalog):
     arg = slot(catalog)
     if arg is None:
@@ -33,14 +46,10 @@ def predict(catalog):
         # The three bit-comparison forms admit one ID and contiguous counts.
         # A second ID is enough to show repetition. A third is undecided.
         return [False, True, bit, None if bit else False]
-    if "value_count" not in arg:
+    total = read_total(arg)
+    if total is None:
         return None
-    count = arg["value_count"]
-    if not isinstance(count, dict) or set(count) != {"min", "max"}:
-        raise ValueError("Expected explicit bounds")
-    low, high = count["min"], count["max"]
-    if type(low) is not int or low < 1 or (high is not None and (type(high) is not int or high < low)):
-        raise ValueError("Invalid bounds for a required ID")
+    low, high = total
     return [low <= n and (high is None or n <= high) for n in range(4)]
 
 

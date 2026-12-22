@@ -339,23 +339,41 @@ no human discovery evidence or additional conformance credit.
 
 **FB-038 proposal for review**
 
-Keep AGENT-006 at SHOULD and preserve the existing core. The following
-candidate wording is outside the published standard.
+Keep AGENT-006 at SHOULD and preserve the existing core. This draft
+is outside the published standard.
 
-> For a command with one required positional argument whose accepted
-> totals form a contiguous range, a catalog MAY include `value_count`
-> on that argument. If present, it MUST contain a positive integer
-> `min` and either an integer `max` at least as large as `min` or an
-> explicit `null` maximum for an unbounded total. Both ends MUST be
-> derived from the command definition. Omit the field when the total
-> cannot be determined. Absence leaves the count unknown.
+> A catalog MAY include `value_count` on a positional argument only
+> when the command defines exactly one positional argument, that
+> argument is required, and the parser accepts one contiguous range
+> of total value counts. The command's `positional_args` array MUST
+> then contain just that argument with `required: true`.
+>
+> If present, `value_count` MUST be an object with both `min` and
+> `max`. The minimum MUST be a positive integer. The maximum MUST be
+> an integer at least as large as the minimum, or explicit `null` for
+> no upper limit. Encode integers as JSON numbers without a fractional
+> part or exponent. Both bounds MUST come from the command definition.
+> If the total range cannot be derived, the catalog MUST omit
+> `value_count`. Absence leaves the total unknown.
 
-The range describes parser counts only. It cannot guarantee that an ID
-is valid. Multiple slots, gaps in accepted counts and per-occurrence
-limits without known totals remain outside the proposal. Before enabling
-emission, check strict clients and any intermediate tools that rewrite
-the catalog. A relay that promises to preserve constraints needs to keep
-unknown fields or report that it cannot forward them.
+One visible argument can hide a second slot. One required argument
+can coexist with an optional one. Neither qualifies. A count describes
+parser input only. It cannot guarantee that an ID is valid.
+
+The [opt-in check](catalog_bounds.py) walks the catalog before making
+predictions. The [tests](../tests/test_catalog_bounds.py) distinguish
+an absent range from a missing maximum, reject booleans and inverted
+bounds, and allow unrelated fields. They also plant a plausible but
+false total on a copy of the Rust `Append` catalog. The range
+`{"min": 1, "max": 1}` passes the structural check. It predicts that
+two IDs will fail, yet the parser accepts both. Keep the actual calls
+and review the source of each bound. A per-occurrence limit alone
+cannot establish a total.
+
+Before enabling emission, check strict clients and any intermediate
+tools that rewrite the catalog. A relay that promises to preserve
+constraints needs to keep unknown fields or report that it cannot
+forward them.
 
 **AGENT-006 experiment · Can a caller predict which flags work together?**
 
