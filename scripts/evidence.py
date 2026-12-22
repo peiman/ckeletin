@@ -486,7 +486,7 @@ def assess(lang, root, spec, lifecycle):
             url=lifecycle["url"])
     elif lifecycle and lifecycle.get("catalog") == "failed":
         observations["CKSPEC-AGENT-006"] = finding(
-            "failed", "The generated catalog published an invalid exclusive group.", url=lifecycle["url"])
+            "failed", "The generated catalog published an invalid exclusive group or positional count.", url=lifecycle["url"])
     if lifecycle and lifecycle["status"] == "success" and lifecycle.get("injection_confirmed") is True:
         scope = {"go": "imports in _test.go files", "rust": "package names in Cargo.lock",
                  "py": "imports under tests/"}[lang]

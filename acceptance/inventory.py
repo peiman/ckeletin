@@ -1,10 +1,11 @@
 """Safe, catalog-checked invocations shared by output and audit checks."""
 
+from .bounds_reader import read_total
 from .streams import Case, record_cases
 
 
 class CatalogViolation(AssertionError):
-    """The catalog published an invalid flag relationship."""
+    """The catalog published an invalid flag relationship or positional count."""
 
 
 def check_group(command, path):
@@ -30,10 +31,29 @@ def check_group(command, path):
             raise CatalogViolation(f"{error} (each member must identify one local optional value flag)")
 
 
+def check_count(node, path):
+    """Validate only an advertised total. The catalog cannot prove the parser's total."""
+    args = node.get("positional_args")
+    # Older catalogs made no promise about the shape of uncounted positionals.
+    for arg in args if isinstance(args, list) else [args]:
+        if not isinstance(arg, dict) or "value_count" not in arg:
+            continue
+        if not isinstance(args, list):
+            raise CatalogViolation(f"{path or 'catalog root'}: expected a positional_args array")
+        error = f"{path or 'catalog root'}: invalid value_count"
+        if not path or len(args) != 1 or arg.get("required") is not True:
+            raise CatalogViolation(f"{error} (expected a single positional, required)")
+        try:
+            read_total(arg)
+        except ValueError as exc:
+            raise CatalogViolation(f"{error} ({exc})") from exc
+
+
 def _paths(node, prefix=""):
     if not isinstance(node, dict) or not isinstance(node.get("commands"), list):
         raise AssertionError("Invalid catalog node")
     check_group(node, prefix)
+    check_count(node, prefix)
     for child in node["commands"]:
         name = child.get("name") if isinstance(child, dict) else None
         if not isinstance(name, str) or not name or len(name.split()) != 1 or name.strip() != name:

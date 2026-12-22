@@ -221,10 +221,10 @@ See [FB-038](../feedback/register.json).
 **AGENT-006 experiment · Can I send a third invoice ID?**
 
 The [bounds trial](catalog_bounds.py) first gives two isolated readers
-the same command with different metadata. One sees a proposed `value_count`
+the same command with different metadata. One sees the optional `value_count`
 with `min` and `max`. The other sees only a `repeatable` bit derived
 from that range. Neither sees help, earlier results or the selected
-parser rule. These fields exist only in the experiment.
+parser rule. Only the disposable demos emit these fields.
 
 ```sh
 .venv/bin/python -m acceptance.catalog_bounds go
@@ -294,8 +294,7 @@ exercise this stale-catalog case.
 The experiments support describing both ends of a contiguous total
 range when a single required positional argument has a reliable
 declaration. They leave interactions between multiple positional
-arguments and noncontiguous counts open. These are experimental fields,
-with no change to the standard or conformance credit.
+arguments and noncontiguous counts outside the scope of the rule.
 
 **AGENT-006 compatibility · Does the invoice range reach the next reader?**
 
@@ -337,31 +336,25 @@ The extra Rust `Append` control kept the total unknown in both modes.
 This comparison measures one reader and its settings. It supplies
 no human discovery evidence or additional conformance credit.
 
-**FB-038 proposal for review**
+**AGENT-006 in 0.19.0 · Optional positional counts**
 
-Keep AGENT-006 at SHOULD and preserve the existing core. This draft
-is outside the published standard.
+The [standard](../spec/05-agent-readiness.yaml) permits `value_count`
+only for a command with exactly one positional argument, itself
+required, and a known contiguous range of accepted totals. Both
+`min` and `max` come from the command definition. Omit the field
+when either bound is unknown. A known unbounded maximum is `null`.
 
-> A catalog MAY include `value_count` on a positional argument only
-> when the command defines exactly one positional argument, that
-> argument is required, and the parser accepts one contiguous range
-> of total value counts. The command's `positional_args` array MUST
-> then contain just that argument with `required: true`.
->
-> If present, `value_count` MUST be an object with both `min` and
-> `max`. The minimum MUST be a positive integer. The maximum MUST be
-> an integer at least as large as the minimum, or explicit `null` for
-> no upper limit. Encode integers as JSON numbers without a fractional
-> part or exponent. Both bounds MUST come from the command definition.
-> If the total range cannot be derived, the catalog MUST omit
-> `value_count`. Absence leaves the total unknown.
+Run `task test:consumers -- -k test_machine_mode` to check the
+generated catalogs. The [inventory check](inventory.py) visits nested
+commands. A malformed total fails AGENT-006. An absent range adds
+no evidence and leaves the total unknown. The catalog remains a SHOULD.
 
 One visible argument can hide a second slot. One required argument
 can coexist with an optional one. Neither qualifies. A count describes
 parser input only. It cannot guarantee that an ID is valid.
 
-The [opt-in check](catalog_bounds.py) walks the catalog before making
-predictions. The [tests](../tests/test_catalog_bounds.py) distinguish
+The [opt-in trial](catalog_bounds.py) uses the same structural check
+before making predictions. The [tests](../tests/test_catalog_bounds.py) distinguish
 an absent range from a missing maximum, reject booleans and inverted
 bounds, and allow unrelated fields. They also plant a plausible but
 false total on a copy of the Rust `Append` catalog. The range

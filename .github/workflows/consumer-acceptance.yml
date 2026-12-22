@@ -362,7 +362,7 @@ jobs:
         run: echo "The catalog supplied the required invoice argument and the CLI rejected its omission."
       - name: Record AGENT-006 violation
         if: failure() && steps.machine.outputs.agent006 == 'failed'
-        run: echo "The generated catalog published an invalid exclusive group."
+        run: echo "The generated catalog published an invalid exclusive group or positional count."
       - name: Record AGENT-005 partial evidence
         if: steps.machine.outputs.agent005 == 'partial'
         run: echo "The generated CLI recovered from an omitted ID and saved one customer through the shell."
