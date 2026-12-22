@@ -220,8 +220,8 @@ See [FB-038](../feedback/register.json).
 
 **AGENT-006 experiment · Can I send a third invoice ID?**
 
-The [bounds trial](catalog_bounds.py) gives two isolated readers the
-same command with different metadata. One sees a proposed `value_count`
+The [bounds trial](catalog_bounds.py) first gives two isolated readers
+the same command with different metadata. One sees a proposed `value_count`
 with `min` and `max`. The other sees only a `repeatable` bit derived
 from that range. Neither sees help, earlier results or the selected
 parser rule. These fields exist only in the experiment.
@@ -232,8 +232,8 @@ parser rule. These fields exist only in the experiment.
 .venv/bin/python -m acceptance.catalog_bounds python
 ```
 
-All three forms accept one ID and contiguous counts. Predictions for
-zero through three IDs are recorded before the invoice calls. A missing
+The three forms below accept one ID and contiguous counts. The trial
+records predictions for zero through three IDs before any call. A missing
 range means unknown. Within an explicit range, `"max": null` means no
 declared upper limit. A missing maximum cannot make that claim.
 
@@ -262,9 +262,40 @@ ID must reach business validation and exit 42. Every call preserves
 customer records.
 
 The result supports describing a **total upper bound** where it is
-known. Every minimum was one, so this trial cannot justify a separate
-minimum field. It changes neither AGENT-006 nor its score. See
-[FB-038](../feedback/register.json).
+known. Every minimum here was one. The next comparison tests whether
+requiredness alone conveys the lower bound. See [FB-038](../feedback/register.json).
+
+**AGENT-006 experiment · Is one ID enough?**
+
+Run the same [bounds trial](catalog_bounds.py) to vary only the minimum.
+Keep the argument required and cap it at two values. Before any invoice
+calls, one fresh reader gets the full range. Another gets a copy with
+`max_values` in place of the range. Neither sees help or previous calls.
+
+| Metadata for a required ID | Zero | One | Two | Three |
+| --- | --- | --- | --- | --- |
+| Maximum two | Reject | Unknown | Accept | Reject |
+| One or two | Reject | Accept | Accept | Reject |
+| Exactly two | Reject | Reject | Accept | Reject |
+
+The smaller catalogs were identical within each language. Of 24 count
+predictions across the two forms and three demos, the maximum alone
+resolved 18 and left six unknown. The complete range resolved all 24.
+The one-or-two form also appears in the preceding experiment. Count its
+calls only once when combining results.
+
+A lone `bad` ID reaches business validation and exits 42 in the
+one-or-two form. The exactly-two parser rejects it for missing input.
+Both forms accept the count for `456 bad` and reject the invalid ID
+with exit 42. Swapping the two catalogs gives the wrong answer for
+one ID in both directions. The [tests](../tests/test_catalog_bounds.py)
+exercise this stale-catalog case.
+
+The experiments support describing both ends of a contiguous total
+range when a single required positional argument has a reliable
+declaration. They leave interactions between multiple positional
+arguments and noncontiguous counts open. These are experimental fields,
+with no change to the standard or conformance credit.
 
 **AGENT-006 experiment · Can a caller predict which flags work together?**
 

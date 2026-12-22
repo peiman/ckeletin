@@ -109,14 +109,14 @@ def check_calls(invoke, records, *, repeated):
     return check_cases(invoke, records, cases, None if repeated else 1, check_usage)
 
 
-def check_cases(invoke, records, cases, maximum, usage):
+def check_cases(invoke, records, cases, maximum, usage, *, minimum=1):
     before = records.read_bytes()
     exits = []
     for ids in cases:
         result = invoke(["--output", "json", "invoice", "validate", *ids])
         if records.read_bytes() != before:
             raise AssertionError(f"Invoice validation wrote customer records for {ids}")
-        if not ids or (maximum is not None and len(ids) > maximum):
+        if len(ids) < minimum or (maximum is not None and len(ids) > maximum):
             usage(result, ids)
         elif "bad" in ids:
             error = check_json(result, "invoice validate", 42)["error"]

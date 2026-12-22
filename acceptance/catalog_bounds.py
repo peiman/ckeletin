@@ -22,8 +22,8 @@ type Positional struct {
     Count *ValueCount `json:"value_count,omitempty"`""")
     walker = project / "cmd/catalog.go"
     replace(walker, 'import (', 'import (\n    "encoding/json"')
-    replace(walker, "func catalogPositionals(", """func invoiceCommand(maximum int) *cobra.Command {
-    count := catalog.ValueCount{Min: 1}
+    replace(walker, "func catalogPositionals(", """func invoiceCommand(minimum, maximum int) *cobra.Command {
+    count := catalog.ValueCount{Min: minimum}
     if maximum != 0 { count.Max = &maximum }
     rule := cobra.MinimumNArgs(count.Min)
     if count.Max != nil { rule = cobra.RangeArgs(count.Min, *count.Max) }
@@ -44,7 +44,7 @@ func catalogPositionals(""")
     return (project / "cmd/demo.go",
             '''&cobra.Command{Use: "validate ID...", Short: "Check a numeric ID",
                 Args: cobra.MinimumNArgs(1), RunE: runDemo}''',
-            ["invoiceCommand(1)", "invoiceCommand(2)", "invoiceCommand(0)"])
+            ["invoiceCommand(1, 1)", "invoiceCommand(1, 2)", "invoiceCommand(2, 2)", "invoiceCommand(1, 0)"])
 
 
 def python(project):
@@ -73,8 +73,8 @@ def python(project):
                 item["value_count"] = {"min": low, "max": high}
 ''' + anchor)
     return (surface, 'Positional("id", repeated=self.name == "invoice")',
-            [f'Positional("id", count=(1, {limit}) if self.name == "invoice" else None)'
-             for limit in (1, 2, None)])
+            [f'Positional("id", count={limits} if self.name == "invoice" else None)'
+             for limits in ((1, 1), (1, 2), (2, 2), (1, None))])
 
 
 def rust(project):
@@ -100,7 +100,7 @@ pub struct CatalogPositional {
             }
         }),""")
     return (project / "crates/commands/src/records.rs", "num_args = 1..",
-            [f"action = clap::ArgAction::Set, num_args = {rule}" for rule in ("1", "1..=2", "1..")])
+            [f"action = clap::ArgAction::Set, num_args = {rule}" for rule in ("1", "1..=2", "2", "1..")])
 
 
 def variants(project, language):
@@ -115,12 +115,12 @@ def variants(project, language):
         # One value per occurrence is not one value in total for Append.
         control = "action = clap::ArgAction::Append, num_args = 1"
         replace(source, before, control)
-        yield "append", None
+        yield "append", 1, None
         before = control
-    policies = (("single", 1), ("bounded", 2), ("unlimited", None))
-    for (mode, maximum), after in zip(policies, rules, strict=True):
+    policies = (("single", 1, 1), ("bounded", 1, 2), ("pair", 2, 2), ("unlimited", 1, None))
+    for (mode, minimum, maximum), after in zip(policies, rules, strict=True):
         replace(source, before, after)
-        yield mode, maximum
+        yield mode, minimum, maximum
         before = after
 
 
@@ -134,15 +134,24 @@ def bit_view(catalog):
     return view
 
 
+def maximum_view(catalog):
+    """Retain requiredness and the total maximum, hiding only the minimum."""
+    view = deepcopy(catalog)
+    arg = bounds_reader.slot(view)
+    if arg is not None and "value_count" in arg:
+        arg["max_values"] = arg.pop("value_count")["max"]
+    return view
+
+
 def ask(catalog):
     return catalog_arity.ask(catalog, "bounds_reader.py")
 
 
-def check_declaration(catalog, maximum):
+def check_declaration(catalog, maximum, *, minimum=1):
     # A finite set of calls cannot prove an unbounded maximum.
     arg = bounds_reader.slot(catalog)
-    if arg is None or arg.get("value_count") != {"min": 1, "max": maximum}:
-        raise AssertionError(f"Declared count differs from the fixture with maximum {maximum}")
+    if arg is None or arg.get("value_count") != {"min": minimum, "max": maximum}:
+        raise AssertionError(f"Declared count differs from the fixture range {minimum}..{maximum}")
 
 
 def compare(predictions, exits):
@@ -151,15 +160,18 @@ def compare(predictions, exits):
             raise AssertionError(f"count {n}: predicted {guess}, observed exit {code}")
 
 
-def check_usage(result, ids, maximum):
+def check_usage(result, ids, maximum, *, minimum=1):
     message = catalog_arity.usage_message(result, ids)
     if not ids and "accepts between" not in message:
         return catalog_arity.check_usage(result, ids)
-    markers = [f"accepts between 1 and {maximum} arg(s), received {len(ids)}"]
-    if ids:
+    markers = [f"accepts between {minimum} and {maximum} arg(s), received {len(ids)}",
+               f"id count out of range, received {len(ids)}"]
+    if minimum == maximum == 2:
+        verb = "was" if len(ids) == 1 else "were"
+        markers.append(f"2 values required for '<ID> <ID>' but {len(ids)} {verb} provided")
+    if maximum is not None and len(ids) > maximum:
         extra = ids[maximum]
-        markers.extend((f"id count out of range, received {len(ids)}",
-                        f"unexpected argument '{extra}' found",
+        markers.extend((f"unexpected argument '{extra}' found",
                         f"unexpected value '{extra}' for '<ID>...' found"))
     if not any(marker in message for marker in markers):
         raise AssertionError(f"Unrelated count failure for {ids}: {message}")
@@ -173,33 +185,44 @@ def exercise(work, language):
     records.write_bytes(b"123\n")
     cases = ([], ["456"], ["456", "789"], ["456", "789", "321"],
              ["bad"], ["456", "bad"], ["bad", "789"], ["456", "789", "bad"])
-    views = {}
-    for mode, maximum in variants(project, language):
+    bits, maxima = {}, {}
+    for mode, minimum, maximum in variants(project, language):
         program = adapter.build(project)
 
         def invoke(args):
             return run(project, *program, *args, check=False, redirect_log=False)
 
         catalog = check_json(invoke(["--output", "json", "catalog"]), "catalog")["data"]
-        views[mode] = bit_view(catalog)
-        full, bit = ask(catalog), ask(views[mode])
-        print(mode, "bounds", json.dumps(full), "bit", json.dumps(bit), flush=True)
+        predictions = {"bounds": ask(catalog)}
+        # The original bit reader assumes one ID is enough. Keep that
+        # comparison separate from the trial that varies the minimum.
+        if mode != "pair":
+            bits[mode] = bit_view(catalog)
+            predictions["bit"] = ask(bits[mode])
+        if maximum == 2 or mode == "append":
+            maxima[mode] = maximum_view(catalog)
+            predictions["maximum"] = ask(maxima[mode])
+        for kind, guesses in predictions.items():
+            print(mode, kind, json.dumps(guesses), flush=True)
         if mode == "single":
             validate_from_catalog(catalog, records, invoke)
         exits = catalog_arity.check_cases(
-            invoke, records, cases, maximum, lambda result, ids: check_usage(result, ids, maximum)
+            invoke, records, cases, maximum,
+            lambda result, ids: check_usage(result, ids, maximum, minimum=minimum),
+            minimum=minimum,
         )
         print(mode, "exits", exits, flush=True)
         if mode == "append":
-            if full is not None or bit is not None:
+            if any(guesses is not None for guesses in predictions.values()):
                 raise AssertionError("Per-occurrence range leaked as a total")
             continue
-        if full is None or None in full or bit is None:
-            raise AssertionError("Missing experimental count metadata")
-        check_declaration(catalog, maximum)
-        compare(full, exits[:4])
-        compare(bit, exits[:4])
-    print("bounded and unlimited share the same bit catalog", views["bounded"] == views["unlimited"])
+        check_declaration(catalog, maximum, minimum=minimum)
+        for kind, guesses in predictions.items():
+            if guesses is None or (kind == "bounds" and None in guesses):
+                raise AssertionError(f"Missing experimental {kind} metadata")
+            compare(guesses, exits[:4])
+    print("bounded and unlimited share the same bit catalog", bits["bounded"] == bits["unlimited"])
+    print("bounded and pair share the same maximum catalog", maxima["bounded"] == maxima["pair"])
 
 
 if __name__ == "__main__":
