@@ -59,6 +59,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Added
 
+- The [catalog compatibility trial](acceptance/catalog_compat.py) now checks whether a reader preserves experimental invoice counts when forwarding JSON. It isolates strict decoder failures from earlier unknown fields.
+
 - A [follow-up invoice trial](acceptance/catalog_bounds.py) tests whether the catalog can distinguish an upper limit of two IDs from unbounded input. It also compares one or two IDs with exactly two and checks a Rust case where a limit per occurrence would mislead callers about the total.
 
 - An [optional invoice trial](acceptance/catalog_arity.py) compares catalog predictions for zero, one and two IDs with the actual parsers in Go, Rust and Python. It catches handlers that silently ignore an invalid second ID.
