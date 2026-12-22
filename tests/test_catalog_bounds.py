@@ -123,3 +123,79 @@ def test_one_bad_id_must_not_reach_pair_validation(tmp_path):
         trial.catalog_arity.check_cases(invoke, records, [["bad"]], 2,
                                        lambda r, ids: trial.check_usage(r, ids, 2, minimum=2),
                                        minimum=2)
+
+
+@pytest.mark.parametrize("low, high", [(True, 2), (1.0, 2), (1, 2.0), (1, True)])
+def test_fixture_does_not_confuse_json_types(low, high):
+    tree = view(value_count={"min": low, "max": high})
+    with pytest.raises(ValueError, match="bounds"):
+        trial.check_declaration(tree, int(high))
+
+
+def test_unrelated_fields_do_not_change_the_count():
+    tree = view(value_count={"min": 1, "max": None, "source": "parser"})
+    trial.check_declaration(tree, None)
+    assert trial.ask(tree) == [False, True, True, True]
+
+
+@pytest.mark.parametrize("count", [
+    None, [], {}, {"min": 1}, {"max": None}, {"min": 2, "max": 1},
+    {"min": 0, "max": None}, {"min": "1", "max": 2}, {"min": 1, "max": "2"},
+    {"min": True, "max": None}, {"min": 1, "max": True},
+    {"min": 1.0, "max": 2}, {"min": 1, "max": 2.0},
+])
+def test_check_all_commands_without_requiring_invoice_metadata(count):
+    tree = view()
+    other = {"name": "lookup", "positional_args": [{"name": "key", "required": True}]}
+    tree["commands"][0]["commands"].append(other)
+    trial.check_counts(tree)
+    arg = other["positional_args"][0]
+    arg["value_count"] = count
+    with pytest.raises(ValueError, match="invoice lookup.*value_count"):
+        trial.check_counts(tree)
+    arg["value_count"] = {"min": 2, "max": 2}
+    trial.check_counts(tree)
+    assert trial.ask(tree) is None
+
+
+@pytest.mark.parametrize("fault", ["optional", "numeric", "missing", "extra", "root"])
+def test_one_required_slot_is_the_only_positional(fault):
+    tree = view(value_count={"min": 1, "max": 2})
+    leaf = tree["commands"][0]["commands"][0]
+    args = leaf["positional_args"]
+    if fault == "extra":
+        args.insert(0, {"name": "prefix", "required": False})
+    elif fault == "root":
+        tree["positional_args"] = leaf.pop("positional_args")
+    elif fault == "missing":
+        del args[0]["required"]
+    else:
+        args[0]["required"] = 1 if fault == "numeric" else False
+    with pytest.raises(ValueError, match="value_count"):
+        trial.check_counts(tree)
+    # No total is promised when positional information is incomplete.
+    del args[-1]["value_count"]
+    trial.check_counts(tree)
+
+
+def test_one_per_occurrence_is_structurally_valid_but_fails_on_two_ids():
+    tree = view()
+    trial.check_append(tree, [2, 0, 0, 0])
+    assert trial.ask(tree) is None
+    with pytest.raises(AssertionError, match="two IDs"):
+        trial.check_append(tree, [2, 0, 2, 2])
+
+
+def test_single_object_cannot_replace_the_positional_array():
+    tree = view(value_count={"min": 1, "max": 2})
+    leaf = tree["commands"][0]["commands"][0]
+    leaf["positional_args"] = leaf["positional_args"][0]
+    with pytest.raises(ValueError, match="invoice validate.*positional_args"):
+        trial.check_counts(tree)
+
+
+@pytest.mark.parametrize("legacy", [None, ["id"], {"name": "id"}])
+def test_range_check_leaves_older_positional_formats_alone(legacy):
+    tree = view()
+    tree["commands"][0]["commands"][0]["positional_args"] = legacy
+    trial.check_counts(tree)

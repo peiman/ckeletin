@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- The [FB-038 trial](acceptance/catalog_bounds.py) checks optional positional counts throughout the catalog. A Rust counterexample shows why a well-formed range still needs a parser check. The [draft](acceptance/README.md) remains experimental.
+
 - Spec 0.18.0 allows a command to describe one mutually exclusive flag pair in [AGENT-006](spec/05-agent-readiness.yaml). Omit the group when either member is absent. Existing catalogs remain valid. Strict readers may reject new fields. The [shared check](acceptance/README.md) rejects malformed groups and the [behavior trial](acceptance/catalog_groups.py) covers hidden alternatives. See [FB-039](feedback/register.json).
 
 - The [AGENT-006 trial](acceptance/README.md#reading-the-evidence) now constructs an invoice validation call from the generated catalog in all three languages. Missing and invalid IDs exercise separate failure paths. Positional metadata remains optional in the published spec.
