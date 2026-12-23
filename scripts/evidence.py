@@ -23,29 +23,53 @@ def iso(value):
         return False
 
 
+def current_review(record, digest):
+    """A dated, attributable record tied to the exact bytes under review."""
+    if not isinstance(record, dict) or record.get("sha256") != digest:
+        return False
+    day = record.get("reviewed_on")
+    return (iso(day) and day <= date.today().isoformat()
+            and all(isinstance(record.get(k), str) and record[k].strip()
+                    for k in ("reviewer", "reference")))
+
+
 def changelog_review(root):
-    """Report a recorded attestation only for the exact bytes reviewed."""
+    """CL-006 concerns the wording approved for release."""
     missing = finding("unverified", "No current human review record for this changelog.")
     try:
         record = parse_report((root / "changelog-review.json").read_bytes())
-        if not isinstance(record, dict):
+        path = root / "CHANGELOG.md"
+        if not path.is_file():
             return missing
-        for key in ("reviewer", "reference"):
-            if not isinstance(record.get(key), str) or not record[key].strip():
-                return missing
-        day = record.get("reviewed_on")
-        if not iso(day) or day > date.today().isoformat():
-            return missing
-        digest = hashlib.sha256((root / "CHANGELOG.md").read_bytes()).hexdigest()
-        if record.get("sha256") != digest:
-            return missing
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
     except (OSError, ValueError):
         return missing
-    return finding("reviewed", f"Review recorded by {record['reviewer']} on {day} ({record['reference']}).",
-                   path="changelog-review.json", sha256=digest)
+    if not current_review(record, digest):
+        return missing
+    return finding("reviewed", f"Review recorded by {record['reviewer']} on {record['reviewed_on']} "
+                   f"({record['reference']}).", path="changelog-review.json", sha256=digest)
 
 
-def changelog(root, lang):
+def root_history(content, pin, authority):
+    """CL-001 separates the file we observed from the practice a reviewer traced."""
+    if not content:
+        return finding("failed", "Missing, unreadable or empty root changelog.",
+                       path="CHANGELOG.md", presence="failed", authority="unverified")
+    digest = hashlib.sha256(content).hexdigest()
+    if (pin and re.fullmatch(r"[a-f0-9]{40}", pin) and current_review(authority, digest)
+            and authority.get("pin") == pin and isinstance(authority.get("authoritative"), bool)):
+        governs = authority["authoritative"]
+        status = "reviewed" if governs else "failed"
+        reason = "The root changelog governs release history." if governs else "Another history takes precedence."
+        return finding(status, f"{reason} {authority['reviewer']} on {authority['reviewed_on']} "
+                       f"({authority['reference']}).", path="CHANGELOG.md", presence="verified",
+                       authority=status, sha256=digest, pin=pin)
+    return finding("partial", "Found a nonempty root changelog. Review which record maintainers "
+                   "correct when histories disagree.", path="CHANGELOG.md",
+                   presence="verified", authority="unverified")
+
+
+def changelog(root, lang, *, pin=None, authority=None):
     """Check all release headings and compare ranges, including the oldest tag."""
     results = {}
 
@@ -54,8 +78,12 @@ def changelog(root, lang):
             status if ok else "failed", reason if ok else problem, path="CHANGELOG.md")
 
     path = root / "CHANGELOG.md"
-    body = path.read_text(encoding="utf-8") if path.is_file() else ""
-    record(1, body.strip(), "Found a nonempty root changelog.", "Missing or empty root changelog.")
+    try:
+        content = path.read_bytes() if path.is_file() else b""
+        body = content.decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        content, body = b"", ""
+    results["CKSPEC-CL-001"] = root_history(content if body.strip() else b"", pin, authority)
     results["CKSPEC-CL-006"] = changelog_review(root)
     if not body.strip():
         return results
@@ -167,8 +195,8 @@ def provider_guides(root, guide=None):
                    ". Provider guidance and duplication need review.", path=seen[0])
 
 
-def assess(lang, root, spec, lifecycle):
-    observations = changelog(root, lang)
+def assess(lang, root, spec, lifecycle, *, pin=None, authority=None):
+    observations = changelog(root, lang, pin=pin, authority=authority)
     guide = universal_guide(root)
     observations["CKSPEC-AGENT-001"] = guide
     if (guide["status"] == "partial" and lifecycle and lifecycle["status"] == "success"

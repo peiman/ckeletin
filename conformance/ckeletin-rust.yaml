@@ -6,10 +6,10 @@
 # 'task generate:conformance' to refresh.
 
 implementation: ckeletin-rust
-spec_version: 0.19.0
+spec_version: 0.20.0
 report_date: '2026-12-23'
 scope: declarations
-spec_sha256: dd8a9ac83509bee12ed2d221b4acb3ce411b4d2d61e5700b4c1e07c20e7f0806
+spec_sha256: 551ed4480cbd63098eb59040a9a38bf01ad7043d6139e336d2ae86a8e8dd66c1
 requirements:
   CKSPEC-AGENT-001:
     status: declared
@@ -163,12 +163,14 @@ requirements:
     - crates/cli/tests/package_location.rs::workspace_gate_rejects_private_paths_and_loose_sources
   CKSPEC-CL-001:
     status: declared
-    evidence: CHANGELOG.md exists at root.
+    evidence: The conformance command reads and validates the root CHANGELOG.md. Whether maintainers
+      treat it as authoritative requires separate evidence.
     enforcement_level: script
     tests:
     - test -f CHANGELOG.md
-    violation_evidence: The `test -f CHANGELOG.md` check is run by `just conform` (CI conform
-      job); a missing CHANGELOG.md fails the check and conform exits non-zero.
+    violation_evidence: Before running mapped commands, .ckeletin/conform/src/main.rs reads
+      CHANGELOG.md and invokes .ckeletin/conform/src/changelog.rs. A missing root file or
+      invalid history stops both just conform and just conform-report.
   CKSPEC-CL-002:
     status: declared
     evidence: Check release order and categories. The conformance command reads CHANGELOG.md.

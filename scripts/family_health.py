@@ -139,7 +139,7 @@ def outcome(jobs, name, run, attempt):
             "boundary_confirmed": confirmed("Check statement coverage boundary")}
 
 
-def conformance(lang, report, spec, root=None, lifecycle=None):
+def conformance(lang, report, spec, root=None, lifecycle=None, *, pin=None):
     try:
         validate_publication("ckeletin-" + lang, report)
         if (report["spec_version"] != spec["spec_version"]
@@ -148,7 +148,9 @@ def conformance(lang, report, spec, root=None, lifecycle=None):
         if root is None:
             return {"status": "unknown", "label": "Source unavailable"}
         validate_sources(report, spec, root)
-        return assess(lang, root, spec, lifecycle)
+        register = parse_report((ROOT / "feedback/register.json").read_bytes())
+        authority = register.get("changelog_authority", {}).get(lang)
+        return assess(lang, root, spec, lifecycle, pin=pin, authority=authority)
     except (AttributeError, KeyError, TypeError, ValueError) as error:
         return {"status": "failure", "label": "Invalid report", "reason": str(error)}
 
@@ -191,7 +193,7 @@ def implementation(lang, pins, spec, fetch, lifecycle):
             with archive(repo, pin) as root:
                 if content != (root / "conformance-report.json").read_bytes():
                     raise ValueError("Pinned publication differs from the source archive")
-                verdict = conformance(lang, parse_report(content), spec, root, lifecycle)
+                verdict = conformance(lang, parse_report(content), spec, root, lifecycle, pin=pin)
         except (OSError, tarfile.TarError) as error:
             verdict = {"status": "unknown", "label": "Source unavailable", "reason": str(error)}
         except (KeyError, ValueError, TypeError) as error:
