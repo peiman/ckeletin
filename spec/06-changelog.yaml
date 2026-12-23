@@ -17,19 +17,26 @@ requirements:
     title: CHANGELOG.md in repository root
     level: MUST
     since: v0.1.2
-    verification: automated
+    modified: v0.20.0
+    verification: partial
     description: >
-      Projects MUST maintain a CHANGELOG.md file in the repository
-      root. This file is the single source of truth for the change
-      history. Changelogs MUST NOT live exclusively in platform-
-      specific locations (GitHub Releases, Notion, Confluence) —
-      those may mirror the changelog but MUST NOT replace it.
+      Projects MUST provide a readable, nonempty CHANGELOG.md at the
+      repository root. The history available there MUST be the authoritative
+      record of notable changes. Release pages and other copies MAY mirror
+      that history but MUST NOT replace it.
     rationale: >
-      Single Source of Truth (Principle 7) demands one authoritative
-      location. Plain text in the repo survives platform migrations,
-      forks, and the eventual death of any third-party service.
-      Truth-Seeking (Principle 1) requires that the record be
-      verifiable from the repository itself.
+      Single Source of Truth (Principle 7) gives readers one place to resolve
+      disagreements between copies. Keeping the record in the repository
+      preserves it through forks and platform migrations.
+    notes: >
+      Automation can establish that the root file is present and nonempty.
+      To establish authority, examine how maintainers record changes and
+      resolve discrepancies. A release procedure or an observed correction
+      can provide evidence. A generated changelog can qualify if the history
+      is available in the checkout. A link alone does not provide the history.
+      Older release archives can predate corrections to the maintained
+      record. Release pages can add installation or migration instructions.
+      CL-006 concerns a person's review of the final wording before release.
 
   - id: CKSPEC-CL-002
     title: Keep a Changelog format

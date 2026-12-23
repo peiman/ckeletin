@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Spec 0.20.0 keeps [CL-001](spec/06-changelog.yaml) mandatory. A readable, nonempty root changelog now earns partial credit until a reviewer establishes which history governs corrections. A conflicting decision fails. [Authority and wording](acceptance/README.md#changelog-review) have separate evidence. See [FB-040](feedback/register.json).
+
 - Spec 0.19.0 lets a command with exactly one required positional and no other positional describe the total number of values it accepts. [AGENT-006](spec/05-agent-readiness.yaml) keeps `value_count` optional. Omission leaves the count unknown. The [shared check](acceptance/inventory.py) rejects malformed ranges. The [parser trial](acceptance/catalog_bounds.py) shows why limits per occurrence can mislead callers. Strict readers may reject the new field. See [FB-038](feedback/register.json).
 
 - Spec 0.18.0 allows a command to describe one mutually exclusive flag pair in [AGENT-006](spec/05-agent-readiness.yaml). Omit the group when either member is absent. Existing catalogs remain valid. Strict readers may reject new fields. The [shared check](acceptance/README.md) rejects malformed groups and the [behavior trial](acceptance/catalog_groups.py) covers hidden alternatives. See [FB-039](feedback/register.json).

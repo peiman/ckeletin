@@ -65,7 +65,7 @@ establishes conformance for the project.
 
 ## Requirements
 
-The [0.19.0 manifest](spec/requirements.json) indexes 48 requirements.
+The [0.20.0 manifest](spec/requirements.json) indexes 48 requirements.
 Each YAML file explains the rule, why it exists and how to verify it.
 
 | Domain | What to look for |

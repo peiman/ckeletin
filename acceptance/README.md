@@ -1262,7 +1262,24 @@ violation. A setup or build failure leaves the requirement unverified.
 
 ### Changelog review
 
-Before releasing, have a person read the final `CHANGELOG.md`. They may
+**CL-001 · Which history governs corrections?** Family health checks for a
+readable, nonempty root `CHANGELOG.md`. A missing, unreadable or blank file
+fails even if another directory contains a copy. Success verifies presence.
+The overall result stays partial until someone traces the maintenance
+practice, for example by following a correction through to the root file.
+A generated history can qualify. Compare the records when they disagree.
+A release page can add instructions and a tag can predate a correction.
+
+To record that judgment, use the optional top-level `changelog_authority`
+object in the [feedback register](../feedback/register.json). Under `go`,
+`rust` or `py`, use the four fields below for the authority review,
+plus `pin` (the full implementation commit) and `authoritative` (a boolean).
+The reference should show which record takes precedence. A matching true
+decision gives reviewed and false gives failed. A stale or incomplete
+decision leaves authority unverified. A change to the pin or file requires
+fresh evidence. This review gives no credit for wording.
+
+**CL-006 · Who reviewed the release text?** Before releasing, have a person read the final `CHANGELOG.md`. They may
 approve it without edits. To include that review in family health, record
 it in `changelog-review.json` at the implementation root. Supply these
 fields only after the actual review.

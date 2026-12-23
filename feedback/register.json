@@ -358,6 +358,15 @@
       "status": "done",
       "decision": "update",
       "rationale": "Keep the SHOULD and core. Derivation alone cannot guarantee a complete or accurate projection. The opt-in catalog_groups experiment preserved 48 predictions across two rules and an unrelated switch. The earlier Python prototype incorrectly grouped the switch in both the parser and the catalog. Keep independent expected results, check the refusal cause in either flag order, and require stale predictions to miss the two newly valid cases. The catalog_compat replay with Go types at 0551ed2e preserved the core but dropped the rule on re-encoding. Strict decoding newly refused Go and Python. Rust already failed on value_type. When the three demos omitted --file, their prior group emitters still named it. The revised trial preserves the hidden input at runtime while omitting its whole group. Keep the prior visible inputs for exercising hidden behavior but give only the current catalog to the reader. Checking only visible calls would miss a parser that deleted the flag. Reuse these builds and leave help behavior and strict-client migration separate. Adopt one optional pair in spec 0.18.0. The regular machine-mode check accepts omission and rejects malformed groups, including missing members. A separate failure marker keeps this evidence distinct from output failures. Preserve the independent behavior trial because structural checks cannot prove the parser implements a declared rule. No new credit for omission or human discovery."
+    },
+    {
+      "id": "FB-040",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-CL-001",
+      "summary": "A complete mirror at the root earned verified even when another record governed corrections. Would requiring a hand-edited file exclude a useful generated history?",
+      "status": "done",
+      "decision": "update",
+      "rationale": "Keep one MUST. In 0.20.0 check readable, nonempty root history and review authority separately. Go PR #266 corrected an old date on main. Rust v0.4.0 supplied extra migration advice on its release page. Python v0.1.0 linked to the tagged file. These traces help locate corrections but links and identical bytes alone cannot establish maintenance practice. Allow generated history and supplemental instructions. Keep a nested decoy when testing absence. Review exact wording separately under CL-006. Compare complete findings, since equal counts hid the difference between dropping authority and requiring evidence. Reuse this register for optional source-bound judgments."
     }
   ]
 }

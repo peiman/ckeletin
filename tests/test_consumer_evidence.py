@@ -167,7 +167,10 @@ Semantic Versioning
     path = tmp_path / "CHANGELOG.md"
     path.write_text(body)
     result = changelog(tmp_path, "py")
-    for suffix in ("001", "003", "005", "007"):
+    assert result["CKSPEC-CL-001"]["status"] == "partial"
+    assert result["CKSPEC-CL-001"]["presence"] == "verified"
+    assert result["CKSPEC-CL-001"]["authority"] == "unverified"
+    for suffix in ("003", "005", "007"):
         assert result["CKSPEC-CL-" + suffix]["status"] == "verified"
     assert result["CKSPEC-CL-004"]["status"] == "partial"
     assert result["CKSPEC-CL-006"]["status"] == "unverified"
@@ -420,3 +423,74 @@ def test_snapshots_cannot_add_execution_claims(tmp_path, where, field):
     target[field] = {"passed": True}
     with pytest.raises(ValueError):
         aggregation.validate_snapshot("ckeletin-py", data)
+
+
+@pytest.mark.parametrize("body", [None, b" \n", b"\xff", b"directory"])
+def test_changelog_requires_readable_nonempty_root(tmp_path, body):
+    from scripts.evidence import changelog
+    path = tmp_path / "CHANGELOG.md"
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / path.name).write_text("# Changelog\n## [Unreleased]\n")
+    if body == b"directory":
+        path.mkdir()
+    elif body is not None:
+        path.write_bytes(body)
+    result = changelog(tmp_path, "go")["CKSPEC-CL-001"]
+    assert result["status"] == result["presence"] == "failed"
+    assert result["authority"] == "unverified"
+
+
+def test_changelog_authority_is_independent_of_wording(tmp_path):
+    from scripts.evidence import changelog
+    path = tmp_path / "CHANGELOG.md"
+    path.write_text("# Changelog\nMirror of the release history.\n")
+    pin = "a" * 40
+    review = dict(sha256=sha256(path.read_bytes()).hexdigest(), reviewer="Reader",
+                  reference="correction #12", reviewed_on="2025-01-01")
+    decision = dict(review, pin=pin, authoritative=True)
+
+    def evaluate(**changes):
+        return changelog(tmp_path, "rust", pin=pin, authority={**decision, **changes})
+
+    root, wording = "CKSPEC-CL-001", "CKSPEC-CL-006"
+    assert evaluate()[root]["status"] == "reviewed"
+    assert evaluate()[wording]["status"] == "unverified"
+    (tmp_path / "changelog-review.json").write_text(json.dumps(review))
+    assert changelog(tmp_path, "rust")[root]["status"] == "partial"
+    conflict = evaluate(authoritative=False)
+    assert conflict[root]["presence"] == "verified"
+    assert conflict[root]["authority"] == conflict[root]["status"] == "failed"
+    assert conflict[wording]["status"] == "reviewed"
+    for change in (dict(pin="b" * 40), dict(sha256=DIGEST), dict(authoritative="false"),
+                   dict(reviewer=" "), dict(reference=""), dict(reviewed_on="9999-12-31")):
+        assert evaluate(**change)[root]["status"] == "partial"
+    path.write_text("Corrected history")
+    assert evaluate()[root]["status"] == "partial"
+    path.unlink()
+    assert evaluate()[root]["status"] == "failed"
+
+
+def test_family_health_uses_only_the_pinned_authority_decision(tmp_path, monkeypatch):
+    monkeypatch.setattr(health, "ROOT", tmp_path)
+    (tmp_path / "feedback").mkdir()
+    path = tmp_path / "CHANGELOG.md"
+    path.write_text("# Changelog")
+    pin = "c" * 40
+    record = dict(sha256=sha256(path.read_bytes()).hexdigest(), reviewer="Reader",
+                  reference="correction #12", reviewed_on="2025-01-01", pin=pin, authoritative=False)
+    register = tmp_path / "feedback/register.json"
+    rid = "CKSPEC-CL-001"
+    spec = deepcopy(MANIFEST)
+    spec["requirements"][0].update(id=rid, verification="partial")
+    doc = publication(tmp_path)
+    doc["requirements"][rid] = doc["requirements"].pop(RID)
+
+    def evaluate(lang, revision):
+        register.write_text(json.dumps({"changelog_authority": {lang: record}}))
+        return health.conformance("py", doc, spec, tmp_path, pin=revision)
+
+    assert evaluate("go", pin)["counts"]["partial"] == 1
+    assert evaluate("py", "d" * 40)["counts"]["partial"] == 1
+    assert evaluate("py", pin)["counts"]["failed"] == 1
+    record["authoritative"] = True
+    assert evaluate("py", pin)["counts"]["reviewed"] == 1
