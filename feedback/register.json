@@ -367,6 +367,15 @@
       "status": "done",
       "decision": "update",
       "rationale": "Keep one MUST. In 0.20.0 check readable, nonempty root history and review authority separately. Go PR #266 corrected an old date on main. Rust v0.4.0 supplied extra migration advice on its release page. Python v0.1.0 linked to the tagged file. These traces help locate corrections but links and identical bytes alone cannot establish maintenance practice. Allow generated history and supplemental instructions. Keep a nested decoy when testing absence. Review exact wording separately under CL-006. Compare complete findings, since equal counts hid the difference between dropping authority and requiring evidence. Reuse this register for optional source-bound judgments."
+    },
+    {
+      "id": "FB-041",
+      "reporter": "family-conformance-review",
+      "spec_rule": "CKSPEC-UPD-002",
+      "summary": "Can a preview report compatibility when the updater cannot prepare the candidate? At Go 504f9903, reduce a generated application to a main package importing the framework config package and run go mod tidy. With no project commands the application builds, but generating constants requires internal/config/commands. Retaining one registration can still leave framework test dependencies missing. Both previews passed before replacement failed.",
+      "status": "discussing",
+      "decision": "discuss",
+      "rationale": "Test whether the preview should exercise the deterministic steps required for installation before changing the project. A successful application build can miss unused framework packages. Requiring a particular directory or every optional downstream check would exclude valid consumers. Compare the Go generator and framework tests, the Rust workspace checks and the Python import and consumer checks. Keep release-specific recovery tests separate from an early refusal. Measure extra runtime and preserve consumer gates before changing the language-neutral rule. See acceptance/README.md and acceptance/lifecycle.py."
     }
   ]
 }

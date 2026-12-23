@@ -751,6 +751,15 @@ candidate must produce its own diagnostic. This distinguishes a preview
 that ignores local edits from one that ignores the candidate. A tool
 failure unrelated to either defect gives no credit.
 
+A passing application build can miss an update failure. For example, a
+generator may import a project package that the application never uses.
+The Go lifecycle distinguishes a refusal before replacement from a failed
+candidate left for inspection. An early refusal must identify the pinned
+target and the planted defect, with no change to the files, staging area
+or revision. A late failure must retain the actual failed candidate and
+refuse a retry until recovery. See FB-041 for the open question about how
+much preparation a compatibility verdict should cover.
+
 A separate control uses a candidate that builds. A project rule reads a
 file found only in that candidate and refuses it using a diagnostic found
 only in the current working policy. Changing just the policy must make the
