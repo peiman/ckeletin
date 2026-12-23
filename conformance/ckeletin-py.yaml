@@ -7,7 +7,7 @@
 
 implementation: ckeletin-py
 spec_version: 0.19.0
-report_date: '2026-12-22'
+report_date: '2026-12-23'
 scope: declarations
 spec_sha256: dd8a9ac83509bee12ed2d221b4acb3ce411b4d2d61e5700b4c1e07c20e7f0806
 requirements:
@@ -62,8 +62,9 @@ requirements:
   CKSPEC-AGENT-006:
     status: declared
     evidence: app/commands/catalog.py::payload and app/commands/dispatch.py::build_parser
-      use app/commands/surface.py::command_list. The test compares emitted JSON commands recursively
-      with registered subparsers.
+      use app/commands/surface.py::command_list. The test compares emitted paths with the
+      live parser, including each visible long flag, its requiredness and whether it takes
+      a value.
     enforcement_level: test
     tests:
     - app/commands/catalog.py::payload
@@ -71,6 +72,7 @@ requirements:
     violation_tests:
     - tests/test_catalog.py::CatalogTest.test_catalog_matches_the_command_list
     - tests/test_catalog.py::CatalogTest.test_missing_catalog_command_is_rejected
+    - tests/test_catalog.py::CatalogTest.test_catalog_flag_belongs_to_its_command
   CKSPEC-AGENT-007:
     status: declared
     evidence: framework/scaffold.py::init_project classifies artifacts and drops upstream-only

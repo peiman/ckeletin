@@ -7,7 +7,7 @@
 
 implementation: ckeletin-go
 spec_version: 0.19.0
-report_date: '2026-12-22'
+report_date: '2026-12-23'
 scope: declarations
 spec_sha256: dd8a9ac83509bee12ed2d221b4acb3ce411b4d2d61e5700b4c1e07c20e7f0806
 requirements:
@@ -63,8 +63,9 @@ requirements:
       matching the cross-implementation contract agreed with ckeletin-rust: the required core
       (long/required/takes_value) is always present and optional fields (short/description/default)
       are omitted when absent. TestCatalogJSONMatchesParser compares emitted JSON paths recursively
-      with available Cobra commands, excluding help. The file removal test checks presence
-      only. Flag completeness still needs separate evidence.'
+      with available Cobra commands, excluding help. It checks visible global and local flags
+      at their own paths, including requiredness and value consumption. The file removal test
+      checks presence only.'
     enforcement_level: script
     tests:
     - test -f cmd/catalog.go
@@ -74,6 +75,7 @@ requirements:
     violation_tests:
     - test/conformance/violation_test.go::TestViolation_AGENT006_CatalogCommandRemoved
     - cmd/catalog_test.go::TestViolation_AGENT006_MissingCatalogPath
+    - cmd/catalog_test.go::TestViolation_AGENT006_MissingLocalFlag
   CKSPEC-AGENT-007:
     status: declared
     evidence: 'A project scaffolded from ckeletin-go never inherits ckeletin-go''s own conformance
