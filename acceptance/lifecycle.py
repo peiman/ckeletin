@@ -142,6 +142,15 @@ def check_release_baseline(project, upstream, adapter):
     print("committed edit matching upstream development protected", flush=True)
 
 
+def check_go_preflight(report, target):
+    """Only a refusal of this exact candidate can replace the recovery check."""
+    assert report["status"] == "stopped" and report["reason"] == "preflight_failed"
+    assert report["target_revision"] == target
+    assert report["from"] == "0.9.1" and report["to"] is None
+    assert report["kept"] is False and report["committed"] is False
+    assert report["discarded"] is False
+
+
 def exercise_updates(project, upstream, adapter):
     check_release_baseline(project, upstream, adapter)
     # The worktree intentionally disagrees with the staged copy of the same file.
@@ -206,7 +215,7 @@ def exercise_updates(project, upstream, adapter):
     # every file, including that log, from just before the broken update.
     stable = snapshot(project)
     protected = snapshot(project, adapter.managed)
-    install_candidate(upstream, adapter, "0.9.3", broken=True)
+    broken = install_candidate(upstream, adapter, "0.9.3", broken=True)
     preview = adapter.update(project, upstream, "preview")
     check_result(preview, False)
     signature = {
@@ -220,17 +229,23 @@ def exercise_updates(project, upstream, adapter):
     check_result(result, False)
     assert_preserved(project, protected, adapter.managed)
     if adapter is golang:
-        # Go explicitly leaves its failed candidate staged for inspection.
         report = update_result(result)
-        assert report["status"] == "prepare_failed" and report["committed"] is False
         assert "missingDemoSymbol" in result.stderr
-        assert marker.read_text() == "0.9.3\n"
-        partial = snapshot(project)
-        retry = adapter.update(project, upstream, "apply")
-        check_result(retry, False)
-        assert update_result(retry)["reason"] == "uncommitted"
-        assert_preserved(project, partial)
-        git(project, "restore", "--source=HEAD", "--staged", "--worktree", "--", *adapter.managed)
+        if report["status"] == "stopped":
+            check_go_preflight(report, broken)
+            assert_preserved(project, stable)
+        else:
+            # Previously shipped updaters fail after checkout. Verify their
+            # recovery contract only when the failed candidate is present.
+            assert report["status"] == "prepare_failed" and report["committed"] is False
+            assert report["kept"] is True and report["target_revision"] == broken
+            assert marker.read_text() == "0.9.3\n"
+            partial = snapshot(project)
+            retry = adapter.update(project, upstream, "apply")
+            check_result(retry, False)
+            assert update_result(retry)["reason"] == "uncommitted"
+            assert_preserved(project, partial)
+            git(project, "restore", "--source=HEAD", "--staged", "--worktree", "--", *adapter.managed)
     elif adapter is rust:
         report = update_result(result)
         assert report["status"] == "compile_failed" and report["committed"] is False
