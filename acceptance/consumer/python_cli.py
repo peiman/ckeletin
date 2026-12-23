@@ -108,6 +108,12 @@ def customize(project):
     )
 
 
+def add_inspect(project):
+    """Both invoice children use the fixture's read-only ID validation."""
+    replace(project / "app/commands/surface.py", 'children=("validate",)',
+            'children=("validate", "inspect")')
+
+
 def update(project, upstream, mode, *, ref="main", discard=False):
     modes = {"apply": [], "preview": ["--check"], "dry": ["--dry-run"]}
     return run(

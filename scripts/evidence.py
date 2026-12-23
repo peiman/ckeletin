@@ -480,13 +480,14 @@ def assess(lang, root, spec, lifecycle):
         catalog_result = "The demo listed nested commands."
         if lifecycle.get("machine") == "verified" and lifecycle.get("catalog") == "partial":
             catalog_result += (" A caller used the catalog to bind a required invoice ID without help. "
-                               "The parser rejected its omission and the command rejected a nonnumeric ID.")
+                               "The parser rejected its omission and the command rejected a nonnumeric ID. "
+                               "The demo listed a newly added invoice inspect command exactly once after a successful call.")
         observations["CKSPEC-AGENT-006"] = finding(
             "partial", catalog_result + " Check flag combinations and the completeness and derivation of the remaining commands.",
             url=lifecycle["url"])
     elif lifecycle and lifecycle.get("catalog") == "failed":
         observations["CKSPEC-AGENT-006"] = finding(
-            "failed", "The generated catalog published an invalid exclusive group or positional count.", url=lifecycle["url"])
+            "failed", "The generated catalog failed a command path, exclusive group or positional count check. See the job for the specific violation.", url=lifecycle["url"])
     if lifecycle and lifecycle["status"] == "success" and lifecycle.get("injection_confirmed") is True:
         scope = {"go": "imports in _test.go files", "rust": "package names in Cargo.lock",
                  "py": "imports under tests/"}[lang]

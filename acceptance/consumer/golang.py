@@ -31,6 +31,12 @@ def customize(project):
     path.write_text('[defaults]\n"app.output_format" = "json"\n')
 
 
+def add_inspect(project):
+    """Add a read-only sibling to the generated invoice command."""
+    replace(project / "cmd/demo.go", "\tcustomer.AddCommand(",
+            '\tinvoice.AddCommand(idCommand("inspect", "Inspect a numeric ID"))\n\tcustomer.AddCommand(')
+
+
 def update(project, upstream, mode, *, ref="main", discard=False, commit=True):
     tasks = {"apply": "", "preview": ":check-compatibility", "dry": ":dry-run"}
     args = ["version=" + ref] if ref else []
