@@ -724,6 +724,17 @@ Verification also requires the lifecycle cases in the same workflow attempt.
 Run `task test:consumers -- -k update_contract` for all three languages or
 `python -m acceptance.updater go` for one (`python` and `rust` also work).
 The [UPD-002 check](updater.py) leaves `main` at the original version.
+First, a copy of the reference implementation and a generated project
+request the same explicit commit. A release tag makes the original Python
+baseline resolvable. The reference must identify itself and stay unchanged.
+A comment crediting the template in the consumer manifest must survive the
+update. The test checks protected files and index entries, the installed
+`0.9.0` marker and the exact revision in the result. A successful exit alone
+cannot pass. The reference is a control for the family harness. A missing
+optional revision leaves the exact installation unverified. A contradictory
+revision fails the check. This exercises the installed updater at the current pin.
+Recovery from an older, blocked updater is tested in the Rust repository.
+
 The upstream default branch is `stable`. Its tag `v8.7.6` selects framework
 `0.9.1`, while the tip carries `0.9.2`. Both versions are synthetic.
 
