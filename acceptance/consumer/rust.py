@@ -72,8 +72,8 @@ def customize(project):
     run(project, "cargo", "fmt", "-p", "cli", "-p", "domain", *extra)
 
 
-def add_inspect(project):
-    """Register a second read-only invoice command in the generated demo."""
+def extend_catalog(project):
+    """Add invoice inspect and an optional label on both validation paths."""
     src = project / "crates/commands/src"
     records = src / "records.rs"
     replace(records, "pub enum Invoice {", "pub enum Invoice {\n    Inspect { id: String },")
@@ -81,6 +81,12 @@ def add_inspect(project):
     arm = 'root::Commands::Invoice(records::Invoice::Validate { .. }) => "invoice validate",'
     replace(src / "lib.rs", arm,
             arm + '\n        root::Commands::Invoice(records::Invoice::Inspect { .. }) => "invoice inspect",')
+    variant = "Validate { id: String },"
+    source = records.read_text()
+    assert source.count(variant) == 2, "expected both validation commands"
+    records.write_text(source.replace(variant, "Validate { id: String, #[arg(long)] label: Option<String> },"))
+    for parent in ("Customer", "Invoice"):
+        replace(records, parent + "::Validate { id }", parent + "::Validate { id, .. }")
 
 
 def update(project, upstream, mode, *, ref="main", discard=False, commit=True):

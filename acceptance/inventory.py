@@ -70,6 +70,26 @@ def require_added_command(catalog):
         raise CatalogViolation("missing or ambiguous working command invoice inspect")
 
 
+def require_label(catalog, parent):
+    """A global, inherited or same-named sibling flag cannot satisfy this path."""
+    path = f"{parent} validate --label"
+    node = catalog
+    for name in (parent, "validate"):
+        matches = [child for child in node["commands"] if child["name"] == name]
+        if len(matches) != 1:
+            raise CatalogViolation(f"{path}: missing or ambiguous command")
+        node = matches[0]
+    flags = node.get("flags")
+    if not isinstance(flags, list) or not all(isinstance(flag, dict) for flag in flags):
+        raise CatalogViolation(f"{path}: invalid local flags")
+    matches = [flag for flag in flags if flag.get("long") == "label"]
+    if len(matches) != 1:
+        raise CatalogViolation(f"{path}: missing or ambiguous local flag")
+    for field, expected in (("required", False), ("takes_value", True)):
+        if matches[0].get(field) is not expected:
+            raise CatalogViolation(f"{path}: expected {field}={expected}")
+
+
 def plan(language, catalog, upstream, project):
     """Each executable path needs an explicit safe invocation."""
     paths = list(_paths(catalog))

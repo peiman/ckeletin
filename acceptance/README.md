@@ -181,8 +181,16 @@ after the command works and customer records stay unchanged. A setup
 failure leaves discovery inconclusive. The runner never executes an
 unknown command just because the catalog lists it.
 
-AGENT-006 remains partial. This example leaves other paths, flags and
-constraints to compare with the actual parsers.
+The same rebuild adds `--label` to both `customer validate` and
+`invoice validate`. On each path the runner checks that validation
+succeeds with and without `--label trial` and rejects a bare `--label`.
+The corresponding command must list the flag once with `long: label`,
+`required: false` and `takes_value: true`. A global flag or the other
+command's flag cannot stand in for a missing local flag. The diagnostic
+names the path and the mismatched field.
+
+AGENT-006 remains partial. Other command surfaces, aliases and combinations
+still need independent checks.
 
 **AGENT-006 experiment · Does one argument mean one value?**
 

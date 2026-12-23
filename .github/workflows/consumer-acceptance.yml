@@ -359,10 +359,10 @@ jobs:
           grep -Fx agent006=partial "$GITHUB_OUTPUT"
       - name: Record AGENT-006 partial evidence
         if: steps.machine.outputs.agent006 == 'partial'
-        run: echo "The catalog supplied the required invoice argument and the CLI rejected its omission. The catalog also listed the added invoice inspect command once."
+        run: echo "The catalog supplied the required invoice argument and the CLI rejected its omission. The catalog listed invoice inspect once and described --label on both validation commands."
       - name: Record AGENT-006 violation
         if: failure() && steps.machine.outputs.agent006 == 'failed'
-        run: echo "A command path, exclusive group or positional count failed validation. See the diagnostic above."
+        run: echo "A command path, local flag, exclusive group or positional count failed validation. See the diagnostic above."
       - name: Record AGENT-005 partial evidence
         if: steps.machine.outputs.agent005 == 'partial'
         run: echo "The generated CLI recovered from an omitted ID and saved one customer through the shell."

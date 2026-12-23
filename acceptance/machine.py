@@ -13,7 +13,7 @@ import pytest
 from .consumer import golang, python_cli, rust
 from .consumer.project import environment, replace
 from .envelope import Envelopes, EnvelopeViolation
-from .inventory import CatalogViolation, expected_exit, invoice_call, plan, require_added_command
+from .inventory import CatalogViolation, expected_exit, invoice_call, plan, require_added_command, require_label
 from .lifecycle import initialize
 
 ADAPTERS = {"go": golang, "python": python_cli, "rust": rust}
@@ -184,6 +184,24 @@ def check_added_command(records, invoke):
     if records.read_bytes() != before:
         raise AssertionError("catalog discovery changed customer records")
     require_added_command(catalog["data"])
+    return catalog["data"]
+
+
+def check_local_flags(catalog, records, invoke):
+    """Prove the fixture accepts an optional value flag before judging its metadata."""
+    before = records.read_bytes()
+    for parent in ("customer", "invoice"):
+        command = f"{parent} validate"
+        args = ["--output", "json", parent, "validate", "123"]
+        for extra in ([], ["--label", "trial"]):
+            data = check_json(invoke(args + extra), command)["data"]
+            if not isinstance(data, dict) or data.get("valid") is not True:
+                raise AssertionError(f"{command}: validation did not succeed")
+        if invoke(args + ["--label"]).returncode not in (1, 2):
+            raise AssertionError(f"{command}: expected usage error for --label without a value")
+        if records.read_bytes() != before:
+            raise AssertionError(f"{command}: flag probe changed customer records")
+        require_label(catalog, parent)
 
 
 def exercise(work, language):
@@ -263,10 +281,11 @@ def exercise(work, language):
 
     # The original inventory cannot detect the loss of a later addition.
     # Keep this separate from its fixed, safe matrix of output scenarios.
-    adapter.add_inspect(project)
+    adapter.extend_catalog(project)
     program = adapter.build(project)
-    check_added_command(records, invoke)
-    print("AGENT-006", language, "new invoice inspect command callable and listed once", flush=True)
+    catalog = check_added_command(records, invoke)
+    check_local_flags(catalog, records, invoke)
+    print("AGENT-006", language, "invoice inspect listed once and both validate --label flags checked", flush=True)
     _record("agent005=partial")
     _record("agent006=partial")
     return scope
