@@ -72,3 +72,32 @@ def test_rust_scope_needs_specific_exclusions(tmp_path):
     readme.write_text("### Coverage\nWe count statements.\n### Tools\nTests, examples, build scripts, benches, conformance generator.")
     with pytest.raises(ValueError, match="coverage scope"):
         coverage.rust_scope(tmp_path)
+
+
+def test_rust_coverage_example_does_not_require_the_application():
+    import tomllib
+
+    manifest = """[package]
+name = "cli"
+[[bin]]
+name = "demo"
+[dependencies]
+commands = { path = "../commands" }
+[dev-dependencies]
+commands = { path = "../commands", features = ["test-support"] }
+proc-macro2 = { version = "1", features = ["span-locations"] }
+syn = { version = "2", features = ["full", "visit"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[example]]
+name = "statement_coverage"
+test = true
+"""
+    fixture = tomllib.loads(coverage.rust_cli_manifest(manifest))
+    source = tomllib.loads(manifest)
+    assert set(fixture["dev-dependencies"]) == {"syn", "serde", "serde_json", "proc-macro2"}
+    for key, value in fixture["dev-dependencies"].items():
+        assert value == source["dev-dependencies"][key]
+    assert fixture["example"] == source["example"]
+    assert "dependencies" not in fixture

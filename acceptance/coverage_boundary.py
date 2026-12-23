@@ -54,6 +54,17 @@ def rust_scope(source):
         raise ValueError("Reassess the documented Rust coverage scope")
 
 
+def rust_cli_manifest(manifest):
+    """Keep the coverage example and its dependencies, including span locations."""
+    package, _ = manifest.split("[[bin]]", 1)
+    dev = manifest.split("[dev-dependencies]\n", 1)[1]
+    dependencies, examples = dev.split("[[example]]", 1)
+    # The fixture has no application crates or CLI integration tests.
+    needed = {"serde", "serde_json", "syn", "proc-macro2"}
+    lines = [line for line in dependencies.splitlines() if line.partition("=")[0].strip() in needed]
+    return package + "[dev-dependencies]\n" + "\n".join(lines) + "\n\n[[example]]" + examples
+
+
 def rust_project(source, project):
     rust_scope(source)
     # Preserve the validation recipes, toolchain and coverage code. Keep the
@@ -86,8 +97,7 @@ def rust_project(source, project):
     cli = project / "crates/cli"
     (cli / "src").mkdir(parents=True)
     manifest = (source / "crates/cli/Cargo.toml").read_text()
-    (cli / "Cargo.toml").write_text(manifest.split("[[bin]]")[0] + "[dev-dependencies]\n"
-                                   + manifest.split("[dev-dependencies]\n")[1])
+    (cli / "Cargo.toml").write_text(rust_cli_manifest(manifest))
     shutil.copytree(source / "crates/cli/examples", cli / "examples")
 
     def write(n):
