@@ -139,7 +139,7 @@ def test_catalog_defects_need_a_distinct_completed_violation(tmp_path, other):
     row = assess("python", tmp_path, spec, result)["requirements"][rule]
     assert row["status"] == ("failed" if other == "skipped" else "unverified")
     if row["status"] == "failed":
-        assert "exclusive group" in row["reason"] and "positional count" in row["reason"]
+        assert all(term in row["reason"] for term in ("local flag", "exclusive group", "positional count"))
         assert row["url"] == result["url"]
         assert result["machine"] == result["envelope"] == "unverified"
 

@@ -108,10 +108,19 @@ def customize(project):
     )
 
 
-def add_inspect(project):
-    """Both invoice children use the fixture's read-only ID validation."""
+def extend_catalog(project):
+    """Add invoice inspect and an optional label on both validation paths."""
     replace(project / "app/commands/surface.py", 'children=("validate",)',
             'children=("validate", "inspect")')
+    commands = project / "app/commands"
+    replace(commands / "surface.py", "return Command(name, name, self.run, positionals=args)",
+            'flags = (Flag("--label", False, True),) if name == "validate" else ()\n'
+            '        return Command(name, name, self.run, flags=flags, positionals=args)')
+    replace(commands / "dispatch.py", "add_positionals(child, command.child(name))",
+            "definition = command.child(name)\n"
+            "                add_positionals(child, definition)\n"
+            "                for flag in definition.flags:\n"
+            "                    child.add_argument(flag.long, required=flag.required)")
 
 
 def update(project, upstream, mode, *, ref="main", discard=False):

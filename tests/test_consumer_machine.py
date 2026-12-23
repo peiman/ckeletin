@@ -189,3 +189,72 @@ def test_unconfirmed_extension_is_inconclusive(tmp_path, monkeypatch, capsys):
     assert machine.main("go") == 1
     assert "inconclusive" in capsys.readouterr().err
     assert not output.exists()
+
+
+def label_fixture():
+    tree = catalog()
+    for parent in tree["commands"][:2]:
+        child = next(c for c in parent["commands"] if c["name"] == "validate")
+        child["flags"] = [{"long": "label", "required": False, "takes_value": True}]
+    return tree
+
+
+def validate_call(args):
+    assert args[:2] == ["--output", "json"]
+    assert args[2] in ("customer", "invoice")
+    assert args[3:5] == ["validate", "123"]
+    if args[5:] == ["--label"]:
+        return CompletedProcess([], 2, "", "missing value")
+    assert args[5:] in ([], ["--label", "trial"])
+    body = dict(command=args[2] + " validate", status="success", data={"valid": True}, error=None)
+    return CompletedProcess([], 0, json.dumps(body), "")
+
+
+@pytest.mark.parametrize("parent", ["customer", "invoice"])
+@pytest.mark.parametrize("change", ["missing", "duplicate", "long", "required", "takes_value", "absent", "nonboolean"])
+def test_local_flag_mismatch_is_attributed_to_the_exact_path(tmp_path, monkeypatch, capsys, parent, change):
+    tree = label_fixture()
+    group = next(c for c in tree["commands"] if c["name"] == parent)
+    flags = next(c for c in group["commands"] if c["name"] == "validate")["flags"]
+    original = flags[0].copy()
+    tree["global_flags"] = group["flags"] = [original]
+    if change == "missing":
+        flags.clear()
+    elif change == "duplicate":
+        flags.append(original)
+    elif change == "absent":
+        del flags[0]["required"]
+    elif change == "nonboolean":
+        flags[0]["takes_value"] = 1
+    else:
+        flags[0][change] = {"long": "other", "required": True, "takes_value": False}[change]
+    records = tmp_path / "customers.txt"
+    records.write_text("123\n")
+    output = tmp_path / "markers"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setattr(machine, "exercise", lambda *_: machine.check_local_flags(tree, records, validate_call))
+    assert machine.main("rust") == 1
+    message = capsys.readouterr().err
+    assert f"{parent} validate --label" in message
+    if change in ("required", "takes_value"):
+        assert change in message
+    assert output.read_text().splitlines() == ["agent006=failed"]
+    flags[:] = [original]
+    machine.check_local_flags(tree, records, validate_call)
+
+
+def test_unconfirmed_flag_cannot_prove_a_catalog_violation(tmp_path, monkeypatch, capsys):
+    tree = label_fixture()
+    tree["commands"][1]["commands"][0]["flags"].clear()
+    records = tmp_path / "customers.txt"
+    records.write_text("123\n")
+    output = tmp_path / "markers"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+
+    def accepts_missing_value(args):
+        return validate_call(args[:-1] if args[-1] == "--label" else args)
+
+    monkeypatch.setattr(machine, "exercise", lambda *_: machine.check_local_flags(tree, records, accepts_missing_value))
+    assert machine.main("go") == 1
+    assert "inconclusive" in capsys.readouterr().err
+    assert not output.exists()

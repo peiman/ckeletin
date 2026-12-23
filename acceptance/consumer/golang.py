@@ -31,10 +31,15 @@ def customize(project):
     path.write_text('[defaults]\n"app.output_format" = "json"\n')
 
 
-def add_inspect(project):
-    """Add a read-only sibling to the generated invoice command."""
+def extend_catalog(project):
+    """Add invoice inspect and an optional label on both validation paths."""
     replace(project / "cmd/demo.go", "\tcustomer.AddCommand(",
             '\tinvoice.AddCommand(idCommand("inspect", "Inspect a numeric ID"))\n\tcustomer.AddCommand(')
+    source = project / "cmd/demo.go"
+    replace(source, 'parent.AddCommand(idCommand("validate", "Check a numeric ID"))',
+            'validate := idCommand("validate", "Check a numeric ID")\n'
+            '\t\tvalidate.Flags().String("label", "", "Optional label")\n'
+            '\t\tparent.AddCommand(validate)')
 
 
 def update(project, upstream, mode, *, ref="main", discard=False, commit=True):
