@@ -3,17 +3,19 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 
 import pytest
 
+from . import update_status
 from .consumer import python_cli
 from .consumer.project import (
-    assert_preserved, check_result, commit, git, install_candidate, replace, snapshot, update_result,
+    assert_preserved, check_result, commit, git, install_candidate, replace, run, snapshot, update_result,
 )
 from .lifecycle import initialize
-from .machine import ADAPTERS
+from .machine import ADAPTERS, check_json
 
 
 class Violation(AssertionError):
@@ -27,17 +29,27 @@ def preserve(project, before, exclude=(), same_head=True):
         raise Violation(str(error)) from error
 
 
-def report(result, adapter, before, after, discarded):
+def report(result, adapter, before, after, discarded, revision=None):
+    try:
+        data = json.loads(result.stdout)["data"] if adapter is python_cli else update_result(result)
+    except (ValueError, KeyError, TypeError, AssertionError) as error:
+        raise AssertionError("Could not read the installation receipt") from error
+    if not isinstance(data, dict):
+        raise AssertionError("Expected an installation receipt object")
     if adapter is python_cli:
-        data = json.loads(result.stdout)["data"]
-        if data["kept"] is not True or data["stopped"] is not False:
+        if data.get("stopped") is not False:
             raise AssertionError("Expected Python to keep the update")
-        versions = data["before"], data["after"]
+        versions = data.get("before"), data.get("after")
     else:
-        data = update_result(result)
-        versions = data["from"], data["to"]
-    if versions != (before, after) or data["discarded"] is not discarded:
+        versions = data.get("from"), data.get("to")
+    if versions != (before, after) or data.get("discarded") is not discarded or data.get("kept") is not True:
         raise Violation(f"Expected {before} -> {after}, discarded={discarded}. Got {data}")
+    if revision is not None:
+        # Missing optional evidence blocks verification. A false claim contradicts it.
+        try:
+            update_status.require_revision(data, "target_revision", revision)
+        except update_status.Violation as error:
+            raise Violation(str(error)) from error
 
 
 def challenge_consumer(language, project, upstream):
@@ -113,6 +125,39 @@ def challenge_gate(language, project, upstream):
     print("UPD-002", language, "consumer gate rejected candidate and passed after policy change", flush=True)
 
 
+def check_reference(language, project, upstream, reference, revision):
+    """Use a real implementation checkout and a resolvable, different target."""
+    adapter = ADAPTERS[language]
+    before = snapshot(reference)
+    if adapter is python_cli:
+        # Use the demo's interpreter, but run the reference application.
+        result = run(reference, *adapter.build(project), "--output", "json", "update",
+                     "--upstream", upstream, "--ref", revision, check=False)
+    else:
+        result = adapter.update(reference, upstream, "apply", ref=revision)
+    assert_preserved(reference, before)
+    # A missing baseline or a failed build is not evidence of self-protection.
+    if adapter is python_cli:
+        error = check_json(result, "update", 1)["error"]
+        if error["code"] != "update_stopped" or "reference" not in error["message"]:
+            raise AssertionError(result.stdout)
+    elif "upstream repo" not in result.stdout or result.returncode < 0:
+        raise AssertionError((result.stdout, result.stderr))
+    print("UPD-002", language, "reference unchanged", flush=True)
+
+
+def credit_template(language, project):
+    manifest, comment = {
+        "go": ("go.mod", "// github.com/peiman/ckeletin-go"),
+        "rust": ("Cargo.toml", "# peiman/ckeletin-rust"),
+        "python": ("ckeletin-project.toml", "# peiman/ckeletin-py"),
+    }[language]
+    with (project / manifest).open("a") as out:
+        print("\n" + comment, file=out)
+    commit(project, "Credit the template in a comment")
+    return project / manifest, comment
+
+
 def exercise(language, work):
     adapter = ADAPTERS[language]
     project, upstream = initialize(work, "py" if language == "python" else language, adapter, "next")
@@ -121,7 +166,15 @@ def exercise(language, work):
     local = tree / "local-note.txt"
     tag = "v8.7.6"
     # Keep main at the installed revision. Neither pin names a framework version.
+    reference = work / "reference"
+    shutil.copytree(upstream, reference)
+    if adapter is python_cli:
+        # Without its release tag even an unguarded reference would stop.
+        git(upstream, "tag", "v" + version.read_text().strip())
+    else:
+        git(reference, "remote", "add", "ckeletin-upstream", str(upstream))
     git(upstream, "switch", "-c", "stable")
+    selected = install_candidate(upstream, adapter, "0.9.0")
     install_candidate(upstream, adapter, "0.9.1")
     git(upstream, "tag", tag)
     (upstream / adapter.framework / "stable-only.txt").write_text("stable\n")
@@ -152,7 +205,7 @@ def exercise(language, work):
             raise Violation(f"{mode} did not identify the local difference")
         print("UPD-002", language, mode, local.read_text().strip(), "discard", discard, flush=True)
 
-    def apply(target, ref=None, discard=False):
+    def apply(target, ref=None, discard=False, revision=None):
         before = version.read_text().strip()
         protected = snapshot(project, adapter.managed)
         result = adapter.update(project, upstream, "apply", ref=ref, discard=discard)
@@ -160,12 +213,19 @@ def exercise(language, work):
         preserve(project, protected, adapter.managed, same_head=adapter is python_cli)
         if version.read_text().strip() != target or local.exists():
             raise Violation(f"Expected a complete replacement with {target}")
-        report(result, adapter, before, target, discard)
+        report(result, adapter, before, target, discard, revision)
         if (tree / "lifecycle.txt").read_text().strip() != target:
             raise Violation("Installed framework contents disagree with VERSION")
         if adapter is python_cli:
             commit(project, "Accept the fixture update")
         print("UPD-002", language, ref or "default", before, target, "discard", discard, flush=True)
+
+    check_reference(language, project, upstream, reference, selected)
+    manifest, comment = credit_template(language, project)
+    apply("0.9.0", ref=selected, revision=selected)
+    if comment not in manifest.read_text():
+        raise Violation(f"Template credit removed from {manifest.name}")
+    print("UPD-002", language, "installed", selected, "with template credit", flush=True)
 
     local.write_text("uncommitted\n")
     observe("dry", reason="uncommitted" if adapter is python_cli else None)

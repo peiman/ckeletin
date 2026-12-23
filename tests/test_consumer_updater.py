@@ -5,17 +5,21 @@ from subprocess import CompletedProcess
 
 import pytest
 
-from acceptance import updater
+from acceptance import updater, update_status
 from acceptance.consumer import golang, python_cli, rust
 from scripts import family_health as health
 
 
-def result(adapter, before, after, discarded):
+def result(adapter, before, after, discarded, revision=...):
+    data = {"discarded": discarded, "kept": True}
+    if revision is not ...:
+        data["target_revision"] = revision
     if adapter is python_cli:
-        data = dict(before=before, after=after, discarded=discarded, kept=True, stopped=False)
+        data.update(before=before, after=after, stopped=False)
         text = json.dumps({"data": data})
     else:
-        text = "CKELETIN_UPDATE_RESULT=" + json.dumps({"from": before, "to": after, "discarded": discarded})
+        data.update({"from": before, "to": after})
+        text = "CKELETIN_UPDATE_RESULT=" + json.dumps(data)
     return CompletedProcess([], 0, text, "")
 
 
@@ -31,6 +35,34 @@ def test_report_uses_actual_versions_and_discard(adapter):
         verify("1.0.0", "v8.7.6", True)
     with pytest.raises(updater.Violation):
         verify("1.0.0", "1.0.1", False)
+
+
+@pytest.mark.parametrize("adapter", [golang, python_cli, rust])
+@pytest.mark.parametrize("actual", [..., None, "", 42, "b" * 40, "a" * 40])
+def test_correct_versions_still_require_the_selected_commit(adapter, actual):
+    expected = "a" * 40
+    receipt = result(adapter, "1.0.0", "1.0.1", False, actual)
+
+    def verify():
+        updater.report(receipt, adapter, "1.0.0", "1.0.1", False, expected)
+
+    if actual is ...:
+        with pytest.raises(update_status.MissingRevision):
+            verify()
+    elif actual == expected:
+        verify()
+    else:
+        with pytest.raises(updater.Violation, match=expected):
+            verify()
+
+
+@pytest.mark.parametrize("adapter", [golang, python_cli, rust])
+@pytest.mark.parametrize("raw", ["{", "null", "[]", ""])
+def test_unreadable_receipt_cannot_verify_or_prove_an_incorrect_install(adapter, raw):
+    text = raw if adapter is python_cli else "CKELETIN_UPDATE_RESULT=" + raw
+    with pytest.raises(AssertionError, match="receipt") as error:
+        updater.report(CompletedProcess([], 0, text, ""), adapter, "1.0", "1.1", False, "a" * 40)
+    assert not isinstance(error.value, updater.Violation)
 
 
 @pytest.mark.parametrize("error", [AssertionError("build failed"), updater.Violation("wrong version")])
