@@ -13,7 +13,7 @@ import pytest
 from .consumer import golang, python_cli, rust
 from .consumer.project import environment, replace
 from .envelope import Envelopes, EnvelopeViolation
-from .inventory import CatalogViolation, expected_exit, invoice_call, plan
+from .inventory import CatalogViolation, expected_exit, invoice_call, plan, require_added_command
 from .lifecycle import initialize
 
 ADAPTERS = {"go": golang, "python": python_cli, "rust": rust}
@@ -174,6 +174,18 @@ def validate_from_catalog(catalog, records, invoke):
         raise AssertionError("AGENT-006: rejected validation changed customer records")
 
 
+def check_added_command(records, invoke):
+    """Only call the read-only command we added, never arbitrary discovered paths."""
+    before = records.read_bytes()
+    result = check_json(invoke(["--output", "json", "invoice", "inspect", "123"]), "invoice inspect")
+    if not isinstance(result["data"], dict) or result["data"].get("valid") is not True:
+        raise AssertionError("invoice inspect did not validate the fixture ID")
+    catalog = check_json(invoke(["--output", "json", "catalog"]), "catalog")
+    if records.read_bytes() != before:
+        raise AssertionError("catalog discovery changed customer records")
+    require_added_command(catalog["data"])
+
+
 def exercise(work, language):
     adapter = ADAPTERS[language]
     # Do not let the lifecycle smoke tests consume a real routing or exit
@@ -248,6 +260,13 @@ def exercise(work, language):
     paths = {case.command for case in cases}
     print("OUT-002", language, len(paths), "JSON command paths passed", flush=True)
     scope = envelopes.finish(language, paths)
+
+    # The original inventory cannot detect the loss of a later addition.
+    # Keep this separate from its fixed, safe matrix of output scenarios.
+    adapter.add_inspect(project)
+    program = adapter.build(project)
+    check_added_command(records, invoke)
+    print("AGENT-006", language, "new invoice inspect command callable and listed once", flush=True)
     _record("agent005=partial")
     _record("agent006=partial")
     return scope

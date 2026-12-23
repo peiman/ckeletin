@@ -5,7 +5,7 @@ from .streams import Case, record_cases
 
 
 class CatalogViolation(AssertionError):
-    """The catalog published an invalid flag relationship or positional count."""
+    """Confirmed catalog omission, ambiguity, invalid flag relationship or positional count."""
 
 
 def check_group(command, path):
@@ -61,6 +61,13 @@ def _paths(node, prefix=""):
         path = f"{prefix} {name}".strip()
         yield path, not child.get("commands")
         yield from _paths(child, path)
+
+
+def require_added_command(catalog):
+    """Check a proven path independently of the original invocation plan."""
+    paths = [name for name, _ in _paths(catalog)]
+    if paths.count("invoice") != 1 or paths.count("invoice inspect") != 1:
+        raise CatalogViolation("missing or ambiguous working command invoice inspect")
 
 
 def plan(language, catalog, upstream, project):

@@ -173,8 +173,16 @@ The demos require this example to keep working. The published spec still
 allows an absent `positional_args` field. Treat absence as unknown. The
 older Go and Python demo catalogs listed the command without enough
 information to bind the ID. See [FB-038](../feedback/register.json).
-One successful call leaves AGENT-006 partial. Independently compare
-other commands, flags and constraints with their actual parsers.
+A fixed list of safe calls can miss an omitted command. After those
+calls, the runner adds a read-only `invoice inspect` command, rebuilds
+the demo and invokes it directly with ID `123`. The catalog must list
+that exact path once. A missing or ambiguous path fails AGENT-006 only
+after the command works and customer records stay unchanged. A setup
+failure leaves discovery inconclusive. The runner never executes an
+unknown command just because the catalog lists it.
+
+AGENT-006 remains partial. This example leaves other paths, flags and
+constraints to compare with the actual parsers.
 
 **AGENT-006 experiment · Does one argument mean one value?**
 

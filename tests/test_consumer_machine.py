@@ -139,3 +139,53 @@ def test_different_validation_failures_may_have_different_codes_for_the_same_exi
         body = {"status": "error", "command": cmd, "data": None, "error": {"message": "failed", "code": name}}
         proc = CompletedProcess([], 1, json.dumps(body), "")
         machine.check_json(proc, cmd, 1, envelopes=seen, scenario=("--file", name))
+
+
+def test_new_command_discovery_is_independent_of_the_execution_plan(tmp_path, monkeypatch, capsys):
+    """The original demo inventory still matches when the new child is missing."""
+    tree = catalog()
+    assert machine.plan("rust", tree, tmp_path, tmp_path)
+    records = tmp_path / "customers.txt"
+    records.write_text("123\n")
+    calls = []
+
+    def invoke(args):
+        calls.append(args)
+        assert args[:2] == ["--output", "json"]
+        if args[2:] == ["invoice", "inspect", "123"]:
+            command, data = "invoice inspect", {"valid": True}
+        else:
+            assert args[2:] == ["catalog"]
+            command, data = "catalog", tree
+        return CompletedProcess([], 0, json.dumps(dict(command=command, status="success", data=data, error=None)), "")
+
+    output = tmp_path / "markers"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setattr(machine, "exercise", lambda *_: machine.check_added_command(records, invoke))
+    assert machine.main("rust") == 1
+    assert "invoice inspect" in capsys.readouterr().err
+    assert output.read_text().splitlines() == ["agent006=failed"]
+
+    # A same-named sibling cannot satisfy the path. No catalog entry authorizes a call.
+    tree["commands"][0]["commands"].append(node("inspect"))
+    tree["commands"].append(node("publish"))
+    with pytest.raises(machine.CatalogViolation, match="invoice inspect"):
+        machine.check_added_command(records, invoke)
+    tree["commands"][1]["commands"].append(node("inspect"))
+    machine.check_added_command(records, invoke)
+    tree["commands"][1]["commands"].append(node("inspect"))
+    with pytest.raises(machine.CatalogViolation, match="invoice inspect"):
+        machine.check_added_command(records, invoke)
+    assert len(calls) == 8
+
+
+def test_unconfirmed_extension_is_inconclusive(tmp_path, monkeypatch, capsys):
+    records = tmp_path / "customers.txt"
+    records.write_text("123\n")
+    output = tmp_path / "markers"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setattr(machine, "exercise", lambda *_: machine.check_added_command(
+        records, lambda _: result("error", 2, "invoice inspect")))
+    assert machine.main("go") == 1
+    assert "inconclusive" in capsys.readouterr().err
+    assert not output.exists()

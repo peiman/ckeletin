@@ -72,6 +72,17 @@ def customize(project):
     run(project, "cargo", "fmt", "-p", "cli", "-p", "domain", *extra)
 
 
+def add_inspect(project):
+    """Register a second read-only invoice command in the generated demo."""
+    src = project / "crates/commands/src"
+    records = src / "records.rs"
+    replace(records, "pub enum Invoice {", "pub enum Invoice {\n    Inspect { id: String },")
+    replace(records, "Invoice::Validate { id }", "Invoice::Validate { id } | Invoice::Inspect { id }")
+    arm = 'root::Commands::Invoice(records::Invoice::Validate { .. }) => "invoice validate",'
+    replace(src / "lib.rs", arm,
+            arm + '\n        root::Commands::Invoice(records::Invoice::Inspect { .. }) => "invoice inspect",')
+
+
 def update(project, upstream, mode, *, ref="main", discard=False, commit=True):
     tasks = {"apply": "", "preview": "-check-compatibility", "dry": "-dry-run"}
     args = [ref] if ref else []
