@@ -753,12 +753,12 @@ failure unrelated to either defect gives no credit.
 
 A passing application build can miss an update failure. For example, a
 generator may import a project package that the application never uses.
-The Go lifecycle distinguishes a refusal before replacement from a failed
-candidate left for inspection. An early refusal must identify the pinned
-target and the planted defect, with no change to the files, staging area
-or revision. A late failure must retain the actual failed candidate and
-refuse a retry until recovery. See FB-041 for the open question about how
-much preparation a compatibility verdict should cover.
+After the released Go updater installs the candidate, the lifecycle test
+requires the new updater to reject the planted build error before replacement.
+It must identify the target revision and the defect, leaving the files,
+staging area and revision unchanged. A separate interruption test checks
+recovery after replacement has started. See FB-041 for the open question
+about how much preparation a compatibility verdict should cover.
 
 A separate control uses a candidate that builds. A project rule reads a
 file found only in that candidate and refuses it using a diagnostic found

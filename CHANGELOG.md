@@ -9,7 +9,7 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
-- The Go upgrade trial verifies the requested revision and unchanged project on early refusal. It still tests recovery when an older updater leaves a failed candidate staged. [FB-041](feedback/register.json) records the remaining question about preview scope.
+- The Go upgrade trial now requires the candidate updater to reject a planted build error before replacement and identify the requested revision. It tests recovery separately by interrupting an update. [FB-041](feedback/register.json) records the remaining question about preview scope.
 
 - Spec 0.20.0 keeps [CL-001](spec/06-changelog.yaml) mandatory. A readable, nonempty root changelog now earns partial credit until a reviewer establishes which history governs corrections. A conflicting decision fails. [Authority and wording](acceptance/README.md#changelog-review) have separate evidence. See [FB-040](feedback/register.json).
 
