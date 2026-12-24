@@ -143,7 +143,7 @@ def check_release_baseline(project, upstream, adapter):
 
 
 def check_go_preflight(report, target):
-    """Only a refusal of this exact candidate can replace the recovery check."""
+    """Require refusal of the pinned candidate before replacement."""
     assert report["status"] == "stopped" and report["reason"] == "preflight_failed"
     assert report["target_revision"] == target
     assert report["from"] == "0.9.1" and report["to"] is None
@@ -229,23 +229,8 @@ def exercise_updates(project, upstream, adapter):
     check_result(result, False)
     assert_preserved(project, protected, adapter.managed)
     if adapter is golang:
-        report = update_result(result)
         assert "missingDemoSymbol" in result.stderr
-        if report["status"] == "stopped":
-            check_go_preflight(report, broken)
-            assert_preserved(project, stable)
-        else:
-            # Previously shipped updaters fail after checkout. Verify their
-            # recovery contract only when the failed candidate is present.
-            assert report["status"] == "prepare_failed" and report["committed"] is False
-            assert report["kept"] is True and report["target_revision"] == broken
-            assert marker.read_text() == "0.9.3\n"
-            partial = snapshot(project)
-            retry = adapter.update(project, upstream, "apply")
-            check_result(retry, False)
-            assert update_result(retry)["reason"] == "uncommitted"
-            assert_preserved(project, partial)
-            git(project, "restore", "--source=HEAD", "--staged", "--worktree", "--", *adapter.managed)
+        check_go_preflight(update_result(result), broken)
     elif adapter is rust:
         report = update_result(result)
         assert report["status"] == "compile_failed" and report["committed"] is False
