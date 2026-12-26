@@ -151,6 +151,26 @@ def check_go_preflight(report, target):
     assert report["discarded"] is False
 
 
+def check_candidate_refusal(adapter, result, target):
+    """Match the installation failure to the candidate tested in preview."""
+    assert result.returncode > 0, "expected a normal refusal, not success or a signal"
+    if adapter is golang:
+        assert "missingDemoSymbol" in result.stderr
+        check_go_preflight(update_result(result), target)
+    elif adapter is rust:
+        report = update_result(result)
+        assert report["status"] == "compile_failed" and report["committed"] is False
+        assert report["target_revision"] == target
+        assert report["rolled_back"] is True and report["kept"] is False
+        assert "deliberately broken lifecycle fixture" in result.stdout
+    else:
+        error = json.loads(result.stdout)["error"]
+        assert error["code"] == "update_stopped"
+        assert error["details"]["target_revision"] == target
+        assert error["details"]["kept"] is False
+        assert "lifecycle.py" in error["message"]
+
+
 def exercise_updates(project, upstream, adapter):
     check_release_baseline(project, upstream, adapter)
     # The worktree intentionally disagrees with the staged copy of the same file.
@@ -216,8 +236,8 @@ def exercise_updates(project, upstream, adapter):
     stable = snapshot(project)
     protected = snapshot(project, adapter.managed)
     broken = install_candidate(upstream, adapter, "0.9.3", broken=True)
-    preview = adapter.update(project, upstream, "preview")
-    check_result(preview, False)
+    preview = adapter.update(project, upstream, "preview", ref=broken)
+    assert preview.returncode > 0, "expected the preview to refuse the candidate"
     signature = {
         golang: "missingDemoSymbol",
         rust: "deliberately broken lifecycle fixture",
@@ -225,21 +245,9 @@ def exercise_updates(project, upstream, adapter):
     }[adapter]
     assert signature in preview.stdout + preview.stderr, "preview failed for the wrong reason"
     assert_preserved(project, stable)
-    result = adapter.update(project, upstream, "apply")
-    check_result(result, False)
+    result = adapter.update(project, upstream, "apply", ref=broken)
+    check_candidate_refusal(adapter, result, broken)
     assert_preserved(project, protected, adapter.managed)
-    if adapter is golang:
-        assert "missingDemoSymbol" in result.stderr
-        check_go_preflight(update_result(result), broken)
-    elif adapter is rust:
-        report = update_result(result)
-        assert report["status"] == "compile_failed" and report["committed"] is False
-        assert report["rolled_back"] is True
-        assert "deliberately broken lifecycle fixture" in result.stdout
-    else:
-        error = json.loads(result.stdout)["error"]
-        assert error["code"] == "update_stopped"
-        assert "lifecycle.py" in error["message"]
     assert_preserved(project, stable)
     check_demo(project, adapter.build(project))
     print("broken candidate rejected, prior consumer verified", flush=True)
