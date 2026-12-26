@@ -774,6 +774,13 @@ The shared result covers the selected gate in preview. An unselected rule
 can still fail after installation. These fixtures leave the choice of
 commands, inputs and project layout to each implementation.
 
+A project can retain every file and index entry while the gate reads the
+wrong policy. The Rust `update_mechanism` tests distinguish a committed
+decision, a staged decision and a working draft. They also check that an
+exported `GIT_DIR` cannot redirect the preview into the original index.
+This is native evidence. The shared policy case reads a working file and
+does not establish which Git metadata a project gate can see.
+
 The check compares project files, index and HEAD before and after each
 preview or refusal. Verification also requires the lifecycle cases in
 the same workflow attempt, including the intervening edit described above.
