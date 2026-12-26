@@ -751,14 +751,11 @@ candidate must produce its own diagnostic. This distinguishes a preview
 that ignores local edits from one that ignores the candidate. A tool
 failure unrelated to either defect gives no credit.
 
-A passing application build can miss an update failure. For example, a
-generator may import a project package that the application never uses.
-After the released Go updater installs the candidate, the lifecycle test
-requires the new updater to reject the planted build error before replacement.
-It must identify the target revision and the defect, leaving the files,
-staging area and revision unchanged. A separate interruption test checks
-recovery after replacement has started. See FB-041 for the open question
-about how much preparation a compatibility verdict should cover.
+A passing CLI build can miss an installation failure. A Go generator can
+need a dependency the application never imports. A Rust project may check
+only the CLI while installation compiles the entire workspace. Python
+compiles even modules outside the catalog's import path. See FB-041 for
+the proposed boundary of a positive compatibility result.
 
 A separate control uses a candidate that builds. A project rule reads a
 file found only in that candidate and refuses it using a diagnostic found
@@ -1384,11 +1381,12 @@ only the affected framework from the previous commit (Go and Rust) or the
 saved `previous` directory (Python). It checks the original index, files, HEAD
 and running application again. This exercises one precise interruption point.
 
-Version `0.9.3` deliberately fails to compile. Rust must restore the previous framework and lockfile. Python
-must reject the candidate during its compatibility check. Go leaves the failed
-update for inspection. The test checks the failure report and restores only
-the managed paths in the disposable repository. Every adapter must then run the
-same customer checks again.
+Version `0.9.3` deliberately fails to compile. Preview and installation
+request the same commit and must fail with the planted diagnostic. A signal
+or an installation receipt for another revision gives no credit. Go must
+stop before replacement. Rust must roll back the framework and lockfile.
+Python must stop in its compatibility check. Each project must retain its
+files, index entries and HEAD and pass the same customer checks again.
 
 ## Released consumers
 
