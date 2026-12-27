@@ -754,8 +754,8 @@ failure unrelated to either defect gives no credit.
 A passing CLI build can miss an installation failure. A Go generator can
 need a dependency the application never imports. A Rust project may check
 only the CLI while installation compiles the entire workspace. Python
-compiles even modules outside the catalog's import path. See FB-041 for
-the proposed boundary of a positive compatibility result.
+compiles even modules outside the catalog's import path. See the [FB-041 discussion draft](../research/compatibility-verdict.md)
+for the proposed boundary of a positive compatibility result.
 
 A separate control uses a candidate that builds. A project rule reads a
 file found only in that candidate and refuses it using a diagnostic found
