@@ -376,6 +376,24 @@
       "status": "discussing",
       "decision": "discuss",
       "rationale": "Go #308 caught generator and dependency failures. Go #310 allowed a working CLI with no project registrations while retaining errors for malformed providers. In Rust 330820ae a CLI-only check missed a broken workspace binary. Rust #187 added workspace validation. Python 6ccef366 refused an unused module with a syntax error in both modes. All three respected a working-file veto. A second Rust trial at 904a5383 made the gate read the staged policy. With allow committed, deny staged and draft on disk, preview passed and installation refused. Reversing the policy reversed the error. An exported GIT_DIR also allowed preview to change the original index. See the Rust update_mechanism tests for the corrections. Python 6ccef366 copied a declared executable as data. Both preview and replacement let an optional veto disappear, and both rejected a working required helper. Go 0af6eb4e and Rust bab645f5 preserved the execute bit. Python #56 preserves ordinary POSIX file permissions. An older updater can still miss a veto while installing that fix. Compare the selected gate directly in the project as well as in the two candidate copies. The gate-order trial also exposed a limit. A project writer can suppress its own veto, while separate copies break intentional generated outputs. Compare what each check received and who changed it. Keep the distinction between an unavailable input and a rejected candidate. See research/compatibility-verdict.md for draft wording, counterexamples and the outstanding review of supported inputs."
+    },
+    {
+      "id": "FB-042",
+      "reporter": "family-first-use-review",
+      "spec_rule": "CKSPEC-OUT-004",
+      "summary": "Where should the audit go on first use? Run two generated apps from the same writable and read-only caller directories with no log override. On macOS, Python 2ebfac26 shared logs/app.log (0644). Go 5d478397 wrote separate files (0600) under logs/. Both failed in the read-only directory. Rust 0f64f64d used separate user directories and worked in both.",
+      "status": "discussing",
+      "decision": "discuss",
+      "rationale": "OUT-004 checks content, ordering and refusal. The shared Python test supplies an explicit file and cannot establish the default. Python #58 exercises two named apps and shields the default from another project's settings. Consider requiring private app-specific defaults independent of caller writability. Preserve explicit destinations and platform conventions. First repeat on a Go upgrade and check isolation on Windows. Do not prescribe a single platform path."
+    },
+    {
+      "id": "FB-043",
+      "reporter": "family-first-use-review",
+      "spec_rule": "CKSPEC-OUT-004",
+      "summary": "What should a caller do when a result has been delivered but its audit write fails? In Python 2ebfac26 return a short count or raise OSError on audit write or close after flushing stdout. Short writes reported success and exceptions escaped. Repeating a completed mutation could apply it twice.",
+      "status": "discussing",
+      "decision": "discuss",
+      "rationale": "Python #58 preserves one result, reports the late failure on stderr and returns nonzero. A second JSON envelope would break consumers. Existing parser and initialization requirements still apply. Exercise a persisted change and an independent caller across implementations before deciding whether the standard needs a distinct outcome. A stream flush alone cannot prove durable storage."
     }
   ]
 }
