@@ -7,7 +7,7 @@
 
 implementation: ckeletin-rust
 spec_version: 0.20.0
-report_date: '2026-12-23'
+report_date: '2026-12-27'
 scope: declarations
 spec_sha256: 551ed4480cbd63098eb59040a9a38bf01ad7043d6139e336d2ae86a8e8dd66c1
 requirements:
@@ -227,7 +227,8 @@ requirements:
       from outside; a violating commit is rejected pre-commit or fails CI.
   CKSPEC-ENF-002:
     status: declared
-    evidence: 6 compile-time, 5 pre-commit/CI, 3 honor-system. See enforcement audit table.
+    evidence: The audit lists each mechanism and level. Review whether stronger enforcement
+      is feasible.
     enforcement_level: honor-system
     violation_evidence: 'Analysis: the ladder (compile-time > linter > script > CI > honor)
       is realized across the repo and documented in CONFORMANCE.md''s enforcement audit table
@@ -236,20 +237,24 @@ requirements:
       ''Enforcement Audit Table''.'
   CKSPEC-ENF-003:
     status: declared
-    evidence: CONFORMANCE.md enforcement audit table documents all gaps.
-    enforcement_level: honor-system
-    violation_evidence: 'Analysis: CONFORMANCE.md''s audit table + the documented ENF-007
-      feedback signals enumerate every honor-system/partial gap and why. Whether a gap was
-      *omitted* cannot be machine-checked (you''d need to know the gap exists), so completeness
-      is review-verified. Artifact: CONFORMANCE.md.'
+    evidence: The gate requires gap text for partial and manual decisions. Review the explanation
+      and its scope.
+    enforcement_level: script
+    tests:
+    - cargo test --locked -p ckeletin-conform --bin conform audit::tests::distinguishes_enforcement_from_scope_and_checks_gaps
+    violation_tests:
+    - .ckeletin/conform/src/audit.rs::distinguishes_enforcement_from_scope_and_checks_gaps
   CKSPEC-ENF-004:
     status: declared
-    evidence: CONFORMANCE.md contains enforcement audit table.
-    enforcement_level: honor-system
-    violation_evidence: 'Analysis: CONFORMANCE.md maintains the living audit table (decision
-      -> mechanism -> level -> status -> gap), reconciled with conformance-mapping.toml. Table
-      completeness is a review judgment no check can make. Artifact: CONFORMANCE.md ''Enforcement
-      Audit Table'' section.'
+    evidence: The gate compares the audit with architecture titles and additional decisions
+      in the mapping. Actual enforcement and omitted decisions need review.
+    enforcement_level: script
+    tests:
+    - cargo test --locked -p ckeletin-conform --bin conform audit::tests::rejects_missing_or_substituted_decisions
+    - cargo test --locked -p ckeletin-conform --test audit_gate
+    violation_tests:
+    - .ckeletin/conform/src/audit.rs::rejects_missing_or_substituted_decisions
+    - .ckeletin/conform/tests/audit_gate.rs::rejects_an_incomplete_audit_before_replacing_the_report
   CKSPEC-ENF-005:
     status: declared
     evidence: 'The conformance generator (.ckeletin/conform/src/main.rs, run by `just conform`)
