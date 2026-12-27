@@ -1201,7 +1201,12 @@ including Go shell completion. Run `task test:consumers -- -k shadow_logging`
 or, on Unix, `python -m acceptance.shadow go`. Replace `go` with `rust` or
 `python` for the other CLIs. Search the Linux consumer job log for `OUT-004`.
 
-Each invocation gets a fresh audit destination. The check compares delivered
+Each invocation gets a fresh audit destination. The Go and Python demos
+set an explicit file outside the project. Rust uses an isolated config
+directory. This tests delivery and startup failure. Test the default
+location separately with overrides removed and a read-only caller directory.
+
+The check compares delivered
 text and JSON with timestamped, levelled records for the invoked command.
 It matches diagnostics to failure records and tests exit 42. A pipe with
 no reader forces a write to fail. The log must never claim that write
