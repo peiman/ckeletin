@@ -1317,6 +1317,8 @@ fields only after the actual review.
 
 Use `shasum -a 256 CHANGELOG.md` to identify the reviewed bytes. After any
 change, get fresh review. The checker validates the record and digest.
+If the file is missing, blank or unreadable as UTF-8, CL-006 stays
+unverified even when the digest matches. CL-001 reports the file problem.
 It cannot authenticate the reviewer or judge whether the review was thorough.
 
 ## Running the tests

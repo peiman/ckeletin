@@ -33,17 +33,31 @@ def current_review(record, digest):
                     for k in ("reviewer", "reference")))
 
 
+def _root_text(root):
+    """Keep the original bytes for review and the decoded text for parsing."""
+    path = root / "CHANGELOG.md"
+    try:
+        data = path.read_bytes() if path.is_file() else b""
+        body = data.decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return b"", ""
+    return (data, body) if body.strip() else (b"", "")
+
+
 def changelog_review(root):
     """CL-006 concerns the wording approved for release."""
+    return _review_text(root, _root_text(root)[0])
+
+
+def _review_text(root, content):
     missing = finding("unverified", "No current human review record for this changelog.")
+    if not content:
+        return missing
     try:
         record = parse_report((root / "changelog-review.json").read_bytes())
-        path = root / "CHANGELOG.md"
-        if not path.is_file():
-            return missing
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
     except (OSError, ValueError):
         return missing
+    digest = hashlib.sha256(content).hexdigest()
     if not current_review(record, digest):
         return missing
     return finding("reviewed", f"Review recorded by {record['reviewer']} on {record['reviewed_on']} "
@@ -77,15 +91,10 @@ def changelog(root, lang, *, pin=None, authority=None):
         results[f"CKSPEC-CL-{number:03}"] = finding(
             status if ok else "failed", reason if ok else problem, path="CHANGELOG.md")
 
-    path = root / "CHANGELOG.md"
-    try:
-        content = path.read_bytes() if path.is_file() else b""
-        body = content.decode("utf-8")
-    except (OSError, UnicodeDecodeError):
-        content, body = b"", ""
-    results["CKSPEC-CL-001"] = root_history(content if body.strip() else b"", pin, authority)
-    results["CKSPEC-CL-006"] = changelog_review(root)
-    if not body.strip():
+    content, body = _root_text(root)
+    results["CKSPEC-CL-001"] = root_history(content, pin, authority)
+    results["CKSPEC-CL-006"] = _review_text(root, content)
+    if not content:
         return results
 
     headings = re.findall(r"^## (.+)$", body, re.M)
