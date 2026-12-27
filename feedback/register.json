@@ -384,7 +384,7 @@
       "summary": "Where should the audit go on first use? Run two generated apps from the same writable and read-only caller directories with no log override. On macOS, Python 2ebfac26 shared logs/app.log (0644). Go 5d478397 wrote separate files (0600) under logs/. Both failed in the read-only directory. Rust 0f64f64d used separate user directories and worked in both.",
       "status": "discussing",
       "decision": "discuss",
-      "rationale": "OUT-004 checks content, ordering and refusal. The shared Python test supplies an explicit file and cannot establish the default. Python #58 exercises two named apps and shields the default from another project's settings. Consider requiring private app-specific defaults independent of caller writability. Preserve explicit destinations and platform conventions. First repeat on a Go upgrade and check isolation on Windows. Do not prescribe a single platform path."
+      "rationale": "OUT-004 checks content, ordering and refusal. Shared Go and Python delivery probes supply explicit destinations. Python #58 and Go #312 tested named applications separately. On macOS two generated Go apps and two disposable patch upgrades worked from a read-only directory. The old flag registrations inherited the new registry default. Project-owned tests needed migration. Same-version updates were refused. Consider requiring private app-specific defaults independent of caller writability. Preserve explicit destinations and platform conventions. Check two-app isolation on Windows before deciding."
     },
     {
       "id": "FB-043",
