@@ -83,6 +83,21 @@ def test_current_source_is_not_a_passing_test(tmp_path):
     assert health.conformance("py", doc, MANIFEST)["status"] == "unknown"
 
 
+@pytest.mark.parametrize("body", [b"", b" \t\r\n", b"Notes\xff"])
+def test_matching_review_requires_readable_nonblank_text(tmp_path, body):
+    from scripts.evidence import changelog
+
+    (tmp_path / "CHANGELOG.md").write_bytes(body)
+    record = dict(reviewer="Reader", reviewed_on="2025-01-01",
+                  reference="review #12", sha256=sha256(body).hexdigest())
+    (tmp_path / "changelog-review.json").write_text(json.dumps(record))
+
+    rows = changelog(tmp_path, "go")
+    assert rows["CKSPEC-CL-001"]["status"] == "failed"
+    assert rows["CKSPEC-CL-006"]["status"] == "unverified"
+    assert health.changelog_review(tmp_path) == rows["CKSPEC-CL-006"]
+
+
 def test_review_can_approve_unchanged_text_but_cannot_follow_an_edit(tmp_path):
     body = b"An unchanged draft\n"
     path = tmp_path / "CHANGELOG.md"
@@ -98,6 +113,8 @@ def test_review_can_approve_unchanged_text_but_cannot_follow_an_edit(tmp_path):
     assert health.changelog_review(tmp_path)["status"] == "reviewed"
     path.write_bytes(body + b"More text")
     assert health.changelog_review(tmp_path)["status"] == "unverified"
+    path.write_bytes(body)
+    assert health.changelog_review(tmp_path)["status"] == "reviewed"
     for broken in ("", "[]", "null", "{"):
         proof.write_text(broken)
         assert health.changelog_review(tmp_path)["status"] == "unverified"
