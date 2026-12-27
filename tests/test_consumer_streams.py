@@ -16,6 +16,15 @@ RESULT = json.dumps({"command": "customer list", "status": "success",
 LOG = '{"level":"debug","message":"writing result"}\n'
 
 
+def test_go_shadow_probe_owns_its_destination(tmp_path, monkeypatch):
+    project = tmp_path / "demo"
+    monkeypatch.setenv("DEMO_APP_LOG_FILE_PATH", "caller.log")
+    audit, env = shadow.audit_destination(tmp_path, project, "go")
+    assert not audit.is_relative_to(project)
+    assert env["DEMO_APP_LOG_FILE_PATH"] == str(audit / "demo.log")
+    assert not audit.exists()  # Parser-only exits must leave it absent.
+
+
 def test_only_discovered_fixture_commands_run():
     def node(name, *children):
         return {"name": name, "commands": list(children)}

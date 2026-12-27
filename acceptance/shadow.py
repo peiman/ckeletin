@@ -273,6 +273,19 @@ def confirm_coverage(language, cases, observed, blocked_errors):
     return "verified"
 
 
+def audit_destination(work, project, language):
+    """Keep the delivery probe independent of the CLI's default storage policy."""
+    env = environment(project)
+    if language == "go":
+        audit = work / "go-audit"
+        env["DEMO_APP_LOG_FILE_PATH"] = str(audit / "demo.log")
+    elif language == "python":
+        audit = work / "audit.log"
+    else:
+        audit = work / "config/demo/logs"
+    return audit, env
+
+
 def exercise(work, language):
     adapter = ADAPTERS[language]
     # Lifecycle smoke checks would consume a stream violation as a setup error.
@@ -281,8 +294,7 @@ def exercise(work, language):
     (project / "customers.txt").write_text("123\n")
     program = adapter.build(project)
     streams = Streams(language)
-    audit = {"go": project / "logs", "python": work / "audit.log",
-             "rust": work / "config/demo/logs"}[language]
+    audit, env = audit_destination(work, project, language)
 
     def audit_files():
         return sorted(audit.glob("app.log.*")) if language == "rust" else [
@@ -302,12 +314,12 @@ def exercise(work, language):
             audit.mkdir(parents=True)
         cmd = [*program, "--output", mode, *args]
         if not closed:
-            return subprocess.run(cmd, cwd=project, env=environment(project), text=text,
+            return subprocess.run(cmd, cwd=project, env=env, text=text,
                                   capture_output=True, timeout=300)
         reader, writer = os.pipe()
         os.close(reader)
         with os.fdopen(writer, "wb") as broken:
-            return subprocess.run(cmd, cwd=project, env=environment(project), text=True, timeout=300,
+            return subprocess.run(cmd, cwd=project, env=env, text=True, timeout=300,
                                   stdout=broken if closed == "stdout" else subprocess.PIPE,
                                   stderr=broken if closed == "stderr" else subprocess.PIPE)
 
