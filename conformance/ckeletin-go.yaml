@@ -7,7 +7,7 @@
 
 implementation: ckeletin-go
 spec_version: 0.20.0
-report_date: '2026-12-27'
+report_date: '2026-12-29'
 scope: declarations
 spec_sha256: 551ed4480cbd63098eb59040a9a38bf01ad7043d6139e336d2ae86a8e8dd66c1
 requirements:
@@ -575,12 +575,15 @@ requirements:
     - 'grep -q ''Updated: v$OLD_VERSION'' .ckeletin/Taskfile.yml'
     - grep -q 'framework-local-diff.sh' .ckeletin/Taskfile.yml
     - grep -q 'discard_local' .ckeletin/Taskfile.yml
+    - task ckeletin:test:upgrade
     - go test -count=1 -timeout 180s -run 'TestFrameworkLocalDiff' ./test/integration/
     violation_evidence: test/integration/framework_local_diff_test.go TestFrameworkLocalDiff_UncommittedStopsEvenWhenDiscard,
       TestFrameworkLocalDiff_CommittedExtraFileStops, TestFrameworkLocalDiff_DryRunShowsExtraFile,
       and TestFrameworkLocalDiff_CompatibilityDoesNotModify are the stop cases. TestFrameworkLocalDiff_NameRewritesDoNotStop
       is the rewrite exclusion. TestFrameworkLocalDiff_DiscardExtraFile is the explicit discard.
-      TestFrameworkLocalDiff_ConsumerGate exercises a project veto and recovery. .ckeletin/Taskfile.yml
+      .ckeletin/test/upgradecheck/veto_test.go TestFrameworkLocalDiff_ConsumerGate exercises
+      a project veto and recovery. In the same package, TestFrameworkLocalDiff_OptionalProjectOptions
+      checks both generators with absent, broken and valid application registrations. .ckeletin/Taskfile.yml
       calls the guard before git rm and git checkout. docs/framework-updates.md describes
       the same stop.
   CKSPEC-UPD-003:
