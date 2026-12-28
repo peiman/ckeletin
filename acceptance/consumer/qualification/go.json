@@ -1,18 +1,18 @@
 {
-  "pr": 312,
-  "head": "7a01f227d7d68254460cd4a080659519712ebd39",
-  "merge": "a2db51337fad9551d4fe5210762c1667808118b5",
-  "job": 161385316026,
-  "run": 52188056802,
+  "pr": 313,
+  "head": "e36ecbc8ba0263d858b05054e1a9e8229611e013",
+  "merge": "1b53c7cdc140a05ee900ece59b7ae0b52402b6c8",
+  "job": 161406094774,
+  "run": 52194465445,
   "attempt": 1,
   "action": "babef05bd732c5787030b8088f48a083cf4db077",
-  "log_sha256": "351e97782e506ba5a43e03c65f72a4f66105b4afd2692b9b27bd685f95ce4952",
+  "log_sha256": "c1321baf19b2dec8b03725f41c0021eb97f8398d22a8dece7cf1347791293553",
   "cases": {
     "test_consumer[go]": [
       "go start 4462436e8503d09b9bc9d94b4076f393bfa8d406",
       "first build and identity passed",
       "commands, persistence, default, catalog and exit 42 passed",
-      "go next 7a01f227d7d68254460cd4a080659519712ebd39",
+      "go next e36ecbc8ba0263d858b05054e1a9e8229611e013",
       "committed edit matching upstream development protected",
       "dry left the consumer unchanged",
       "preview left the consumer unchanged",
@@ -24,7 +24,7 @@
       "PASSED"
     ],
     "test_go_fresh_candidate": [
-      "go next 7a01f227d7d68254460cd4a080659519712ebd39",
+      "go next e36ecbc8ba0263d858b05054e1a9e8229611e013",
       "first build and identity passed",
       "commands, persistence, default, catalog and exit 42 passed",
       "PASSED"
@@ -39,18 +39,18 @@
       "go latest 92c351e7a04a7c0ed92228e3197286da757e06e0",
       "first build and identity passed",
       "commands, persistence, default, catalog and exit 42 passed",
-      "go next 7a01f227d7d68254460cd4a080659519712ebd39",
+      "go next e36ecbc8ba0263d858b05054e1a9e8229611e013",
       "released Go updater 0.2.24 to candidate passed",
       "PASSED"
     ]
   },
   "suite": {
-    "id": 6129953762,
+    "id": 6130621154,
     "repository_name": "ckeletin-go",
     "ref": "refs/heads/main",
-    "before_sha": "5d47839782f395adde65b2ceadbdbcf8370ea67b",
-    "after_sha": "a2db51337fad9551d4fe5210762c1667808118b5",
-    "pushed_at": "2026-12-28T00:50:28+01:00",
+    "before_sha": "a2db51337fad9551d4fe5210762c1667808118b5",
+    "after_sha": "1b53c7cdc140a05ee900ece59b7ae0b52402b6c8",
+    "pushed_at": "2026-12-28T01:46:47+01:00",
     "result": "pass",
     "rule_source": {
       "type": "ruleset",
