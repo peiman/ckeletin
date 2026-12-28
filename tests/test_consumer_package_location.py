@@ -8,8 +8,10 @@ from scripts import family_health as health
 
 
 @pytest.mark.parametrize("language,allowed,forbidden", [
-    ("go", ["main.go", "main_test.go", ".ckeletin/scripts/tools.go", "pkg/p/p.go"],
-     ["extra_test.go", "pkgextra/p.go", "internality/p.go"]),
+    ("go", ["main.go", "main_test.go", ".ckeletin/scripts/tools.go", "pkg/p/p.go",
+            ".ckeletin/test/upgradecheck/veto_test.go"],
+     ["extra_test.go", "pkgextra/p.go", "internality/p.go",
+      ".ckeletin/test/loose.go", ".ckeletin/test/upgradecheck_extra/lookalike.go"]),
     ("python", ["app/__init__.py", "app/__main__.py", "app/public/api.py", "tests/test_a.py"],
      ["loose.py", "app/extra.py", "app/publicity/api.py", "tests_extra/test.py"]),
     ("rust", ["crates/commands/build.rs", "crates/domain/tests/a.rs", ".ckeletin/crate/src/lib.rs"],

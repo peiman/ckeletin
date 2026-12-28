@@ -17,7 +17,8 @@ from .infrastructure import go_reader, injected, path_to, python_reader, validat
 # Cargo and Go package graphs alone cannot see loose files.
 LAYOUT = {
     "go": ("go", {"main.go", "main_test.go"},
-           ("cmd", "internal", "pkg", "scripts", "test", "testdata", ".ckeletin/pkg", ".ckeletin/scripts")),
+           ("cmd", "internal", "pkg", "scripts", "test", "testdata", ".ckeletin/pkg", ".ckeletin/scripts",
+            ".ckeletin/test/upgradecheck")),
     "python": ("py", {"app/__init__.py", "app/__main__.py"},
                ("app/commands", "app/logic", "app/public", "framework", "tests")),
 }
