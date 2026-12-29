@@ -850,6 +850,11 @@ repository's job logs and rule evaluations. Run
 digest, selected case output and the relevant rule evaluation. It checks out
 no code and publishes nothing. Capture while GitHub still retains the records.
 
+If GitHub returns multiple checks for the same head, the final check must
+have started after all others finished. Capture stops on an incomplete list,
+an unfinished or overlapping final check, or a failed final check. The
+selected job must still have passed before the merge.
+
 Public CI rechecks the PR, job, run, check, source trees, rule configuration
 and latest release tag against that record. It relies on the saved excerpts
 for the original log and rule evaluation. They can be reproduced with the
