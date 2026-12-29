@@ -7,7 +7,7 @@
 
 implementation: ckeletin-rust
 spec_version: 0.20.0
-report_date: '2026-12-27'
+report_date: '2026-12-29'
 scope: declarations
 spec_sha256: 551ed4480cbd63098eb59040a9a38bf01ad7043d6139e336d2ae86a8e8dd66c1
 requirements:
@@ -220,11 +220,13 @@ requirements:
     - .ckeletin/conform/src/changelog.rs
   CKSPEC-ENF-001:
     status: declared
-    evidence: lefthook pre-commit (fmt, clippy), cargo-deny, CI via just check
+    evidence: Lefthook runs fmt and clippy at pre-commit and checks the subject at commit-msg.
+      `just check` runs cargo-deny locally and in CI.
     enforcement_level: ci
-    violation_evidence: lefthook.yml pre-commit hooks (fmt, clippy, conventional commits)
-      and .github/workflows/ci.yml gating `just check` are tooling that wraps the codebase
-      from outside; a violating commit is rejected pre-commit or fails CI.
+    violation_evidence: With hooks installed, lefthook.yml rejects formatting and lint failures
+      and subjects outside its pattern. The staged secret scan requires gitleaks. In .github/workflows/ci.yml,
+      `just check` runs the full cargo-deny scan. The PR history check omits advisories. Secret
+      scanning runs separately. The workflow does not check commit subjects.
   CKSPEC-ENF-002:
     status: declared
     evidence: The audit lists each mechanism and level. Review whether stronger enforcement
@@ -247,11 +249,13 @@ requirements:
   CKSPEC-ENF-004:
     status: declared
     evidence: The gate compares the audit with architecture titles and additional decisions
-      in the mapping. Actual enforcement and omitted decisions need review.
+      in the mapping. A test checks where cargo-deny and the commit message hook run. Effectiveness
+      and omitted decisions need review.
     enforcement_level: script
     tests:
     - cargo test --locked -p ckeletin-conform --bin conform audit::tests::rejects_missing_or_substituted_decisions
     - cargo test --locked -p ckeletin-conform --test audit_gate
+    - cargo test --locked -p cli --test enforcement_audit
     violation_tests:
     - .ckeletin/conform/src/audit.rs::rejects_missing_or_substituted_decisions
     - .ckeletin/conform/tests/audit_gate.rs::rejects_an_incomplete_audit_before_replacing_the_report

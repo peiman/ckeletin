@@ -7,7 +7,7 @@
 
 implementation: ckeletin-py
 spec_version: 0.20.0
-report_date: '2026-12-23'
+report_date: '2026-12-29'
 scope: declarations
 spec_sha256: 551ed4480cbd63098eb59040a9a38bf01ad7043d6139e336d2ae86a8e8dd66c1
 requirements:
@@ -252,13 +252,14 @@ requirements:
     - tests/test_conform.py::ConformTest.test_gap_is_required
   CKSPEC-ENF-004:
     status: declared
-    evidence: framework/conform.py::enforcement_text writes the audit table from framework/mapping.py.
-      framework/conform.py::run_conform fails when that file drifts.
+    evidence: framework/conform.py::enforcement_text lists local decisions from framework/mapping.py
+      separately from spec declarations. framework/conform.py::run_conform rejects changes
+      to the generated audit.
     enforcement_level: script
     tests:
     - framework/conform.py::enforcement_text
     violation_tests:
-    - tests/test_conform.py::ConformTest.test_report_matches_the_mapping
+    - tests/test_conform.py::ConformTest.test_release_refuses_drift
   CKSPEC-ENF-005:
     status: declared
     evidence: framework/conform.py::validate reads framework/spec-requirements.json and fails
