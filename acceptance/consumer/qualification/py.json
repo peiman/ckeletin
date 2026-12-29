@@ -1,15 +1,15 @@
 {
-  "pr": 60,
-  "head": "de0f92daac5e304c46ecd05aef3e70a7edda1f28",
-  "merge": "5cc50767dc83a98b8c2f6dd79dbef9808197c7f9",
-  "job": 162428442242,
-  "run": 52502558561,
+  "pr": 61,
+  "head": "c772debcf0da51b8fa8a4af44a07dccfe4849990",
+  "merge": "e5b8e94e1641f4ccda2e365c3bb5500d1edbf534",
+  "job": 162802398368,
+  "run": 52611297178,
   "attempt": 1,
   "action": "d6a47daefe816bd690d64e6bdd296d0b4af02afe",
-  "log_sha256": "9cf56a70eb8706aa84425995d92be5714ac512448f5851b002e93ebcc40273b3",
+  "log_sha256": "60c35055e4afb34e27ed5e9a88e6e75265440bf79d7f743bed29df76fbb7e181",
   "cases": {
     "test_consumer[python]": [
-      "py next de0f92daac5e304c46ecd05aef3e70a7edda1f28",
+      "py next c772debcf0da51b8fa8a4af44a07dccfe4849990",
       "first build and identity passed",
       "commands, persistence, default, catalog and exit 42 passed",
       "committed edit matching upstream development protected",
@@ -26,17 +26,17 @@
       "py latest 90dd5a2c1e00a6eff4a2eba84d301cc5fada0340",
       "first build and identity passed",
       "commands, persistence, default, catalog and exit 42 passed",
-      "py next de0f92daac5e304c46ecd05aef3e70a7edda1f28",
+      "py next c772debcf0da51b8fa8a4af44a07dccfe4849990",
       "PASSED"
     ]
   },
   "suite": {
-    "id": 6163474139,
+    "id": 6175609627,
     "repository_name": "ckeletin-py",
     "ref": "refs/heads/main",
-    "before_sha": "ba23a2c6d6033419537b9e463cfa25f75a4aa3a4",
-    "after_sha": "5cc50767dc83a98b8c2f6dd79dbef9808197c7f9",
-    "pushed_at": "2026-12-29T11:45:05+01:00",
+    "before_sha": "5cc50767dc83a98b8c2f6dd79dbef9808197c7f9",
+    "after_sha": "e5b8e94e1641f4ccda2e365c3bb5500d1edbf534",
+    "pushed_at": "2026-12-29T21:59:06+01:00",
     "result": "pass",
     "rule_source": {
       "type": "ruleset",
