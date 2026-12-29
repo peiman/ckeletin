@@ -157,3 +157,31 @@ def test_only_the_new_case_check_can_enable_premerge_credit():
                             ([dict(current, conclusion="skipped")], False)]:
         result = family_health.outcome([dict(job, steps=steps)], name, 41, 2)
         assert result["released_cases_confirmed"] is expected
+
+
+def test_latest_consumer_check_requires_an_unambiguous_final_pass():
+    # A cancelled workflow can leave a failed gate alongside its replacement.
+    first = dict(id=1, status="completed", conclusion="failure",
+                 started_at="2026-12-29T11:17:25Z", completed_at="2026-12-29T11:17:32Z")
+    last = dict(id=2, status="completed", conclusion="success",
+                started_at="2026-12-29T11:22:59Z", completed_at="2026-12-29T11:39:55Z")
+
+    def select(*runs, count=None):
+        return record_qualification.latest_check({
+            "total_count": len(runs) if count is None else count, "check_runs": list(runs),
+        })
+
+    assert select(last) == select(first, last) == select(last, first) == last
+    for earlier, later in (
+        (dict(first, conclusion="success"), dict(last, conclusion="failure")),
+        (dict(first, status="in_progress", completed_at=None), last),
+        (first, dict(last, started_at=first["completed_at"])),
+        (dict(first, completed_at=last["completed_at"]), last),
+        (first, dict(last, status="queued", started_at=None, completed_at=None)),
+    ):
+        with pytest.raises(ValueError):
+            select(earlier, later)
+    with pytest.raises(ValueError):
+        select(last, count=2)
+    with pytest.raises(ValueError):
+        select()

@@ -7,7 +7,7 @@ import re
 import subprocess
 
 from . import family_health as health
-from .qualification import ACTION, DIRECTORY, case_lines, require, verify
+from .qualification import ACTION, DIRECTORY, case_lines, require, successful, verify
 
 
 def extract(lang, pins, job, raw, tag):
@@ -39,6 +39,20 @@ def extract(lang, pins, job, raw, tag):
     return cases
 
 
+def latest_check(checks):
+    """GitHub can return a latest check per suite, in either order."""
+    runs = checks["check_runs"]
+    require(runs and len(runs) == checks["total_count"], "missing or incomplete consumer checks")
+    require(all(r["status"] == "completed" and r["started_at"] and r["completed_at"] for r in runs),
+            "unfinished consumer check")
+    stamp = datetime.fromisoformat
+    *previous, last = sorted(runs, key=lambda r: stamp(r["started_at"]))
+    require(all(stamp(r["completed_at"]) < stamp(last["started_at"]) for r in previous),
+            "ambiguous consumer checks")
+    require(successful(last), "latest consumer check did not pass")
+    return last
+
+
 def capture(lang, number):
     repo = f"ckeletin-{lang}"
     pins = json.loads((DIRECTORY.parent / "sources.json").read_text())[lang]
@@ -49,7 +63,7 @@ def capture(lang, number):
     pr = get(f"pulls/{number}")
     head = pr["head"]["sha"]
     checks = get(f"commits/{head}/check-runs?check_name=Consumer%20acceptance&filter=latest")
-    check, = checks["check_runs"]
+    check = latest_check(checks)
     job = get(f"actions/jobs/{check['id']}")
     step, = [s for s in job["steps"] if s["name"].startswith(ACTION)]
     suites = get("rulesets/rule-suites?ref=refs/heads/main&per_page=100")
