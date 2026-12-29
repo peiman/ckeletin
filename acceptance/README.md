@@ -875,7 +875,7 @@ A broken build or an unrelated test failure cannot establish the boundary.
 
 | Implementation | Standard validation and scope |
 |---|---|
-| Go | Run both fixtures through `task check` with the original Taskfiles and shell scripts. The small application includes framework code and paths formerly skipped by name, including a demo, terminal code and the check executor. Require the exact statement counts. |
+| Go | Run both fixtures through `task check` with the original Taskfiles and shell scripts. The small application includes framework code and paths formerly skipped by name, including a demo, terminal code and the check executor. The updater tests run in their own process against the intact pinned source so the generators stay outside the measured fixture. Require the exact statement counts. |
 | Rust | Run `just check` with the project's coverage tool, recipes and a two-crate fixture. Pack the missed statements into one line per crate. Both runs exceed 99% line coverage. Only the second may pass. The implementation documents its source scope, development tools and test exclusions. |
 | Python | Require the exact-count test to pass once on a generated project. Run `python -m app check` before and after adding an untested module. Verify the raw coverage report includes every Python file under `app` and `framework` with zero excluded lines. |
 
@@ -1085,7 +1085,7 @@ code after restoration cannot verify the pin.
 
 | Pin | What the check covers |
 | --- | --- |
-| Go | Check root files and public paths into `internal/` in the dev graph. Plant a grouped raw-string import. Require the native validator to accept a clean progress helper before and after the graph and validator both identify its path to `internal/xdg`. Run the public printer with a caller-owned writer using only `pkg/` and module files. |
+| Go | Allow framework tests under `.ckeletin/test/upgradecheck/`. Check root files and public paths into `internal/` in the dev graph. Plant a grouped raw-string import. Require the native validator to accept a clean progress helper before and after the graph and validator both identify its path to `internal/xdg`. Run the public printer with a caller-owned writer using only `pkg/` and module files. |
 | Python | Check root files and static paths into logic, commands and the entry. Plant absolute and relative imports and a loose module. Call `surface()` with the full tree, then with just the app initializer and public package in an isolated interpreter. |
 | Rust | Check Cargo member paths and framework fixtures. This pin has no public crate. Use temporary crates for both checks below. |
 | Rust workspace | Run a public caller with an allowed helper, then route the helper through a renamed domain dependency. All three builds must run. The native workspace check must report `archsurface -> archhelper -> domain` only in the middle trial. This covers host dependencies within the workspace. |

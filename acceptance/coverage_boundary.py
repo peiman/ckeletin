@@ -11,12 +11,12 @@ from xml.etree import ElementTree
 import pytest
 
 from .consumer import python_cli
-from .consumer.project import run, seed, unpack
+from .consumer.project import replace, run, seed, unpack
 
 
 def go_project(source, project):
     # Keep both real Taskfiles and all shell checks. Supply tiny Go packages
-    # instead of the original application's statements and test dependencies.
+    # with a known number of statements for the project coverage gate.
     project.mkdir()
     shutil.copyfile(source / "Taskfile.yml", project / "Taskfile.yml")
     framework = project / ".ckeletin"
@@ -26,7 +26,21 @@ def go_project(source, project):
     (project / "internal/check").mkdir(parents=True)
     (project / "pkg/demo").mkdir(parents=True)
     (project / ".ckeletin-output-allowlist").touch()
-    (project / "go.mod").write_text("module example.org/floor\n\ngo 1.26\n")
+    # The mandatory upgrade tests need the real generators, which cannot
+    # contribute statements to the 1,000-statement coverage fixture. Run
+    # the pinned tests against the intact source in their own test process.
+    tests = Path(".ckeletin/test/upgradecheck")
+    shutil.copytree(source / tests, project / tests, dirs_exist_ok=True)
+    with (project / tests / "source_test.go").open("x") as entry:
+        entry.write(
+            'package upgradecheck\nimport ("os"; "testing")\n'
+            'func TestMain(m *testing.M) {\n'
+            f'    if err := os.Chdir({json.dumps(str(source.resolve()))}); err != nil {{ panic(err) }}\n'
+            '    os.Exit(m.Run())\n}\n'
+        )
+    shutil.copyfile(source / "go.mod", project / "go.mod")
+    replace(project / "go.mod", "module github.com/peiman/ckeletin-go", "module example.org/floor")
+    shutil.copyfile(source / "go.sum", project / "go.sum")
     (project / "main.go").write_text("package main\nfunc main() {}\n")
     (project / "main_test.go").write_text(
         'package main\nimport "testing"\nfunc TestHit(t *testing.T){main();hit()}\n'
