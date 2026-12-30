@@ -92,3 +92,34 @@ def test_skip_or_inconsistent_results_cannot_receive_credit():
                    "ADR-001 missing from audit table\n--- FAIL: TestSomethingElse (0.01s)"):
         with pytest.raises(RuntimeError):
             audit.validate(probe, CompletedProcess([], 1, output, ""), probe.missing)
+
+
+def test_audit_review_cannot_replace_the_native_control(tmp_path):
+    import hashlib
+    from scripts.evidence import assess
+
+    rid = "CKSPEC-ENF-004"
+    spec = {"requirements": [{"id": rid, "level": "MUST"}], "content_sha256": "a" * 64}
+    pin = "f" * 40
+    table = tmp_path / "CONFORMANCE.md"
+    table.write_bytes(b"reviewed text")
+    live = dict(status="success", url="job", cases_confirmed=True, audit="partial")
+    record = dict(reviewer="Example maintainer", kind="human", reviewed_on="2025-01-01",
+                  reference="Independent decision list and control traces", pin=pin,
+                  sha256=hashlib.sha256(table.read_bytes()).hexdigest(), complete=True)
+
+    def grade(review, job=live):
+        return assess("rust", tmp_path, spec, job, pin=pin, audit_review=review)["requirements"][rid]["status"]
+
+    assert grade(record) == "reviewed"
+    assert grade(dict(record, complete=False)) == "failed"
+    for patch in ({"complete": "yes"}, {"kind": "agent"}, {"reference": " "},
+                  {"reviewed_on": "2000-02-31"}, {"pin": "0"*40}, {"sha256": "0"*64}):
+        assert grade(dict(record, **patch)) == "partial"
+    assert grade(record, dict(live, audit="failed")) == "failed"
+    for patch in ({"audit": "unverified"}, {"cases_confirmed": False}, {"status": "failure"}):
+        assert grade(record, dict(live, **patch)) != "reviewed"
+    table.write_bytes(b"changed")
+    assert grade(record) == "partial"
+    table.unlink()
+    assert grade(record) == "partial"

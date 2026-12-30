@@ -204,7 +204,31 @@ def provider_guides(root, guide=None):
                    ". Provider guidance and duplication need review.", path=seen[0])
 
 
-def assess(lang, root, spec, lifecycle, *, pin=None, authority=None):
+def enforcement_review(lang, root, pin, record):
+    """A judgment is specific to the source of the decisions and their controls."""
+    if not isinstance(pin, str) or not re.fullmatch(r"[a-f0-9]{40}", pin):
+        return None
+    if not isinstance(record, dict) or record.get("kind") != "human" or record.get("pin") != pin:
+        return None
+    path = {"rust": "CONFORMANCE.md", "go": ".ckeletin/docs/adr/014-adr-enforcement-policy.md",
+            "py": "ENFORCEMENT.md"}.get(lang)
+    if not path or not isinstance(record.get("complete"), bool):
+        return None
+    try:
+        table = (root / path).read_bytes()
+    except OSError:
+        return None
+    digest = hashlib.sha256(table).hexdigest()
+    if not table.strip() or not current_review(record, digest):
+        return None
+    verdict = "reviewed" if record["complete"] else "failed"
+    decision = "confirmed" if record["complete"] else "disputed"
+    return finding(verdict, f"Enforcement coverage {decision} by {record['reviewer']} on "
+                   f"{record['reviewed_on']} ({record['reference']}).",
+                   path=path, pin=pin, sha256=digest)
+
+
+def assess(lang, root, spec, lifecycle, *, pin=None, authority=None, audit_review=None):
     observations = changelog(root, lang, pin=pin, authority=authority)
     guide = universal_guide(root)
     observations["CKSPEC-AGENT-001"] = guide
@@ -225,14 +249,18 @@ def assess(lang, root, spec, lifecycle, *, pin=None, authority=None):
             "ID, rejected bad input and saved one customer, confirmed by a fresh listing and the stored records. "
             "Review whether the guide and shell suffice for every supported task without another interface.",
             url=lifecycle["url"])
-    if lifecycle and lifecycle.get("audit") == "partial" and lifecycle.get("cases_confirmed") is True:
-        observations["CKSPEC-ENF-004"] = finding(
-            "partial", "The native audit check rejected a missing decision and a same-count substitution. "
-            "Review decisions absent from both inventories and the accuracy of mechanisms, statuses and gaps.",
-            url=lifecycle["url"])
-    elif lifecycle and lifecycle.get("audit") == "failed":
+    audit = enforcement_review(lang, root, pin, audit_review)
+    if lifecycle and lifecycle.get("audit") == "failed":
         observations["CKSPEC-ENF-004"] = finding(
             "failed", "The enforcement audit failed a decision tracking control. See the job for the affected row.",
+            url=lifecycle["url"])
+    elif audit and audit["status"] == "failed":
+        observations["CKSPEC-ENF-004"] = audit
+    elif (lifecycle and lifecycle.get("status") == "success" and lifecycle.get("audit") == "partial"
+          and lifecycle.get("cases_confirmed") is True):
+        observations["CKSPEC-ENF-004"] = dict(audit, url=lifecycle["url"]) if audit else finding(
+            "partial", "The native audit check rejected a missing decision and a same-count substitution. "
+            "Review decisions absent from both inventories and the accuracy of mechanisms, statuses and gaps.",
             url=lifecycle["url"])
     for suffix, reason in {
         "005": "The declared IDs match the manifest. Generator behavior on omission is untested here.",
@@ -530,9 +558,16 @@ def assess(lang, root, spec, lifecycle, *, pin=None, authority=None):
                                "The demo listed a newly added invoice inspect command exactly once after a successful call. "
                                "Both customer validate and invoice validate listed --label once as an optional "
                                "value flag, matching direct calls.")
-        observations["CKSPEC-AGENT-006"] = finding(
-            "partial", catalog_result + " Check flag combinations and the completeness and derivation of the remaining commands.",
-            url=lifecycle["url"])
+        if lang == "rust" and lifecycle.get("machine") == "verified" and lifecycle.get("catalog") == "verified":
+            observations["CKSPEC-AGENT-006"] = finding(
+                "verified", "Compared the reference JSON catalog to the built clap parser in both directions. "
+                "Checked parser exits, a root-only option and restoration, plus generated nested "
+                "commands, required input and sibling flags. Optional constraint fields remain absent.",
+                url=lifecycle["url"])
+        else:
+            observations["CKSPEC-AGENT-006"] = finding(
+                "partial", catalog_result + " Check flag combinations and the completeness and derivation of the remaining commands.",
+                url=lifecycle["url"])
     elif lifecycle and lifecycle.get("catalog") == "failed":
         observations["CKSPEC-AGENT-006"] = finding(
             "failed", "The generated catalog failed a command path, local flag, exclusive group or positional count check. See the job for the specific violation.", url=lifecycle["url"])

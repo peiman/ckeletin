@@ -511,3 +511,31 @@ def test_family_health_uses_only_the_pinned_authority_decision(tmp_path, monkeyp
     assert evaluate("py", pin)["counts"]["failed"] == 1
     record["authoritative"] = True
     assert evaluate("py", pin)["counts"]["reviewed"] == 1
+
+
+def test_family_health_binds_the_enforcement_review_to_the_right_audit(tmp_path, monkeypatch):
+    monkeypatch.setattr(health, "ROOT", tmp_path)
+    (tmp_path / "feedback").mkdir()
+    register = tmp_path / "feedback/register.json"
+    rid = "CKSPEC-ENF-004"
+    spec = deepcopy(MANIFEST)
+    spec["requirements"][0].update(id=rid, verification="partial")
+    doc = publication(tmp_path)
+    doc["requirements"][rid] = doc["requirements"].pop(RID)
+    pin = "c" * 40
+    table = tmp_path / "ENFORCEMENT.md"
+    table.write_bytes(b"Current audit")
+    record = dict(sha256=sha256(table.read_bytes()).hexdigest(), reviewer="Reader", kind="human",
+                  reference="Independent trace", reviewed_on="2025-01-01", pin=pin, complete=True)
+    job = dict(status="success", url="job", cases_confirmed=True, audit="partial")
+
+    def grade(lang):
+        register.write_text(json.dumps({"enforcement_audit": {lang: record}}))
+        return health.conformance("py", doc, spec, tmp_path, job, pin=pin)["requirements"][rid]["status"]
+
+    assert grade("rust") == "partial"
+    assert grade("py") == "reviewed"
+    record["complete"] = False
+    assert grade("py") == "failed"
+    table.write_bytes(b"Revised audit")
+    assert grade("py") == "partial"

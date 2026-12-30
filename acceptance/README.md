@@ -189,8 +189,27 @@ The corresponding command must list the flag once with `long: label`,
 command's flag cannot stand in for a missing local flag. The diagnostic
 names the path and the mismatched field.
 
-AGENT-006 remains partial. Other command surfaces, aliases and combinations
-still need independent checks.
+These demo calls alone give partial AGENT-006 evidence for Go and Python.
+For Rust, the [reference check](catalog_fidelity.py) also builds the
+unmodified pinned CLI. An [independent reader](consumer/reference/catalog.rs)
+compiles its parser definitions against the same clap library. It reads
+the built tree without calling the catalog adapter. Compare command paths,
+descriptions, flag ownership, requiredness, value consumption and parser
+exits in both directions. A plausible extra name is as misleading as a
+missing one. The reader stops on an unsupported parser shape.
+
+A root-only option added to the parser must appear under `root_flags`, work
+before `ping`, fail after it and disappear after restoration. Help and
+version exits appear in `parser_exits` at their own paths. The dispatched
+`version` command still produces a machine-readable result. These are Rust
+extensions under [FB-044](../feedback/register.json). Other implementations
+may represent the same distinction differently. Neither missing optional
+group metadata nor missing counts imply that all combinations are valid.
+
+Rust verification needs the successful machine and lifecycle observations
+for the same attempt, a unique verification marker and no competing partial
+or violation marker. A mismatch fails AGENT-006. A build or setup error
+cannot produce a verification marker.
 
 **AGENT-006 experiment · Does one argument mean one value?**
 
@@ -615,6 +634,24 @@ decision. A row can cover only one part of a broader policy. Compare the
 decision with the tool and the documented gaps before relying on its
 coverage. For example, a task naming check cannot establish that CI and
 developers run the same commands.
+
+For a complete ENF-004 review, first reconstruct the decisions from the
+guides, dependencies, update paths, tests and workflows without reading the
+audit. Then trace those decisions to the table. Check the real scope of each
+mechanism, status and gap. Keep a counterexample and the restored control.
+A documented limitation of a check can be consistent with an accurate audit.
+
+A person who has reviewed that comparison can record a judgment under
+`enforcement_audit` in [the register](../feedback/register.json), keyed by
+`go`, `rust` or `py`. Use `kind` set to `human`, `reviewer`, `reviewed_on`
+(YYYY-MM-DD), a `reference` to the actual findings, the full `pin` and the
+SHA-256 of the entire audit file in `sha256`. The file is Go's
+`.ckeletin/docs/adr/014-adr-enforcement-policy.md`, Rust's `CONFORMANCE.md`
+or Python's `ENFORCEMENT.md`. Record `complete` as a boolean. False records
+a finding of failure. True earns Reviewed only with the current passing
+native controls. A different source revision or changed file invalidates the
+judgment. Agent observations can inform the comparison. They cannot supply
+the person's judgment.
 
 The [ENF-005 check](completeness.py) runs each native generator on a
 clean copy and checks its IDs, spec version and digest against the family
