@@ -73,9 +73,8 @@ def python(project):
     """Declare membership once on the two flags, independently of the group mode."""
     commands = project / "app/commands"
     surface = commands / "surface.py"
-    replace(surface, "    description: str | None = None", """    description: str | None = None
-    in_group: bool = False
-    hidden: bool = False""")
+    marker = "\n\n@dataclass(frozen=True)\nclass Positional:"
+    replace(surface, marker, "    in_group: bool = False\n    hidden: bool = False\n" + marker)
     replace(surface, 'Flag("--id", False, True), Flag("--file", False, True)', """
             Flag("--id", False, True, in_group=True),
             Flag("--show-source", False, False),
@@ -96,12 +95,10 @@ def python(project):
             '''        group = command_parser
         if command.exclusive_required is not None:
             group = command_parser.add_mutually_exclusive_group(required=command.exclusive_required)''')
-    replace(commands / "dispatch.py", "        for flag in command.flags:", '''        for flag in command.flags:
-            target = group if flag.in_group else command_parser
-            help_text = argparse.SUPPRESS if flag.hidden else None''')
-    for argument in ("required=flag.required", 'action="store_true"'):
-        call = f'add_argument(flag.long, dest=dest, {argument})'
-        replace(commands / "dispatch.py", "command_parser." + call, "target." + call[:-1] + ", help=help_text)")
+    replace(commands / "dispatch.py", "            _option(command_parser, flag)", """            target = group if flag.in_group else command_parser
+            action = _option(target, flag)
+            if flag.hidden:
+                action.help = argparse.SUPPRESS""")
     replace(commands / "catalog.py", "[_flag(flag) for flag in command.flags]",
             "[_flag(flag) for flag in command.flags if not flag.hidden]")
     replace(commands / "catalog.py", "    if command.positionals:", '''    members = sorted(
@@ -126,11 +123,8 @@ def go(project):
     replace(schema, "type Command struct {", '''type Command struct {
     ExclusiveGroups []ExclusiveGroup `json:"exclusive_groups,omitempty"`''')
     catalog = project / "cmd/catalog.go"
-    replace(catalog, "catalogFlags(c.LocalNonPersistentFlags()),", "flags,")
-    replace(catalog, "out = append(out, catalog.Command{", """flags := catalogFlags(c.LocalNonPersistentFlags())
-        out = append(out, catalog.Command{""")
-    replace(catalog, "PositionalArgs: catalogPositionals(c),", """PositionalArgs: catalogPositionals(c),
-            ExclusiveGroups: exclusiveGroups(c, flags),""")
+    replace(catalog, "return entry", """entry.ExclusiveGroups = exclusiveGroups(c, entry.Flags)
+    return entry""")
     with catalog.open("a") as out:
         out.write('''
 const exclusiveKey = "demo.exclusive"

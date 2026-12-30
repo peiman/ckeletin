@@ -558,9 +558,10 @@ def assess(lang, root, spec, lifecycle, *, pin=None, authority=None, audit_revie
                                "The demo listed a newly added invoice inspect command exactly once after a successful call. "
                                "Both customer validate and invoice validate listed --label once as an optional "
                                "value flag, matching direct calls.")
-        if lang == "rust" and lifecycle.get("machine") == "verified" and lifecycle.get("catalog") == "verified":
+        if lifecycle.get("machine") == "verified" and lifecycle.get("catalog") == "verified":
+            parser = {"go": "Cobra", "rust": "clap", "py": "argparse"}[lang]
             observations["CKSPEC-AGENT-006"] = finding(
-                "verified", "Compared the reference JSON catalog to the built clap parser in both directions. "
+                "verified", f"Compared the reference JSON catalog to the built {parser} parser in both directions. "
                 "Checked parser exits, a root-only option and restoration, plus generated nested "
                 "commands, required input and sibling flags. Optional constraint fields remain absent.",
                 url=lifecycle["url"])
@@ -570,7 +571,7 @@ def assess(lang, root, spec, lifecycle, *, pin=None, authority=None, audit_revie
                 url=lifecycle["url"])
     elif lifecycle and lifecycle.get("catalog") == "failed":
         observations["CKSPEC-AGENT-006"] = finding(
-            "failed", "The generated catalog failed a command path, local flag, exclusive group or positional count check. See the job for the specific violation.", url=lifecycle["url"])
+            "failed", "The catalog failed a reference parser, command path, local flag, exclusive group or positional count check. See the job for the specific violation.", url=lifecycle["url"])
     if lifecycle and lifecycle["status"] == "success" and lifecycle.get("injection_confirmed") is True:
         scope = {"go": "imports in _test.go files", "rust": "package names in Cargo.lock",
                  "py": "imports under tests/"}[lang]

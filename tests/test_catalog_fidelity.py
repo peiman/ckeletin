@@ -8,7 +8,8 @@ from scripts.evidence import assess
 from scripts.family_health import outcome
 
 
-def test_catalog_verification_requires_both_observations(tmp_path):
+@pytest.mark.parametrize("language", ["go", "rust", "py"])
+def test_catalog_verification_requires_both_observations(tmp_path, language):
     rule = "CKSPEC-AGENT-006"
     spec = {"requirements": [{"id": rule, "level": "SHOULD"}], "content_sha256": "a" * 64}
     steps = [
@@ -23,8 +24,8 @@ def test_catalog_verification_requires_both_observations(tmp_path):
         ]
     ]
 
-    def grade(rows, lang="rust", attempt=2):
-        name = f"Consumer ({lang})"
+    def grade(rows, lang=language, attempt=2):
+        name = f"Consumer ({'python' if lang == 'py' else lang})"
         job = dict(name=name, steps=rows, run_id=41, run_attempt=attempt, id=1,
                    status="completed", conclusion="success")
         trace = outcome([job], name, 41, 2)
@@ -38,8 +39,10 @@ def test_catalog_verification_requires_both_observations(tmp_path):
         stale[index]["conclusion"] = "skipped" if row["conclusion"] == "success" else "success"
         assert grade(stale) != "verified"
     assert grade(steps, attempt=1) != "verified"
-    assert grade(steps, lang="go") != "verified"
-    assert grade(steps, lang="python") != "verified"
+    earlier = deepcopy(steps)
+    earlier[1]["conclusion"] = "skipped"
+    earlier[2]["conclusion"] = "success"
+    assert grade(earlier) == "partial"
 
 
 @pytest.mark.parametrize("change", ["extra", "missing", "duplicate", "type", "owner", "description", "exit"])
@@ -71,3 +74,16 @@ def test_surface_mismatches_are_observed(change):
     with pytest.raises(CatalogViolation):
         compare(want, got)
     compare(want, deepcopy(want))
+
+
+@pytest.mark.parametrize("field,value", [
+    ("default", "yes"), ("external_subcommands", True), ("value_count", {"min": 1, "max": 2}),
+    ("exclusive_groups", []), ("valid_args", ["ghost"]), ("short", []), ("root_flags", [{"long": "ghost"}]),
+])
+def test_unearned_catalog_claims_are_detected(field, value):
+    from acceptance.catalog_fidelity import compare
+    from acceptance.inventory import CatalogViolation
+
+    compare({}, {"unknown_extension": value})
+    with pytest.raises(CatalogViolation, match=field):
+        compare({}, {field: value})

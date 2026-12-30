@@ -400,9 +400,9 @@
       "reporter": "family-catalog-review",
       "spec_rule": "CKSPEC-AGENT-006",
       "summary": "Which visible parser controls should a caller discover in the catalog? Compare --help and --output json catalog on Go abea0a5e, Rust 2f9e31c2 and Python cc66bc6c. All three omit --help. Go and Rust also omit --version. Go accepts --output json --version but rejects catalog --version and the bare version command. Rust and Python list a version command. A global flag would misrepresent a root-only option.",
-      "status": "discussing",
-      "decision": "discuss",
-      "rationale": "Keep the core under 0.20.0. Rust now describes controls that exit before dispatch under parser_exits and non-inherited root options under root_flags. Advertising --version as global would promise that ping --version works. The binary rejects it. A dispatched version command still returns an envelope. Compare the built parser with the actual JSON in both directions. The original eight Rust tests accepted an invented command, the new checks reject it. A real root-only option must work before the command, fail after it and disappear from the catalog on restoration. See acceptance/catalog_fidelity.py. Go and Python need independent evidence. These extension names are a Rust trial. Check strict clients before proposing any shared fields."
+      "status": "rejected",
+      "decision": "reject",
+      "rationale": "Keep AGENT-006 at 0.20.0. Reject making these extension names mandatory or imposing one position for every root option. All three references distinguish parser_exits and root_flags. Go accepts its trial root flag with --version and rejects it on either side of ping. Rust accepts its flag before ping. Python accepts its flag before hello and now honors both globals after a child too. A tolerant Go reader kept all five commands. An older reader with DisallowUnknownFields rejected parser_exits. Check each pinned parser against the emitted catalog in both directions. An invented default escaped the first comparison. See acceptance/README.md and the executable checks in acceptance/machine.py. Reconsider a shared placement field if a caller needs to construct these invocations from the catalog alone."
     }
   ]
 }
