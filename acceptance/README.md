@@ -635,6 +635,24 @@ decision with the tool and the documented gaps before relying on its
 coverage. For example, a task naming check cannot establish that CI and
 developers run the same commands.
 
+For a complete ENF-004 review, first reconstruct the decisions from the
+guides, dependencies, update paths, tests and workflows without reading the
+audit. Then trace those decisions to the table. Check the real scope of each
+mechanism, status and gap. Keep a counterexample and the restored control.
+A documented limitation of a check can be consistent with an accurate audit.
+
+A person who has reviewed that comparison can record a judgment under
+`enforcement_audit` in [the register](../feedback/register.json), keyed by
+`go`, `rust` or `py`. Use `kind` set to `human`, `reviewer`, `reviewed_on`
+(YYYY-MM-DD), a `reference` to the actual findings, the full `pin` and the
+SHA-256 of the entire audit file in `sha256`. The file is Go's
+`.ckeletin/docs/adr/014-adr-enforcement-policy.md`, Rust's `CONFORMANCE.md`
+or Python's `ENFORCEMENT.md`. Record `complete` as a boolean. False records
+a finding of failure. True earns Reviewed only with the current passing
+native controls. A different source revision or changed file invalidates the
+judgment. Agent observations can inform the comparison. They cannot supply
+the person's judgment.
+
 The [ENF-005 check](completeness.py) runs each native generator on a
 clean copy and checks its IDs, spec version and digest against the family
 manifest. It removes one requirement, replaces another with an unknown ID

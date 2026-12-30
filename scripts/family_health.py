@@ -156,7 +156,8 @@ def conformance(lang, report, spec, root=None, lifecycle=None, *, pin=None):
         validate_sources(report, spec, root)
         register = parse_report((ROOT / "feedback/register.json").read_bytes())
         authority = register.get("changelog_authority", {}).get(lang)
-        return assess(lang, root, spec, lifecycle, pin=pin, authority=authority)
+        return assess(lang, root, spec, lifecycle, pin=pin, authority=authority,
+                      audit_review=register.get("enforcement_audit", {}).get(lang))
     except (AttributeError, KeyError, TypeError, ValueError) as error:
         return {"status": "failure", "label": "Invalid report", "reason": str(error)}
 
