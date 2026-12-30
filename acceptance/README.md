@@ -636,6 +636,32 @@ no execution credit for the requirements it lists.
 
 ### Generator, release and scaffold checks
 
+The [ENF-003 check](gaps.py) inspects the mechanism and gap columns of
+partial and honor-system decisions in each reference audit. It includes
+both Python tables. A decision with no automation can say so explicitly.
+The check rejects blank fields, comments alone and standalone placeholders
+such as `TBD`. These table layouts are specific to the three references.
+
+Run `task test:consumers -- -k test_gaps`. In each disposable copy the
+native gate must accept the original, refuse a blank and `TBD` in each
+sampled field for the expected reason, then accept the restored source.
+Python changes the mapping and runs the generator. Editing its generated
+table alone would test drift. A missing published field records a failure.
+A broken control stops the job and leaves the requirement unverified.
+
+This earns **Partial**. Check the named tool against a real change, identify
+what someone must still inspect and ask why the tool cannot decide it.
+
+| Sample | What the check sees | What a reviewer should challenge |
+| --- | --- | --- |
+| Go ADR-005 | `validate:constants` compares generated keys | A literal in a caller passes. Could a separate check find literals? Who decides which setting the command should use? |
+| Rust entry point | `entry_boundary.rs` checks the call and exit path in `main.rs` | Follow the delegated call. Does the code belong in that layer? |
+| Python ARCH-005 | Import Linter checks static dependencies | A dynamic import reached the same target. Could a fixed name be checked even when an arbitrary runtime name cannot? |
+
+A circular explanation can survive every structural check. Compare the
+decision with its implementation before accepting a claim that further
+automation is infeasible. See [FB-045](../feedback/register.json).
+
 The [ENF-004 check](audit.py) follows one decision in each reference project.
 Go checks ADR-001, Rust checks license and advisory scanning, and Python
 checks the command length limit. In disposable copies, the native gate must
