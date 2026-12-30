@@ -225,6 +225,15 @@ def assess(lang, root, spec, lifecycle, *, pin=None, authority=None):
             "ID, rejected bad input and saved one customer, confirmed by a fresh listing and the stored records. "
             "Review whether the guide and shell suffice for every supported task without another interface.",
             url=lifecycle["url"])
+    if lifecycle and lifecycle.get("audit") == "partial" and lifecycle.get("cases_confirmed") is True:
+        observations["CKSPEC-ENF-004"] = finding(
+            "partial", "The native audit check rejected a missing decision and a same-count substitution. "
+            "Review decisions absent from both inventories and the accuracy of mechanisms, statuses and gaps.",
+            url=lifecycle["url"])
+    elif lifecycle and lifecycle.get("audit") == "failed":
+        observations["CKSPEC-ENF-004"] = finding(
+            "failed", "The enforcement audit failed a decision tracking control. See the job for the affected row.",
+            url=lifecycle["url"])
     for suffix, reason in {
         "005": "The declared IDs match the manifest. Generator behavior on omission is untested here.",
         "006": "Violation references or explanations are present. Their effectiveness still needs evidence.",
