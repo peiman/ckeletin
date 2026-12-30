@@ -368,7 +368,10 @@ jobs:
         run: |
           python -m acceptance.machine "${{ matrix.case }}"
           grep -Fx agent005=partial "$GITHUB_OUTPUT"
-          grep -Fx agent006=partial "$GITHUB_OUTPUT"
+          grep -Fx 'agent006=${{ matrix.case == 'rust' && 'verified' || 'partial' }}' "$GITHUB_OUTPUT"
+      - name: Record AGENT-006 verification
+        if: matrix.case == 'rust' && steps.machine.outputs.agent006 == 'verified'
+        run: echo "Compared the reference catalog with the built parser before, during and after a root-only option change and exercised the generated application."
       - name: Record AGENT-006 partial evidence
         if: steps.machine.outputs.agent006 == 'partial'
         run: echo "The catalog supplied the required invoice argument and the CLI rejected its omission. The catalog listed invoice inspect once and described --label on both validation commands."

@@ -530,9 +530,16 @@ def assess(lang, root, spec, lifecycle, *, pin=None, authority=None):
                                "The demo listed a newly added invoice inspect command exactly once after a successful call. "
                                "Both customer validate and invoice validate listed --label once as an optional "
                                "value flag, matching direct calls.")
-        observations["CKSPEC-AGENT-006"] = finding(
-            "partial", catalog_result + " Check flag combinations and the completeness and derivation of the remaining commands.",
-            url=lifecycle["url"])
+        if lang == "rust" and lifecycle.get("machine") == "verified" and lifecycle.get("catalog") == "verified":
+            observations["CKSPEC-AGENT-006"] = finding(
+                "verified", "Compared the reference JSON catalog to the built clap parser in both directions. "
+                "Checked parser exits, a root-only option and restoration, plus generated nested "
+                "commands, required input and sibling flags. Optional constraint fields remain absent.",
+                url=lifecycle["url"])
+        else:
+            observations["CKSPEC-AGENT-006"] = finding(
+                "partial", catalog_result + " Check flag combinations and the completeness and derivation of the remaining commands.",
+                url=lifecycle["url"])
     elif lifecycle and lifecycle.get("catalog") == "failed":
         observations["CKSPEC-AGENT-006"] = finding(
             "failed", "The generated catalog failed a command path, local flag, exclusive group or positional count check. See the job for the specific violation.", url=lifecycle["url"])

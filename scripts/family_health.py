@@ -95,11 +95,16 @@ def outcome(jobs, name, run, attempt):
             return "unverified"
         return observation(check, f"Record {rule} violation", scope)
 
+    def catalog_observation():
+        if not all(confirmed(f"Record {rule} violation", "skipped") for rule in ("OUT-002", "OUT-003")):
+            return "unverified"
+        if any(step.get("name") == "Record AGENT-006 verification" for step in job.get("steps", [])):
+            return scoped_observation(machine, "AGENT-006")
+        return marked_observation(machine, "AGENT-006", "partial")
+
     return {"status": state or "unknown", "url": f"{RUNS}/{run}/job/{int(job['id'])}",
             "recovery_confirmed": confirmed("Record AGENT-005 partial evidence"),
-            "catalog": marked_observation(machine, "AGENT-006", "partial")
-            if all(confirmed(f"Record {rule} violation", "skipped") for rule in ("OUT-002", "OUT-003"))
-            else "unverified",
+            "catalog": catalog_observation(),
             "machine": output_observation(machine, "OUT-002", "OUT-003", "verified"),
             "envelope": output_observation(machine, "OUT-003", "OUT-002", None),
             "streams": output_observation(shadow, "OUT-001", "OUT-004", "verified"),

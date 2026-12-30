@@ -287,7 +287,12 @@ def exercise(work, language):
     check_local_flags(catalog, records, invoke)
     print("AGENT-006", language, "invoice inspect listed once and both validate --label flags checked", flush=True)
     _record("agent005=partial")
-    _record("agent006=partial")
+    if language == "rust":
+        from .catalog_fidelity import rust_reference
+        rust_reference(upstream, check_json)
+        _record("agent006=verified")
+    else:
+        _record("agent006=partial")
     return scope
 
 

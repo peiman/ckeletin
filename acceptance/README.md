@@ -189,8 +189,27 @@ The corresponding command must list the flag once with `long: label`,
 command's flag cannot stand in for a missing local flag. The diagnostic
 names the path and the mismatched field.
 
-AGENT-006 remains partial. Other command surfaces, aliases and combinations
-still need independent checks.
+These demo calls alone give partial AGENT-006 evidence for Go and Python.
+For Rust, the [reference check](catalog_fidelity.py) also builds the
+unmodified pinned CLI. An [independent reader](consumer/reference/catalog.rs)
+compiles its parser definitions against the same clap library. It reads
+the built tree without calling the catalog adapter. Compare command paths,
+descriptions, flag ownership, requiredness, value consumption and parser
+exits in both directions. A plausible extra name is as misleading as a
+missing one. The reader stops on an unsupported parser shape.
+
+A root-only option added to the parser must appear under `root_flags`, work
+before `ping`, fail after it and disappear after restoration. Help and
+version exits appear in `parser_exits` at their own paths. The dispatched
+`version` command still produces a machine-readable result. These are Rust
+extensions under [FB-044](../feedback/register.json). Other implementations
+may represent the same distinction differently. Neither missing optional
+group metadata nor missing counts imply that all combinations are valid.
+
+Rust verification needs the successful machine and lifecycle observations
+for the same attempt, a unique verification marker and no competing partial
+or violation marker. A mismatch fails AGENT-006. A build or setup error
+cannot produce a verification marker.
 
 **AGENT-006 experiment · Does one argument mean one value?**
 
