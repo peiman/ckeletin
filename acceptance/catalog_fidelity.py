@@ -15,12 +15,17 @@ def compare(expected, actual, path="catalog"):
         raise CatalogViolation(f"{path}: wrong JSON type")
     if isinstance(expected, dict):
         for key, value in expected.items():
-            compare(value, actual.get(key), f"{path}.{key}")
+            if key not in actual:
+                raise CatalogViolation(f"{path}: missing {key}")
+            compare(value, actual[key], f"{path}.{key}")
         # Unknown extensions are allowed. Known claims absent from the parser
         # must not invent extra flags, choices or positional constraints.
         for key in ("commands", "flags", "global_flags", "parser_exits", "root_flags",
-                    "exclusive_groups", "positional_args", "aliases", "short", "possible_values"):
+                    "positional_args", "aliases", "valid_args", "possible_values"):
             if key not in expected and key in actual and actual[key] != []:
+                raise CatalogViolation(f"{path}: unexpected {key}")
+        for key in ("short", "default", "value_count", "exclusive_groups", "external_subcommands"):
+            if key not in expected and key in actual:
                 raise CatalogViolation(f"{path}: unexpected {key}")
     elif isinstance(expected, list):
         if len(expected) != len(actual):

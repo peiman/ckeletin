@@ -10,6 +10,9 @@ import tempfile
 
 import pytest
 
+from .catalog_fidelity import rust_reference
+from .go_catalog import go_reference
+from .python_catalog import python_reference
 from .consumer import golang, python_cli, rust
 from .consumer.project import environment, replace
 from .envelope import Envelopes, EnvelopeViolation
@@ -17,6 +20,7 @@ from .inventory import CatalogViolation, expected_exit, invoice_call, plan, requ
 from .lifecycle import initialize
 
 ADAPTERS = {"go": golang, "python": python_cli, "rust": rust}
+REFERENCES = {"go": go_reference, "python": python_reference, "rust": rust_reference}
 ENV_KEYS = {"go": "DEMO_APP_OUTPUT_FORMAT", "python": "CKELETIN_APP_OUTPUT_FORMAT", "rust": "DEMO_JSON"}
 
 
@@ -287,12 +291,8 @@ def exercise(work, language):
     check_local_flags(catalog, records, invoke)
     print("AGENT-006", language, "invoice inspect listed once and both validate --label flags checked", flush=True)
     _record("agent005=partial")
-    if language == "rust":
-        from .catalog_fidelity import rust_reference
-        rust_reference(upstream, check_json)
-        _record("agent006=verified")
-    else:
-        _record("agent006=partial")
+    REFERENCES[language](upstream, check_json)
+    _record("agent006=verified")
     return scope
 
 

@@ -368,16 +368,16 @@ jobs:
         run: |
           python -m acceptance.machine "${{ matrix.case }}"
           grep -Fx agent005=partial "$GITHUB_OUTPUT"
-          grep -Fx 'agent006=${{ matrix.case == 'rust' && 'verified' || 'partial' }}' "$GITHUB_OUTPUT"
+          grep -Fx agent006=verified "$GITHUB_OUTPUT"
       - name: Record AGENT-006 verification
-        if: matrix.case == 'rust' && steps.machine.outputs.agent006 == 'verified'
+        if: steps.machine.outputs.agent006 == 'verified'
         run: echo "Compared the reference catalog with the built parser before, during and after a root-only option change and exercised the generated application."
       - name: Record AGENT-006 partial evidence
         if: steps.machine.outputs.agent006 == 'partial'
         run: echo "The catalog supplied the required invoice argument and the CLI rejected its omission. The catalog listed invoice inspect once and described --label on both validation commands."
       - name: Record AGENT-006 violation
         if: failure() && steps.machine.outputs.agent006 == 'failed'
-        run: echo "A command path, local flag, exclusive group or positional count failed validation. See the diagnostic above."
+        run: echo "A reference or generated catalog check failed. See the diagnostic above."
       - name: Record AGENT-005 partial evidence
         if: steps.machine.outputs.agent005 == 'partial'
         run: echo "The generated CLI recovered from an omitted ID and saved one customer through the shell."
