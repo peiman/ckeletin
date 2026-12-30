@@ -99,6 +99,18 @@ jobs:
       - name: Record TEST-002 verification
         if: steps.coverage.outputs.test002 == 'verified'
         run: echo "The statement floor and the standard validation command passed both controls."
+      - name: Check enforcement audit
+        id: audit
+        if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"
+        run: |
+          python -m acceptance.audit "${{ matrix.case }}"
+          grep -Fx enf004=partial "$GITHUB_OUTPUT"
+      - name: Record ENF-004 partial evidence
+        if: steps.audit.outputs.enf004 == 'partial'
+        run: echo "The audit caught a missing decision and a same-count substitution."
+      - name: Record ENF-004 violation
+        if: failure() && steps.audit.outputs.enf004 == 'failed'
+        run: echo "The audit failed a decision tracking control."
       - name: Check generator completeness
         id: completeness
         if: "!cancelled() && matrix.suite == 'acceptance/lifecycle.py'"

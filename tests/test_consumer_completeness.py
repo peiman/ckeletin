@@ -46,7 +46,8 @@ def test_only_observed_violations_mark_failure(tmp_path, monkeypatch, probe, key
         assert not path.exists()
 
 
-@pytest.mark.parametrize("rule,step", [("ENF-005", "Check generator completeness"),
+@pytest.mark.parametrize("rule,step", [("ENF-004", "Check enforcement audit"),
+                                       ("ENF-005", "Check generator completeness"),
                                        ("ENF-006", "Check violation proof"),
                                        ("ENF-008", "Check dangling anchors"),
                                        ("ENF-010", "Check published reports")])
@@ -57,7 +58,9 @@ def test_generator_evidence_requires_the_current_attempt(tmp_path, lang, rule, s
     job = {"name": name, "id": 29, "run_id": 71, "run_attempt": 2, "status": "completed"}
     case = {"name": "Confirm lifecycle and released updater cases", "conclusion": "success"}
     check = {"name": step, "conclusion": "success"}
-    partial = rule in {"ENF-006", "ENF-008"}
+    partial = rule in {"ENF-004", "ENF-006", "ENF-008"}
+    # Other rules also have static evidence from inspecting the published report.
+    fallback = "unverified" if rule == "ENF-004" else "partial"
     label = "partial evidence" if partial else "verification"
     marker = {"name": f"Record {rule} {label}", "conclusion": "success"}
     violation = {"name": f"Record {rule} violation", "conclusion": "skipped"}
@@ -68,14 +71,17 @@ def test_generator_evidence_requires_the_current_attempt(tmp_path, lang, rule, s
     for steps, conclusion, expected in [
         (passed, "success", "partial" if partial else "verified"),
         (failed, "failure", "failed"),
-        (passed, "failure", "partial"),
-        (passed[1:], "success", "partial"),
-        ([case], "success", "partial"),
-        (passed + [marker], "success", "partial"),
-        ([case, check, violation], "success", "partial"),
-        ([case, marker, violation], "success", "partial"),
-        ([case, check, marker, failed[2]], "success", "partial"),
-        (failed[:2], "failure", "partial"),
+        (passed, "failure", fallback),
+        (passed[1:], "success", fallback),
+        ([case], "success", fallback),
+        (passed + [marker], "success", fallback),
+        ([case, check, violation], "success", fallback),
+        ([case, marker, violation], "success", fallback),
+        ([case, check, marker, failed[2]], "success", fallback),
+        (failed[:2], "failure", fallback),
+        (passed + [check], "success", fallback),
+        ([case, dict(check, conclusion="skipped"), marker, violation], "success", fallback),
+        ([case, check, dict(marker, conclusion="skipped"), violation], "success", fallback),
     ]:
         current = dict(job, conclusion=conclusion, steps=steps)
         outcome = health.outcome([prior, current], name, 71, 2)

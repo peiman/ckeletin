@@ -603,6 +603,19 @@ no execution credit for the requirements it lists.
 
 ### Generator, release and scaffold checks
 
+The [ENF-004 check](audit.py) follows one decision in each reference project.
+Go checks ADR-001, Rust checks license and advisory scanning, and Python
+checks the command length limit. In disposable copies, the native gate must
+accept the original audit, reject a deleted row and reject a different
+decision in its place. Restoring the original bytes must pass again.
+Run `task test:consumers -- -k test_audit` for all three.
+
+This gives partial evidence. A mapping and its table can omit the same
+decision. A row can cover only one part of a broader policy. Compare the
+decision with the tool and the documented gaps before relying on its
+coverage. For example, a task naming check cannot establish that CI and
+developers run the same commands.
+
 The [ENF-005 check](completeness.py) runs each native generator on a
 clean copy and checks its IDs, spec version and digest against the family
 manifest. It removes one requirement, replaces another with an unknown ID

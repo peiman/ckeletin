@@ -394,6 +394,15 @@
       "status": "discussing",
       "decision": "discuss",
       "rationale": "Python #58 preserves one result, reports the late failure on stderr and returns nonzero. A second JSON envelope would break consumers. Existing parser and initialization requirements still apply. Exercise a persisted change and an independent caller across implementations before deciding whether the standard needs a distinct outcome. A stream flush alone cannot prove durable storage."
+    },
+    {
+      "id": "FB-044",
+      "reporter": "family-catalog-review",
+      "spec_rule": "CKSPEC-AGENT-006",
+      "summary": "Which visible parser controls should a caller discover in the catalog? Compare --help and --output json catalog on Go abea0a5e, Rust 2f9e31c2 and Python cc66bc6c. All three omit --help. Go and Rust also omit --version. Go accepts --output json --version but rejects catalog --version and the bare version command. Rust and Python list a version command. A global flag would misrepresent a root-only option.",
+      "status": "discussing",
+      "decision": "discuss",
+      "rationale": "Keep AGENT-006 partial. Its hidden-entry allowance does not address these visible controls. Decide how to express parser exits and root-only options before asserting completeness. Compare the built parser and the emitted catalog in both directions. In a disposable Rust copy, add a fictional global or ping flag to the serialized data alone. The eight catalog tests still passed and the CLI rejected the flag. Keep the inverse control too. A parser-only global with choices and an alias appeared in JSON and worked at runtime. Confirm legitimate new options still pass without maintaining another command list."
     }
   ]
 }
