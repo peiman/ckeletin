@@ -38,6 +38,14 @@ def inspect_rows(rows, expected, other):
         raise Violation(f"{TARGET}: expected {expected}, got {target}")
 
 
+def mapping_fields(language, fields):
+    # Python pairs the honor-system level with a local audit status.
+    # Only the public fields should round-trip through the JSON report.
+    if language == "python" and fields["enforcement_level"] == "honor-system":
+        return dict(fields, coverage="honor-system")
+    return fields
+
+
 def exercise(language, work):
     root = unpack(work, "py" if language == "python" else language, "next")
     path = root / FILES[language]
@@ -60,7 +68,8 @@ def exercise(language, work):
         ("restored", {}, []),
     ]:
         fields = control | changes
-        path.write_text(patch(language, original, TARGET, fields))
+        inputs = mapping_fields(language, fields)
+        path.write_text(patch(language, original, TARGET, inputs))
         report.unlink()
         run(root, *COMMANDS[language])
         result = json.loads(report.read_bytes())

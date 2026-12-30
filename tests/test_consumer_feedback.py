@@ -66,3 +66,14 @@ def test_feedback_evidence_requires_the_current_attempt(tmp_path, lang):
         assert row["status"] == expected
         if expected != "unverified":
             assert row["url"].endswith("/job/29")
+
+
+def test_honor_control_sets_local_coverage_without_changing_report_fields():
+    fields = {"enforcement_level": "honor-system", "violation_tests": []}
+    native = feedback.mapping_fields("python", fields)
+    assert native == {**fields, "coverage": "honor-system"}
+    assert "coverage" not in fields
+    for language in ("rust", "go"):
+        assert feedback.mapping_fields(language, fields) == fields
+    structural = {"enforcement_level": "structural"}
+    assert feedback.mapping_fields("python", structural) == structural
