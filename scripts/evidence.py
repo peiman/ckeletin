@@ -249,6 +249,16 @@ def assess(lang, root, spec, lifecycle, *, pin=None, authority=None, audit_revie
             "ID, rejected bad input and saved one customer, confirmed by a fresh listing and the stored records. "
             "Review whether the guide and shell suffice for every supported task without another interface.",
             url=lifecycle["url"])
+    if lifecycle and lifecycle.get("gaps") == "failed":
+        observations["CKSPEC-ENF-003"] = finding(
+            "failed", "A published decision lacks a mechanism or gap. See the job for the affected row.",
+            url=lifecycle["url"])
+    elif (lifecycle and lifecycle.get("status") == "success" and lifecycle.get("gaps") == "partial"
+          and lifecycle.get("cases_confirmed") is True):
+        observations["CKSPEC-ENF-003"] = finding(
+            "partial", "Inspected mechanism and gap fields for partial and honor-system decisions. "
+            "One native guard rejected blanks and TBD in both fields. Review the named tools, "
+            "remaining responsibilities and reasons automation is infeasible.", url=lifecycle["url"])
     audit = enforcement_review(lang, root, pin, audit_review)
     if lifecycle and lifecycle.get("audit") == "failed":
         observations["CKSPEC-ENF-004"] = finding(

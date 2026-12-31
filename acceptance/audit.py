@@ -76,26 +76,33 @@ def mutations(text, probe):
     return missing, "".join(lines)
 
 
-def validate(probe, result, refusal=None):
+def native_result(command, marker, diagnostics, result):
+    """Require one success event or an attributable refusal from the real audit."""
     output = result.stdout + "\n" + result.stderr
     lines = [line.strip() for line in output.splitlines()]
-    if probe == PROBES["go"]:
+    if command[0] == "go":
         events = [line.split()[1] for line in lines
                   if line.startswith("--- ") and " TestEnforcementAudit (" in line]
         if events != (["PASS:"] if result.returncode == 0 else ["FAIL:"]):
             raise RuntimeError(f"Expected one TestEnforcementAudit result: {output[-800:]}")
-    passed = sum(line.startswith(probe.passed) for line in lines)
-    errors = [line for line in lines if line in (probe.missing, probe.unknown)]
+    passed = sum(line.startswith(marker) for line in lines)
+    errors = [line for line in lines if line in diagnostics]
     if result.returncode == 0 and passed == 1 and not errors:
-        if refusal:
-            raise Violation(f"Native gate accepted a changed row for {probe.decision}")
+        return None
+    if result.returncode == 1 and not passed and len(errors) == 1:
+        return errors[0]
+    raise RuntimeError(f"Could not attribute audit result: {output[-800:]}")
+
+
+def validate(probe, result, refusal=None):
+    observed = native_result(probe.command, probe.passed, (probe.missing, probe.unknown), result)
+    if observed == refusal:
         return
-    if result.returncode == 1 and not passed:
-        if errors == [refusal]:
-            return
-        if not refusal and probe.missing != DRIFT and errors == [probe.missing]:
-            raise Violation(f"Missing decision in the published audit: {probe.decision}")
-    raise RuntimeError(f"Could not attribute audit result for {probe.decision}: {output[-800:]}")
+    if observed is None:
+        raise Violation(f"Native gate accepted a changed row for {probe.decision}")
+    if not refusal and probe.missing != DRIFT and observed == probe.missing:
+        raise Violation(f"Missing decision in the published audit: {probe.decision}")
+    raise RuntimeError(f"Unexpected audit result for {probe.decision}: {observed}")
 
 
 def exercise(language, work):
@@ -126,10 +133,10 @@ def exercise(language, work):
     observe("restored", original)
 
 
-def record(status):
+def record(status, key="enf004"):
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a") as out:
-            print(f"enf004={status}", file=out)
+            print(f"{key}={status}", file=out)
 
 
 def check(language, work):

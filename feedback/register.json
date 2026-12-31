@@ -403,6 +403,15 @@
       "status": "rejected",
       "decision": "reject",
       "rationale": "Keep AGENT-006 at 0.20.0. Reject making these extension names mandatory or imposing one position for every root option. All three references distinguish parser_exits and root_flags. Go accepts its trial root flag with --version and rejects it on either side of ping. Rust accepts its flag before ping. Python accepts its flag before hello and now honors both globals after a child too. A tolerant Go reader kept all five commands. An older reader with DisallowUnknownFields rejected parser_exits. Check each pinned parser against the emitted catalog in both directions. An invented default escaped the first comparison. See acceptance/README.md and the executable checks in acceptance/machine.py. Reconsider a shared placement field if a caller needs to construct these invocations from the catalog alone."
+    },
+    {
+      "id": "FB-045",
+      "reporter": "family-enforcement-review",
+      "spec_rule": "CKSPEC-ENF-003",
+      "summary": "Should the rule distinguish a missing check from a limit of automation? At Go e997a53b, replace the generated constant in cmd/ping.go with its literal value and run task validate:constants. At Python 4cf72573, compare a static import of application logic from framework with import_module of the same target. At Rust 478a0ab2, remove just the reason from Entry point minimality and run just conform-report.",
+      "status": "discussing",
+      "decision": "discuss",
+      "rationale": "The Go and Python checks caught stale generated keys and static imports respectively. A literal caller key and a dynamic import passed. Fixed targets could be checked. All three native gates accepted circular prose. Requiring a claim of impossibility could discourage honest documentation of work still to do. Keep grading against 0.20.0. Before changing the wording, ask whether a maintainer can distinguish a proposed check from a decision requiring design context in each example."
     }
   ]
 }

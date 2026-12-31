@@ -7,7 +7,7 @@
 
 implementation: ckeletin-go
 spec_version: 0.20.0
-report_date: '2026-12-30'
+report_date: '2026-12-31'
 scope: declarations
 spec_sha256: 551ed4480cbd63098eb59040a9a38bf01ad7043d6139e336d2ae86a8e8dd66c1
 requirements:
@@ -263,13 +263,15 @@ requirements:
       fails the test checks.
   CKSPEC-ENF-003:
     status: declared
-    evidence: The framework audit check requires a gap for every partial or honor-system row.
-      Review whether each explanation describes the remaining work and why it cannot be automated.
+    evidence: TestEnforcementAudit checks for an enforcement mechanism and a gap on partial
+      and honor-system rows. It rejects standalone placeholders such as TBD. Reviewers assess
+      the actual tool, the unguarded behavior and why further automation is infeasible.
     enforcement_level: test
     tests:
     - go test -count=1 -run '^TestEnforcementAudit' ./test/conformance
     violation_tests:
     - test/conformance/audit_test.go::TestEnforcementAuditInventory
+    - test/conformance/audit_test.go::TestEnforcementAuditPlaceholders
   CKSPEC-ENF-004:
     status: declared
     evidence: TestEnforcementAudit compares the numbered framework ADR files with ADR-014

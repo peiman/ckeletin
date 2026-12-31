@@ -109,6 +109,7 @@ def outcome(jobs, name, run, attempt):
             "envelope": output_observation(machine, "OUT-003", "OUT-002", None),
             "streams": output_observation(shadow, "OUT-001", "OUT-004", "verified"),
             "shadow": output_observation(shadow, "OUT-004", "OUT-001", "verified"),
+            "gaps": marked_observation("Check enforcement gaps", "ENF-003", "partial"),
             "audit": marked_observation("Check enforcement audit", "ENF-004", "partial"),
             "proof": marked_observation("Check violation proof", "ENF-006", "partial"),
             "anchors": marked_observation("Check dangling anchors", "ENF-008", "partial"),
