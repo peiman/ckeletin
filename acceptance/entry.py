@@ -17,16 +17,20 @@ ENTRIES = {
         "business": ("return output.Execute", "_ = 20 * 25 / 100\n\treturn output.Execute"),
         "config": ("os.Exit(run())", '_ = os.Getenv("DEMO_MODE") == "fast"\n\tos.Exit(run())'),
         "status": ("os.Exit(run())", "os.Exit(run() + 1)"),
+        "discard": ("os.Exit(run())", "run(); os.Exit(0)"),
     }),
     "python": ("app/__main__.py", python_cli, {
         "business": ("return main()", "tax = 20 * 0.25\n    return main()"),
         "config": ("raise SystemExit", 'import os\n    fast = os.getenv("DEMO_MODE") == "fast"\n    raise SystemExit'),
         "status": ("SystemExit(entry())", "SystemExit(entry() + 1)"),
+        "discard": ("raise SystemExit(entry())", "entry()"),
     }),
     "rust": ("crates/cli/src/main.rs", rust, {
         "business": ("std::process::exit", "let _tax = 20 * 25 / 100;\n    std::process::exit"),
         "config": ("std::process::exit", 'let _fast = std::env::var("DEMO_MODE").unwrap_or_default() == "fast";\n    std::process::exit'),
-        "status": ("));", ") + 1);"),
+        "status": ("))", ") + 1)"),
+        # Replace the exit function with a no-op that still evaluates its argument.
+        "discard": ("std::process::exit", "(|_: i32| ())"),
     }),
 }
 
@@ -77,8 +81,17 @@ def expect_status(project, build, code):
         raise ValueError("Unexpected status control command")
 
 
-def challenge(project, language, path, controls, build):
-    if set(controls) != {"business", "config", "status"}:
+def expect_discarded(project, build, baseline):
+    # cli() rightly refuses a success exit with an error response in ordinary runs.
+    result = run(project, *build(project), "customer", "validate", "bad", check=False)
+    value = json.loads(result.stdout)
+    if (result.returncode != 0 or result.stderr
+            or any(value[key] != baseline[key] for key in ("command", "status", "data", "error"))):
+        raise ValueError("Expected a discarded failure status with the validation error intact")
+
+
+def challenge(project, language, path, controls, build, baseline):
+    if set(controls) != {"business", "config", "status", "discard"}:
         raise ValueError("Missing entry control")
     if rejected(project, language):
         raise ValueError("Entry differs from the scaffold bootstrap. Review the change.")
@@ -89,6 +102,8 @@ def challenge(project, language, path, controls, build):
             if kind == "status":
                 # Show that the edited file actually controls the process exit.
                 expect_status(project, build, 43)
+            elif kind == "discard":
+                expect_discarded(project, build, baseline)
             if not rejected(project, language):
                 raise ValueError(f"Entry check missed {kind}")
             print("ARCH-006", language, kind, "detected")
@@ -104,11 +119,13 @@ def relocated_rust(project, path, build):
     if target.exists():
         raise ValueError("Rust alternate entry already exists")
     try:
-        target.write_bytes(path.read_bytes())
+        # The diverging exit call may be a tail expression in the relocated binary.
+        target.write_bytes(path.read_bytes().replace(b"));", b"))"))
         replace(manifest, "[package]", "[package]\nautobins = false")
         replace(manifest, 'path = "src/main.rs"', 'path = "src/application.rs"')
         if rejected(project, "rust"):
             raise ValueError("Clean relocated entry rejected")
+        expect_status(project, build, 42)
         replace(target, *ENTRIES["rust"][2]["status"])
         expect_status(project, build, 43)
         if not rejected(project, "rust"):
@@ -152,8 +169,10 @@ def check(language, work):
             result = cli(project, program, name, "validate", value, code=code)
             if result["command"] != f"{name} validate":
                 raise ValueError("Unexpected validation command")
+            if name == "customer" and code == 42:
+                baseline = result
     print("ARCH-006", language, "unchanged entry, customer and invoice returned 0 and 42")
-    challenge(project, language, path, controls, adapter.build)
+    challenge(project, language, path, controls, adapter.build, baseline)
     enforcement(project, language, path, adapter.build)
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a") as out:

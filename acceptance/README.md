@@ -752,7 +752,10 @@ or direct manual uploads.
 
 The [ENF-007 check](feedback.py) runs each pinned reference generator in
 a disposable copy. It changes one automated requirement (ARCH-001) and
-checks the published feedback by ID. An empty check list triggers
+checks the published feedback by ID. Each generator must round-trip every
+enforcement level in the [schema](../spec/_schema.yaml). This exercises the
+report vocabulary. It cannot establish that the label matches the mechanism
+or that a stronger one is feasible. An empty check list triggers
 `missing-check`. Below the equally strong structural and compile-time
 levels, `review-enforcement` asks whether stronger enforcement is feasible.
 That decision still needs judgment. Above honor-system, a missing test
@@ -1156,10 +1159,13 @@ commands and checks that the entry file stays byte-for-byte unchanged.
 Both commands must return 0 for a valid identifier and 42 for an invalid one.
 
 The Go and Rust entry tests and Python's static quality gate inspect the
-syntax of their own scaffold. Each must accept the original and reject three separate
-edits that calculate a value, read a mode from the environment or change
-the exit status. The last edit must also change the observed status from
-42 to 43. The check restores the source after each trial.
+syntax of their own scaffold. Each must accept the original and reject
+four separate edits. Two add a calculation or read an environment variable.
+One changes the observed exit from 42 to 43. The last discards the result.
+The process must then exit 0 with the original validation error still in
+the JSON response and no diagnostic on stderr. The check restores the
+source after each trial. The [enforcement comparison](../research/enforcement-choice.md)
+explains why both status edits matter.
 
 The result is **partial**. A reviewer still needs to trace what the startup
 calls do and judge whether the entry is small enough to exclude from coverage.
@@ -1174,8 +1180,9 @@ of that expression in a comment? Can the application still return 42 after
 the source is restored? Both checks must pass. Python invokes the static
 quality gate so removing the layer check from that gate cannot leave the
 trial green. Rust also selects another binary source in Cargo while leaving
-the original entry intact. The clean alternative must pass. Editing its
-exit status must change the running program and trigger the entry diagnostic.
+the original entry intact. The relocated exit call without a trailing
+semicolon must pass and still return 42. Editing its status must change
+the running program and trigger the entry diagnostic.
 
 Only a successful current lifecycle job with both observation markers and
 confirmed cases earns **Partial**. This establishes that a generated project

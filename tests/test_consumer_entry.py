@@ -1,4 +1,5 @@
 """A template match and successful commands cannot establish design intent."""
+import json
 from subprocess import CompletedProcess
 
 import pytest
@@ -34,10 +35,10 @@ def test_control_restores_source_after_a_miss(tmp_path, monkeypatch):
     monkeypatch.setattr(entry, "rejected", lambda *a: False)
     controls = entry.ENTRIES["go"][2]
     with pytest.raises(ValueError, match="missed business"):
-        entry.challenge(tmp_path, "go", path, controls, None)
+        entry.challenge(tmp_path, "go", path, controls, None, None)
     assert path.read_bytes() == original
     with pytest.raises(ValueError, match="Missing"):
-        entry.challenge(tmp_path, "go", path, {}, None)
+        entry.challenge(tmp_path, "go", path, {}, None, None)
 
 
 def test_customization_cannot_change_entry_or_earn_credit(tmp_path, monkeypatch):
@@ -82,7 +83,7 @@ def test_entry_evidence_is_partial_and_attempt_bound(tmp_path, lang):
 def test_exit_edit_must_reach_the_running_program(tmp_path, monkeypatch):
     path = tmp_path / "main.go"
     path.write_text("os.Exit(run())")
-    controls = {"status": ("os.Exit(run())", "os.Exit(run() + 1)"), "business": None, "config": None}
+    controls = {"status": ("os.Exit(run())", "os.Exit(run() + 1)"), "business": None, "config": None, "discard": None}
     monkeypatch.setattr(entry, "rejected", lambda *a: False)
 
     def wrong_exit(project, program, *args, code):
@@ -92,7 +93,7 @@ def test_exit_edit_must_reach_the_running_program(tmp_path, monkeypatch):
 
     monkeypatch.setattr(entry, "cli", wrong_exit)
     with pytest.raises(AssertionError, match="still returned 42"):
-        entry.challenge(tmp_path, "go", path, controls, lambda project: ["demo"])
+        entry.challenge(tmp_path, "go", path, controls, lambda project: ["demo"], None)
     assert path.read_text() == "os.Exit(run())"
 
 
@@ -151,7 +152,8 @@ def test_rust_cannot_pass_by_reading_an_unused_main(tmp_path, monkeypatch):
         return False
 
     def cli(project, program, *args, code):
-        assert code == 43 and b"+ 1" in alternate.read_bytes()
+        assert code in (42, 43)
+        assert alternate.read_bytes() == original.replace(b"));", b"))" if code == 42 else b") + 1)")
         assert 'path = "src/application.rs"' in manifest.read_text()
         return {"command": "customer validate"}
 
@@ -186,3 +188,32 @@ def test_enforcement_requires_its_own_current_observation(tmp_path, lang):
         assert grade(steps[:i] + steps[i+1:])["status"] == "unverified"
         assert grade(steps + [step])["status"] == "unverified"
         assert grade(steps[:i] + [dict(step, conclusion="skipped")] + steps[i+1:])["status"] == "unverified"
+
+
+@pytest.mark.parametrize("code,status,stderr,message", [
+    (42, "error", "", "invalid ID"),
+    (0, "success", "", "invalid ID"),
+    (0, "error", "unexpected diagnostic", "invalid ID"),
+    (0, "error", "", ""),
+    (0, "error", "", "audit disk unavailable"),
+])
+def test_discard_requires_a_real_error_with_success_exit(tmp_path, monkeypatch, code, status, stderr, message):
+    response = {"command": "customer validate", "data": None, "status": status, "error": {"message": message}}
+    monkeypatch.setattr(entry, "run", lambda *a, **kw: CompletedProcess([], code, json.dumps(response), stderr))
+    baseline = dict(response, status="error", error={"message": "invalid ID"})
+    with pytest.raises(ValueError, match="discard"):
+        entry.expect_discarded(tmp_path, lambda project: ["demo"], baseline)
+
+
+def test_native_guard_must_reject_discard_even_after_detecting_arithmetic(tmp_path, monkeypatch):
+    path = tmp_path / "main.go"
+    original = b"os.Exit(run())\r\n"
+    path.write_bytes(original)
+    controls = entry.ENTRIES["go"][2]
+    monkeypatch.setattr(entry, "rejected", lambda *a: b"+ 1" in path.read_bytes())
+    monkeypatch.setattr(entry, "expect_status", lambda *a: None)
+    monkeypatch.setattr(entry, "expect_discarded", lambda *a: None)
+    with pytest.raises(ValueError, match="missed discard"):
+        ordered = {k: controls[k] for k in ("status", "discard", "business", "config")}
+        entry.challenge(tmp_path, "go", path, ordered, None, None)
+    assert path.read_bytes() == original

@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from scripts.schema import enum_values
+
 from .consumer.project import run, unpack
 from .consumer.reports import COMMANDS, FILES, patch
 
@@ -46,6 +48,16 @@ def mapping_fields(language, fields):
     return fields
 
 
+def level_cases():
+    """Probe the published vocabulary, holding the underlying check fixed."""
+    for level in sorted(enum_values("enforcement_level")):
+        fields = {"enforcement_level": level}
+        if level == "honor-system":
+            fields["violation_tests"] = []
+        signals = [] if level in {"compile-time", "structural"} else ["review-enforcement"]
+        yield level, fields, signals
+
+
 def exercise(language, work):
     root = unpack(work, "py" if language == "python" else language, "next")
     path = root / FILES[language]
@@ -59,12 +71,9 @@ def exercise(language, work):
     control = dict(enforcement_level="structural", checks=claim["checks"],
                    violation_tests=tests, violation_evidence=claim["evidence"])
     for name, changes, expected in [
-        ("structural", {}, []),
-        ("compile-time", dict(enforcement_level="compile-time"), []),
+        *level_cases(),
         ("no check", dict(checks=[]), ["missing-check"]),
-        ("weaker", dict(enforcement_level="test"), ["review-enforcement"]),
         ("written proof", dict(violation_tests=[]), ["missing-violation-test"]),
-        ("honor", dict(enforcement_level="honor-system", violation_tests=[]), ["review-enforcement"]),
         ("restored", {}, []),
     ]:
         fields = control | changes
