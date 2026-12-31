@@ -77,3 +77,12 @@ def test_honor_control_sets_local_coverage_without_changing_report_fields():
         assert feedback.mapping_fields(language, fields) == fields
     structural = {"enforcement_level": "structural"}
     assert feedback.mapping_fields("python", structural) == structural
+
+
+def test_every_schema_level_gets_a_generator_control():
+    from scripts.schema import enum_values
+    cases = list(feedback.level_cases())
+    assert {name for name, _, _ in cases} == enum_values("enforcement_level")
+    for level, fields, signals in cases:
+        assert fields["enforcement_level"] == level
+        assert signals == ([] if level in {"compile-time", "structural"} else ["review-enforcement"])
