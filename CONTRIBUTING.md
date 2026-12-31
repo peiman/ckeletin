@@ -19,6 +19,10 @@ Record the outcome in the pull request or existing feedback entry.
    compare real examples with the reviewer. For a shared contract, compare
    Go, Rust and Python. Include a downstream application when the impact
    appears there. Record which cases you actually tried.
+   When replacing a safeguard, try a second way to cause the same harm
+   if it challenges a different assumption. Compare what each check
+   catches, which legitimate edits it accepts, when it runs and whether
+   existing projects receive it. See the [enforcement trial](research/enforcement-choice.md).
 3. **Decide what needs to change.** Separate the rule, the implementation
    and the way we measured it. Explain why the evidence supports keeping,
    revising or retiring the rule, or what remains undecided. Follow the
