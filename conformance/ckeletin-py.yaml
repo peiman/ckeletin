@@ -7,7 +7,7 @@
 
 implementation: ckeletin-py
 spec_version: 0.20.0
-report_date: '2026-12-30'
+report_date: '2026-12-31'
 scope: declarations
 spec_sha256: 551ed4480cbd63098eb59040a9a38bf01ad7043d6139e336d2ae86a8e8dd66c1
 requirements:
@@ -129,8 +129,8 @@ requirements:
     - tests/test_layers.py::LayersTest.test_business_imports_are_checked_between_features
   CKSPEC-ARCH-005:
     status: declared
-    evidence: .importlinter forbids framework to import app.logic, app.commands, and app.public.
-      framework/checks/layers.py::import_contracts runs it.
+    evidence: framework/checks/layers.py::import_contracts runs Import Linter with .importlinter
+      to reject static dependencies from framework on app.logic, app.commands or app.public.
     enforcement_level: linter
     tests:
     - framework/checks/layers.py::import_contracts
@@ -244,8 +244,9 @@ requirements:
     - tests/test_conform.py::ConformTest.test_unknown_rung_fails
   CKSPEC-ENF-003:
     status: declared
-    evidence: framework/conform.py::validate refuses a claim below compile-time that has no
-      gap text. framework/conform.py::enforcement_text writes those gaps.
+    evidence: framework/conform.py::validate requires gap text for local decisions and all
+      claims except full compile-time coverage. It rejects standalone placeholders in required
+      gaps and supplied checks.
     enforcement_level: script
     tests:
     - framework/conform.py::validate
