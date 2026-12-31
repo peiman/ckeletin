@@ -7,7 +7,7 @@
 
 implementation: ckeletin-rust
 spec_version: 0.20.0
-report_date: '2026-12-30'
+report_date: '2026-12-31'
 scope: declarations
 spec_sha256: 551ed4480cbd63098eb59040a9a38bf01ad7043d6139e336d2ae86a8e8dd66c1
 requirements:
@@ -141,7 +141,7 @@ requirements:
     - crates/infrastructure/tests/violations/infra_imports_domain.rs
   CKSPEC-ARCH-006:
     status: declared
-    evidence: The entry test compares the syntax of crates/cli/src/main.rs with the command
+    evidence: The entry test reads the binary source selected by Cargo and checks the command
       call, binary identity arguments and exit forwarding. The command implementation still
       needs review.
     enforcement_level: test
