@@ -352,6 +352,10 @@ jobs:
         run: |
           python -m acceptance.entry "${{ matrix.case }}"
           grep -Fx 'arch006=partial' "$GITHUB_OUTPUT"
+          grep -Fx 'enf001=partial' "$GITHUB_OUTPUT"
+      - name: Record ENF-001 partial evidence
+        if: steps.entry.outputs.enf001 == 'partial'
+        run: echo "One native guard rejected executable work, accepted a comment and passed after restoration."
       - name: Record ARCH-006 partial evidence
         if: steps.entry.outputs.arch006 == 'partial'
         run: echo "The entry forwarded command status and rejected three edits. Startup responsibilities still need review."

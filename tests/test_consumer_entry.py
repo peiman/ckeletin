@@ -9,6 +9,10 @@ from scripts import family_health as health
 
 @pytest.mark.parametrize("language,output,code", [
     ("go", "testing: warning: no tests to run", 0),
+    ("go", "log: --- PASS: TestEntryOnlyBootstraps (0.03s)\ntesting: warning: no tests to run", 0),
+    ("rust", "warning: test entry_only_bootstraps ... ok\nrunning 0 tests", 0),
+    ("python", '["app/__main__.py: ARCH-006 failed to inspect file"]', 0),
+    ("python", '["app/__main__.py: ARCH-0060"]', 0),
     ("go", "--- FAIL: TestEntryOnlyBootstraps (0.01s)\ncompile failed", 1),
     ("go", "--- FAIL: Other (0.01s)\nARCH-006:", 1),
     ("rust", "running 0 tests", 0),
@@ -90,3 +94,95 @@ def test_exit_edit_must_reach_the_running_program(tmp_path, monkeypatch):
     with pytest.raises(AssertionError, match="still returned 42"):
         entry.challenge(tmp_path, "go", path, controls, lambda project: ["demo"])
     assert path.read_text() == "os.Exit(run())"
+
+
+def test_python_uses_the_static_gate(tmp_path, monkeypatch):
+    def run(project, python, flag, script):
+        assert "static_failures" in script and "entry_is_bootstrap" not in script
+        return CompletedProcess([], 0, '["app/__main__.py: ARCH-006 expects entry() to return dispatch.main() '
+                                'and the __main__ guard to raise SystemExit(entry())"]', "")
+
+    monkeypatch.setattr(entry, "run", run)
+    assert entry.rejected(tmp_path, "python")
+
+
+@pytest.mark.parametrize("language,output,code", [
+    ("go", "--- PASS: TestEntryOnlyBootstraps (0.01s)\n--- SKIP: TestEntryOnlyBootstraps (0.01s)", 0),
+    ("go", "--- PASS: TestEntryOnlyBootstraps (0.01s)\nARCH-006: failed", 0),
+    ("rust", "test entry_only_bootstraps ... ok\ntest entry_only_bootstraps ... ignored", 0),
+    ("go", "--- FAIL: TestEntryOnlyBootstraps (0.01s)\nARCH-006: failed", 2),
+    ("rust", "test entry_only_bootstraps ... FAILED\nARCH-006: failed", 1),
+    ("rust", "test entry_only_bootstraps ... FAILED\nARCH-006: expected a single binary", 101),
+    ("go", "--- FAIL: TestEntryOnlyBootstraps (0.01s)\nARCH-006: missing file", 1),
+])
+def test_ambiguous_or_unexpected_results_are_inconclusive(tmp_path, monkeypatch, language, output, code):
+    monkeypatch.setattr(entry, "run", lambda *a, **kw: CompletedProcess([], code, output, ""))
+    with pytest.raises(ValueError):
+        entry.rejected(tmp_path, language)
+
+
+def test_native_guard_must_accept_a_comment_and_recover(tmp_path, monkeypatch):
+    path = tmp_path / "main.go"
+    original = b"func main() { os.Exit(run()) }\r\n"
+    path.write_bytes(original)
+    monkeypatch.setattr(entry, "rejected", lambda *a: b"//" in path.read_bytes())
+    with pytest.raises(ValueError, match="comment"):
+        entry.enforcement(tmp_path, "go", path, lambda p: None)
+    assert path.read_bytes() == original
+    results = iter([False, True])
+    monkeypatch.setattr(entry, "rejected", lambda *a: next(results))
+    with pytest.raises(ValueError, match="restored"):
+        entry.enforcement(tmp_path, "go", path, lambda p: None)
+    assert path.read_bytes() == original
+
+
+def test_rust_cannot_pass_by_reading_an_unused_main(tmp_path, monkeypatch):
+    manifest = tmp_path / "Cargo.toml"
+    before = b'[package]\nname = "cli"\n[[bin]]\npath = "src/main.rs"\n'
+    manifest.write_bytes(before)
+    path = tmp_path / "src/main.rs"
+    path.parent.mkdir()
+    original = b'fn main() { std::process::exit(commands::run()); }\n'
+    path.write_bytes(original)
+    alternate = path.with_name("application.rs")
+
+    def only_old_main(*args):
+        assert path.read_bytes() == original
+        return False
+
+    def cli(project, program, *args, code):
+        assert code == 43 and b"+ 1" in alternate.read_bytes()
+        assert 'path = "src/application.rs"' in manifest.read_text()
+        return {"command": "customer validate"}
+
+    monkeypatch.setattr(entry, "rejected", only_old_main)
+    monkeypatch.setattr(entry, "cli", cli)
+    with pytest.raises(ValueError, match="relocated"):
+        entry.relocated_rust(tmp_path, path, lambda p: None)
+    assert path.read_bytes() == original and manifest.read_bytes() == before and not alternate.exists()
+
+
+@pytest.mark.parametrize("lang", ["go", "rust", "py"])
+def test_enforcement_requires_its_own_current_observation(tmp_path, lang):
+    name = "Consumer (" + ("python" if lang == "py" else lang) + ")"
+    spec = {"content_sha256": "a" * 64, "requirements": [{"id": "CKSPEC-ENF-001", "level": "MUST"}]}
+    job = dict(name=name, id=1, run_id=7, run_attempt=2, status="completed", conclusion="success")
+    steps = [dict(name=label, conclusion="success") for label in (
+        "Confirm lifecycle and released updater cases", "Check entry bootstrap", "Record ARCH-006 partial evidence",
+        "Record ENF-001 partial evidence")]
+
+    def grade(steps, **changes):
+        live = health.outcome([dict(job, steps=steps, **changes)], name, 7, 2)
+        return health.assess(lang, tmp_path, spec, live)["requirements"]["CKSPEC-ENF-001"]
+
+    row = grade(steps)
+    assert row["status"] == "partial" and "review" in row["reason"].lower()
+    legacy = dict(steps[0], name="Confirm lifecycle cases")
+    assert grade([legacy] + steps[1:])["status"] == "unverified"
+    assert grade([legacy] + steps + [steps[0]])["status"] == "unverified"
+    assert grade(steps, run_attempt=1)["status"] == "unverified"
+    assert grade(steps, conclusion="failure")["status"] == "unverified"
+    for i, step in enumerate(steps):
+        assert grade(steps[:i] + steps[i+1:])["status"] == "unverified"
+        assert grade(steps + [step])["status"] == "unverified"
+        assert grade(steps[:i] + [dict(step, conclusion="skipped")] + steps[i+1:])["status"] == "unverified"

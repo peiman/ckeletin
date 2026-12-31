@@ -136,6 +136,7 @@ def outcome(jobs, name, run, attempt):
             "mock_policy_finding": (state == "failure" and confirmed("Check dependency injection", "failure")
                                     and confirmed("Record TEST-003 partial evidence", "skipped")
                                     and confirmed("Record TEST-003 local policy finding")),
+            "enforcement_confirmed": confirmed("Record ENF-001 partial evidence"),
             "entry_confirmed": confirmed("Check entry bootstrap") and confirmed("Record ARCH-006 partial evidence"),
             "locations": marked_observation("Check package locations", "ARCH-007"),
             "directed": scoped_observation("Check directed dependencies", "ARCH-002"),

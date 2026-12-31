@@ -129,8 +129,9 @@ requirements:
     - tests/test_layers.py::LayersTest.test_business_imports_are_checked_between_features
   CKSPEC-ARCH-005:
     status: declared
-    evidence: framework/checks/layers.py::import_contracts runs Import Linter with .importlinter
-      to reject static dependencies from framework on app.logic, app.commands or app.public.
+    evidence: framework/checks/layers.py::import_contracts runs Import Linter for static dependencies
+      and checks literal absolute imports via importlib.import_module or __import__ from framework
+      into app.logic, app.commands or app.public.
     enforcement_level: linter
     tests:
     - framework/checks/layers.py::import_contracts

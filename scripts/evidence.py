@@ -446,6 +446,13 @@ def assess(lang, root, spec, lifecycle, *, pin=None, authority=None, audit_revie
             "failed", "Found a forbidden dependency in the pinned source. See the job for the path.",
             url=lifecycle["url"])
     if lifecycle and lifecycle["status"] == "success" and lifecycle.get("entry_confirmed") is True:
+        if lifecycle.get("enforcement_confirmed") is True and lifecycle.get("released_cases_confirmed") is True:
+            guard = {"go": "Go's entry test", "py": "Python's static quality gate",
+                     "rust": "Rust's entry test, including a relocated Cargo binary,"}[lang]
+            observations["CKSPEC-ENF-001"] = finding(
+                "partial", guard + " caught an exit change from 42 to 43 and accepted the same edit "
+                "in a comment. The restored command returned 42. Review which other decisions can be "
+                "automated and whether their guards run in ordinary development.", url=lifecycle["url"])
         observations["CKSPEC-ARCH-006"] = finding(
             "partial", "Adding two commands left the generated entry unchanged. Both returned 0 and 42. "
             "Native checks caught arithmetic, configuration and status edits. The behavior behind "
