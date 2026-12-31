@@ -411,7 +411,7 @@
       "summary": "Should the rule distinguish a missing check from a limit of automation? At Go e997a53b, replace the generated constant in cmd/ping.go with its literal value and run task validate:constants. At Python 4cf72573, compare a static import of application logic from framework with import_module of the same target. At Rust 478a0ab2, remove just the reason from Entry point minimality and run just conform-report.",
       "status": "discussing",
       "decision": "discuss",
-      "rationale": "The Go and Python checks caught stale generated keys and static imports respectively. A literal caller key and a dynamic import passed. Fixed targets could be checked. All three native gates accepted circular prose. Requiring a claim of impossibility could discourage honest documentation of work still to do. Keep grading against 0.20.0. Before changing the wording, ask whether a maintainer can distinguish a proposed check from a decision requiring design context in each example."
+      "rationale": "The Go and Python checks caught stale generated keys and static imports respectively. A literal caller key and a dynamic import passed. Fixed targets could be checked. All three native gates accepted circular prose. Requiring a claim of impossibility could discourage honest documentation of work still to do. Keep grading against 0.20.0. The ENF-001 trial in research/enforcement-feasibility.md found three checks worth adding and a proposed arithmetic ban that rejected harmless presentation work. Before revising the wording, ask a maintainer to distinguish the remaining design decisions from practical automation opportunities."
     }
   ]
 }

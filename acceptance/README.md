@@ -654,9 +654,9 @@ what someone must still inspect and ask why the tool cannot decide it.
 
 | Sample | What the check sees | What a reviewer should challenge |
 | --- | --- | --- |
-| Go ADR-005 | `validate:constants` compares generated keys | A literal in a caller passes. Could a separate check find literals? Who decides which setting the command should use? |
-| Rust entry point | `entry_boundary.rs` checks the call and exit path in `main.rs` | Follow the delegated call. Does the code belong in that layer? |
-| Python ARCH-005 | Import Linter checks static dependencies | A dynamic import reached the same target. Could a fixed name be checked even when an arbitrary runtime name cannot? |
+| Go ADR-005 | `validate:constants` checks generated keys and direct literal arguments in command code. | An existing constant can still select the wrong setting. Does the command honor the documented override? |
+| Rust entry point | `entry_boundary.rs` checks the source Cargo selects for the executable. | Follow the delegated call. Does the code belong in that layer? |
+| Python ARCH-005 | Import Linter checks static dependencies. A syntax check covers selected fixed-name imports. | Which targets come from runtime data? Could another binding change what the loader does? |
 
 A circular explanation can survive every structural check. Compare the
 decision with its implementation before accepting a claim that further
@@ -1155,8 +1155,8 @@ The [ARCH-006 check](entry.py) generates a project, adds customer and invoice
 commands and checks that the entry file stays byte-for-byte unchanged.
 Both commands must return 0 for a valid identifier and 42 for an invalid one.
 
-The Go and Rust tests and the Python layer check inspect the syntax of
-their own scaffold. Each must accept the original and reject three separate
+The Go and Rust entry tests and Python's static quality gate inspect the
+syntax of their own scaffold. Each must accept the original and reject three separate
 edits that calculate a value, read a mode from the environment or change
 the exit status. The last edit must also change the observed status from
 42 to 43. The check restores the source after each trial.
@@ -1165,6 +1165,25 @@ The result is **partial**. A reviewer still needs to trace what the startup
 calls do and judge whether the entry is small enough to exclude from coverage.
 A changed bootstrap can be legitimate. An unexpected shape, broken tool or
 missed control stops the check and leaves the requirement unverified.
+
+### Automated enforcement
+
+The same trial challenges one decision under [ENF-001](../spec/02-enforcement.yaml).
+If a guard rejects a changed exit expression, does it also reject an example
+of that expression in a comment? Can the application still return 42 after
+the source is restored? Both checks must pass. Python invokes the static
+quality gate so removing the layer check from that gate cannot leave the
+trial green. Rust also selects another binary source in Cargo while leaving
+the original entry intact. The clean alternative must pass. Editing its
+exit status must change the running program and trigger the entry diagnostic.
+
+Only a successful current lifecycle job with both observation markers and
+confirmed cases earns **Partial**. This establishes that a generated project
+has an effective check for one decision. It does not show that every workflow
+calls the check. Review the [three examples](../research/enforcement-feasibility.md)
+and identify decisions missing from the audit, tools a project can reasonably
+run and cases that still require design judgment. A passing trial alone cannot
+give a Verified or Reviewed result for ENF-001.
 
 ### Package locations and public imports
 
