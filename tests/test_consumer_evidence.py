@@ -539,3 +539,15 @@ def test_family_health_binds_the_enforcement_review_to_the_right_audit(tmp_path,
     assert grade("py") == "failed"
     table.write_bytes(b"Revised audit")
     assert grade("py") == "partial"
+
+
+def test_pending_review_identifies_the_exact_text_without_granting_approval(tmp_path):
+    changelog = tmp_path / "CHANGELOG.md"
+    assert "sha256" not in health.changelog_review(tmp_path)
+    for contents in (b"Draft\n", b"Draft\r\n"):
+        changelog.write_bytes(contents)
+        row = health.changelog_review(tmp_path)
+        assert row["status"] == "unverified"
+        assert row["path"] == "CHANGELOG.md"
+        assert row["sha256"] == sha256(contents).hexdigest()
+        assert "human" in row["reason"]

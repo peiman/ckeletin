@@ -2,13 +2,15 @@
 
 import json
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
 
 import pytest
+import yaml
 
-from scripts.schema import enum_values
+from scripts.schema import load_schema
 
 from .consumer.project import run, unpack
 from .consumer.reports import COMMANDS, FILES, patch
@@ -48,9 +50,27 @@ def mapping_fields(language, fields):
     return fields
 
 
+def ladder_levels(description, values):
+    """Match the numbered ENF-002 labels to the raw enum before any set conversion."""
+    aliases = {"static analysis / SAST": "sast", "validator script": "script",
+               "automated test": "test", "CI-only check": "ci", "honor system": "honor-system"}
+    parts = re.split(r"\((\d+)\)", description)
+    if parts[1::2] != list("12345678"):
+        raise ValueError("Expected the eight numbered ENF-002 levels")
+    labels = [re.split(r"[;—(]", item, maxsplit=1)[0].strip() for item in parts[2::2]]
+    levels = [aliases.get(label, label) for label in labels]
+    if len(set(levels)) != len(levels) or sorted(levels) != sorted(values):
+        raise ValueError(f"ENF-002 ladder {levels} disagrees with enforcement_level {values}")
+    return levels
+
+
 def level_cases():
     """Probe the published vocabulary, holding the underlying check fixed."""
-    for level in sorted(enum_values("enforcement_level")):
+    path = Path(__file__).resolve().parents[1] / "spec" / "02-enforcement.yaml"
+    requirements = yaml.safe_load(path.read_text(encoding="utf-8"))["requirements"]
+    rule, = (row for row in requirements if row["id"] == "CKSPEC-ENF-002")
+    values = load_schema()["conformance_entry"]["fields"]["enforcement_level"]["values"]
+    for level in ladder_levels(rule["description"], values):
         fields = {"enforcement_level": level}
         if level == "honor-system":
             fields["violation_tests"] = []

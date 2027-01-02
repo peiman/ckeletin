@@ -1,0 +1,26 @@
+{
+  "pin": "9866679dee9106942adf423edc87cfd8ebbef4ee",
+  "sha256": "9e2b6c680cd848497ffdf1b61b1113938b3dddc28b2fd7a88b56a3d4b9ccf22d",
+  "command": "just test",
+  "line": 140,
+  "subset": "cargo test -p domain",
+  "path": "crates/cli/tests/aaa_guide_trial.rs",
+  "probe_sha256": "30784c7a3820dbdb66bc1ec641cdcc59a0e9ee8aafbb3409ab88184e43cf0979",
+  "steps": [
+    {
+      "stage": "subset",
+      "code": 0,
+      "found": false
+    },
+    {
+      "stage": "planted",
+      "code": 101,
+      "found": true
+    },
+    {
+      "stage": "restored",
+      "code": 0,
+      "found": false
+    }
+  ]
+}

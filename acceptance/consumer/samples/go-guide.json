@@ -1,0 +1,26 @@
+{
+  "pin": "aa452c9272fa2b710b32da18b7fbb13b393b044d",
+  "sha256": "61bc23b83a5729c1bb669d4515b77b7f88bc343630b674ccdc8da4829cf91549",
+  "command": "task test",
+  "line": 25,
+  "subset": "go test ./internal/config/commands",
+  "path": ".ckeletin/scripts/scaffold/guide_trial_test.go",
+  "probe_sha256": "860b3ddbec945590667a7d31797f6e5e8dfb08ed2145732bc8f0195cc6991991",
+  "steps": [
+    {
+      "stage": "subset",
+      "code": 0,
+      "found": false
+    },
+    {
+      "stage": "planted",
+      "code": 201,
+      "found": true
+    },
+    {
+      "stage": "restored",
+      "code": 0,
+      "found": false
+    }
+  ]
+}

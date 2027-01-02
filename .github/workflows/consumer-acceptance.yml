@@ -12,6 +12,7 @@ on:
       - 'acceptance/**'
       - 'scripts/family_health.*'
       - 'scripts/evidence.py'
+      - 'scripts/samples.py'
       - 'scripts/consumer_cases.py'
       - 'scripts/aggregate_conformance.py'
       - 'spec/**'
@@ -189,6 +190,9 @@ jobs:
         run: |
           python -m acceptance.feedback "${{ matrix.case }}"
           grep -Fx enf007=verified "$GITHUB_OUTPUT"
+      - name: Record ENF-002 partial evidence
+        if: steps.feedback.outputs.enf007 == 'verified'
+        run: echo "All eight levels matched the published ladder and the generator retained each one."
       - name: Record ENF-007 verification
         if: steps.feedback.outputs.enf007 == 'verified'
         run: echo "Report feedback tracked isolated mapping changes and cleared on restoration."

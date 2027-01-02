@@ -1,0 +1,34 @@
+{
+  "pin": "c3f4da5904ef8f61fd65e9267d62f1ee4090c885",
+  "parent": "de3fc2e499841890a5e590e47119e7d7ef236d71",
+  "commit": "911bffcdd6e86e2fd3330721d0ddf8c44f8075d0",
+  "files": {
+    "framework/checks/layers.py": "e2661f3c2cd1e314884b838b2dd7edfcdcf77cf63df43ec5b88e3451b9bfd1ce",
+    "tests/test_layers.py": "ebf0cc3e0e624826ae550c4b931f585117f0c73c475c7a7db577575d26b4ab9c"
+  },
+  "probe_sha256": "2ed85bf27b6be4219334e73a12aeb0b6f67a83139c6a9f6acc569b5d1ced43cd",
+  "stages": {
+    "parent": {
+      "exit": 1,
+      "observed": [
+        "AssertionError: Lists differ: [] !=",
+        "forbidden framework import app.logic.greeting",
+        "FAILED tests/test_layers.py::LayersTest::test_framework_importing_logic_is_broken"
+      ]
+    },
+    "commit": {
+      "exit": 0,
+      "observed": [
+        "tests/test_layers.py::LayersTest::test_framework_importing_logic_is_broken PASSED",
+        "1 passed"
+      ]
+    },
+    "current": {
+      "exit": 0,
+      "observed": [
+        "tests/test_layers.py::LayersTest::test_framework_importing_logic_is_broken PASSED",
+        "1 passed"
+      ]
+    }
+  }
+}

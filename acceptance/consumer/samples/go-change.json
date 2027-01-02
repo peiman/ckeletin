@@ -1,0 +1,30 @@
+{
+  "pin": "aa452c9272fa2b710b32da18b7fbb13b393b044d",
+  "parent": "d2214a5765d815431fa0bbd23db400b124eb44e7",
+  "commit": "a25f331017216e927e8855e18407dd7402bada29",
+  "files": {
+    ".ckeletin/scripts/config-keys/main.go": "c5fb2ed23ba914bb2ec4a02e6c472b3b40de17b1ef37caf1b2bec28d7829dacd",
+    ".ckeletin/scripts/config-keys/main_test.go": "32e0dba0272488380e1486f62e7d4f73375665276821c137b38ae3b926cb18af"
+  },
+  "probe_sha256": "2ed85bf27b6be4219334e73a12aeb0b6f67a83139c6a9f6acc569b5d1ced43cd",
+  "stages": {
+    "parent": {
+      "exit": 0,
+      "observed": [
+        "Config constants are up-to-date"
+      ]
+    },
+    "commit": {
+      "exit": 201,
+      "observed": [
+        "cmd/ping.go:29:60: use a generated config.Key constant"
+      ]
+    },
+    "current": {
+      "exit": 201,
+      "observed": [
+        "cmd/ping.go:29:60: use a generated config.Key constant"
+      ]
+    }
+  }
+}

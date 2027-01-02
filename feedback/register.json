@@ -420,7 +420,25 @@
       "summary": "Does rank alone predict earlier feedback and lower maintenance cost? On Rust d0363b28 remove the final semicolon in crates/cli/src/main.rs. Compare cargo check with cargo test -p cli --test entry_boundary. See research/enforcement-choice.md for the valid control, two harmful exits and the Go and Python trials.",
       "status": "discussing",
       "decision": "discuss",
-      "rationale": "Keep the preference for early, reliable automation. A stronger type stopped arithmetic but allowed a discarded failure. Two Python checks found different dependencies. A Go behavior test caught a valid but incorrect key. Try comparing the same harms, valid uses and upgrade path before retiring a check. Review the proposed wording and the cost of a real substitution before changing the ladder or its schema. Continue assessing 0.20.0. A generator accepting a label cannot establish feasibility."
+      "rationale": "Keep the preference for early, reliable automation. A stronger type stopped arithmetic but allowed a discarded failure. Two Python checks found different dependencies. A Go behavior test caught a valid but incorrect key. Try comparing the same harms, valid uses and upgrade path before retiring a check. Review the proposed wording and the cost of a real substitution before changing the ladder or its schema. Continue assessing 0.20.0. A generator accepting a label cannot establish feasibility. Check the vocabulary against the numbered rule before generating cases. Removing ci silently reduced the old exercise to seven inputs."
+    },
+    {
+      "id": "FB-047",
+      "reporter": "family-enforcement-review",
+      "spec_rule": "CKSPEC-ENF-002",
+      "summary": "Change only ARCH-001 enforcement_level to the retired design value in a disposable copy. Go c84ed420 generated that report and the reference task conform succeeded. Rust 29f2964b just conform-report succeeded and replaced its report. Python dade2761 refused and preserved its publication.",
+      "status": "discussing",
+      "decision": "discuss",
+      "rationale": "The spec publication validator rejected design in all three report formats. Test rejection before replacing a report in Go and Rust. Preserve the existing report byte for byte and retry with a valid level. Exercise a retired and an invented value separately."
+    },
+    {
+      "id": "FB-048",
+      "reporter": "family-development-review",
+      "spec_rule": "CKSPEC-TEST-004",
+      "summary": "Go a25f3310 added a parser with regression tests. Follow-up 8781861c added two tests for behavior that already worked. Does the literal rule prohibit useful standalone coverage even when each commit works?",
+      "status": "discussing",
+      "decision": "discuss",
+      "rationale": "Keep test and implementation together for behavior changes. Review whether a green characterization test for existing behavior should need an unrelated implementation edit. See research/development-samples.md. No history was rewritten."
     }
   ]
 }

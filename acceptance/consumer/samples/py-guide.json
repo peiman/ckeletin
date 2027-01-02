@@ -1,0 +1,26 @@
+{
+  "pin": "c3f4da5904ef8f61fd65e9267d62f1ee4090c885",
+  "sha256": "47a900e9ebcd972954698d038bf7bf29ba218c6318265b76ec7bb84b469f08f2",
+  "command": "python -m pytest",
+  "line": 30,
+  "subset": "python -m pytest tests/test_docs.py",
+  "path": "tests/test_aaa_guide_trial.py",
+  "probe_sha256": "de875a92ddc75b6b293093c9154d584464065641f8697ea95ca17ea648e62f3f",
+  "steps": [
+    {
+      "stage": "subset",
+      "code": 0,
+      "found": false
+    },
+    {
+      "stage": "planted",
+      "code": 1,
+      "found": true
+    },
+    {
+      "stage": "restored",
+      "code": 0,
+      "found": false
+    }
+  ]
+}
