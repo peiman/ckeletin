@@ -4,13 +4,14 @@ from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 
 import pytest
 
 from .consumer import python_cli
-from .consumer.project import replace, run, unpack
+from .consumer.project import environment, replace, run, unpack
 from .infrastructure import go_reader, injected, python_reader, rust_reader, validate_layers
 
 
@@ -56,6 +57,8 @@ def challenge(language, read, allowed, controls, native=None):
             if native:
                 native(file, target)
             print("ARCH-004", language, kind, origin, "->", target, "detected")
+    if native:
+        native(None, None)
     return None
 
 
@@ -69,13 +72,12 @@ def go(source):
     vendor = "github.com/spf13/viper"
 
     def native(file, target):
+        result = run(source, "task", "validate:layering", check=file is None)
         if file is None:
-            run(source, "task", "validate:layering")
             return
-        lint = run(source, "go-arch-lint", "check", check=False)
-        if lint.returncode != 1 or not any(file.name in line and target in line
-                                           for line in (lint.stdout + lint.stderr).splitlines()):
-            raise ValueError(f"Go linter did not reject {target}")
+        lines = (result.stdout + result.stderr).splitlines()
+        if result.returncode <= 0 or not any(file.name in line and target in line for line in lines):
+            raise ValueError(f"Go layering task did not reject {target}: {result}")
 
     return challenge("go", read, standard.__contains__, {
         "peer": (path, f'package ping\nimport _ "{module}/{peer}"\n', "internal/ping", peer),
@@ -92,12 +94,21 @@ def python(source):
     path = source / "app/logic/archprobe.py"
 
     def native(file, target):
-        script = ("import json\nfrom pathlib import Path\nfrom framework.checks.layers import business_imports\n"
-                  "print(json.dumps(business_imports(Path('.'))))")
-        errors = json.loads(run(source, interpreter, "-c", script).stdout)
-        expected = [f"{file.relative_to(source)}:1: forbidden business import {target}"] if file else []
-        if errors != expected:
-            raise ValueError(f"Unexpected Python inspection: {errors}")
+        # Run the real command, skipping only the nested coverage suite.
+        result = subprocess.run(
+            [*python_cli.build(source), "--output", "json", "check"], cwd=source,
+            env=environment(source) | {"CKELETIN_COVERAGE_CHILD": "1"},
+            text=True, capture_output=True, timeout=1800,
+        )
+        report = json.loads(result.stdout)
+        if file is None:
+            if result.returncode or report["status"] != "success" or report["data"]["failures"]:
+                raise ValueError(f"Unexpected Python check failure: {result}")
+            return
+        expected = f"{file.relative_to(source)}:1: forbidden business import {target}"
+        if (result.returncode != 1 or report["status"] != "error"
+                or report["error"]["code"] != "check" or report["error"]["message"] != expected):
+            raise ValueError(f"Python check did not reject {target}: {result}")
 
     return challenge("python", read, lambda name: name.split(".")[0] in standard, {
         "peer": (path, "from .greeting import greet as hello\n", "app.logic.archprobe", "app.logic.greeting"),
