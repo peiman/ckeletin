@@ -61,6 +61,31 @@ def test_undetected_control_restores_source_without_accusing_the_implementation(
         business.challenge("rust", read, set().__contains__, controls)
 
 
+def test_native_check_must_accept_restored_project(tmp_path):
+    path = tmp_path / "probe"
+    controls = {"peer": (path, "peer", "a", "b"), "external": (path, "external", "a", "vendor")}
+    observed = []
+
+    def read():
+        data = graph, _, imports = snapshot("a", "b")
+        if path.exists():
+            if path.read_text() == "peer":
+                graph["a"].add("b")
+            else:
+                imports["a"].add("vendor")
+        return data
+
+    def native(file, target):
+        assert path.exists() == (file is not None)
+        if observed and file is None:
+            raise ValueError("stale diagnostic after restoration")
+        observed.append(target)
+
+    with pytest.raises(ValueError, match="stale diagnostic"):
+        business.challenge("go", read, set().__contains__, controls, native)
+    assert observed == [None, "b", "vendor"]
+
+
 def test_native_miss_is_inconclusive(tmp_path):
     path = tmp_path / "probe"
     controls = {"peer": (path, "peer", "a", "b"), "external": (path, "external", "a", "vendor")}

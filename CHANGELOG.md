@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- The ARCH-004 controls now run the Go layering task and Python check command on clean, forbidden and restored imports. A disconnected check stops the trial even when its helper detects the import. [FB-023](feedback/register.json) records the limits of this evidence for ENF-006.
+
 - The family checks exercise every declared enforcement level and catch a launcher that reports success after a failed command. [FB-046](research/enforcement-choice.md) proposes how to compare safeguards. ENF-002 still requires review under 0.20.0.
 
 - Consumer qualification can now record a passing replacement check after an earlier run ended. Overlapping final checks and stale passes still stop capture.

@@ -726,6 +726,26 @@ independently exercises a compiled caller. Generating the report checks
 that the named test exists. It cannot establish how that test behaves.
 This example covers one enforcement mechanism. ENF-006 remains partial.
 
+**Check the connection.** On Rust `10bf1ed5`, the launcher example still
+passed when the real dependency assertion ignored its predicate. In a
+disposable application, add an unused `domain` path dependency to the CLI.
+Cargo accepts it. The launcher check must reject it in production and
+accept it under `[dev-dependencies]`. Run
+`cargo test --locked -p cli --test entry_boundary` after refreshing the
+lockfile. The revised `rejects_direct_domain_dependency` runs the actual
+launcher check on both manifests. Replacing only the assertion condition
+with `{ let _ = only_commands(deps); true }` must now fail the example.
+Restore the assertion and manifest and rerun the tests.
+
+The [business dependency controls](business.py) exposed the same problem
+in Go and Python. To repeat the experiment on disposable copies, bypass
+the linter invocation in the Go layering task or remove the call to
+`business_imports` from Python's `find_layer_violations`. Each command
+will then accept the planted peer import even though the helper still
+rejects it. The shared check must stop, then pass after restoration.
+These controls test specific connections. Other claims, including
+written alternatives, need their own evidence.
+
 The [ENF-009 check](release_gate.py) reads the release workflows at the
 pins and checks that publication requires a successful conformance job.
 It runs the reference commands in disposable copies with a controlled
@@ -1130,12 +1150,13 @@ Run `task test:consumers -- -k business_isolation` or
 The [ARCH-004 check](business.py) inspects the business dependencies in
 the pinned source, then plants a peer import and an external dependency
 in disposable copies. Each control must identify the exact source and
-target. The two controls run separately.
+target. The two controls run separately. Go and Python must also
+pass their native checks before injection and after restoration.
 
 | Implementation | What the check observes |
 | --- | --- |
-| Go | Read packages with the `dev` build tag and compare external imports against `go list std`. Inject imports from ping to dev and to Viper. Require the layering linter to name the injected file and dependency. |
-| Python | Inspect static imports with Grimp. Each direct child of `app.logic` owns its submodules. Permit parent package initialization, framework services and the standard library. Require the project check to locate both a relative peer import and a third-party import. |
+| Go | Read packages with the `dev` build tag and compare external imports against `go list std`. Inject imports from ping to dev and to Viper. Require `task validate:layering` to fail and name the injected file and dependency. |
+| Python | Inspect static imports with Grimp. Each direct child of `app.logic` owns its submodules. Permit parent package initialization, framework services and the standard library. Run `python -m app --output json check` with nested coverage disabled. Require a failing exit and the exact diagnostic for each import. |
 | Rust | Read production and build dependencies from Cargo, including aliases and target conditions. Exclude test-only dependencies. Introduce a second domain crate in a temporary workspace and detect a renamed peer and a renamed external crate under a Windows target condition. |
 
 The Rust reference has one domain crate. The probe compiles a module
