@@ -97,3 +97,32 @@ On the next proposed replacement, ask whether one check can be removed
 without losing either refusal or inconveniencing an existing application.
 A successful substitution would tell us more than another example of
 complementary checks.
+
+## Does an earlier check protect the same behavior?
+
+Codex repeated the [launcher trial](../acceptance/entry.py) on generated
+demos from Go c84ed420, Rust 29f2964b and Python dade2761. Run
+`go vet .`, Clippy on the demo binary with `--no-deps -- -D warnings`,
+or Ruff on the entry file with `--select E9,F,B`. Each caught a missing
+function. Each accepted a harmless comment and two harmful changes.
+Incrementing a failed command's exit changed 42 to 43. Discarding it
+returned 0. The error JSON stayed identical. The existing launcher checks
+detected all six changes and accepted restoration. Keep those checks.
+
+A separate Python experiment removed one call from
+`find_layer_violations` at a time. With `business_imports` disconnected,
+the ARCH-004 command probe rejected the missing diagnostic. With
+`import_contracts` disconnected, the static check missed a framework
+import of `app.logic.greeting`, while three callers of the same helper
+in the full test suite still rejected it. The customized demo retained
+customer 456. The ARCH-005 graph still detected both forbidden paths.
+That graph establishes a property of the source. It cannot certify
+the wiring of a specific command.
+
+For ENF-002, agreement between the numbered text and the schema is
+independently testable. Removing `ci` from the schema previously removed
+its own test. Duplicating it disappeared in a set. Compare the raw values
+with the rule before the generator trials. This leaves both the accuracy
+of each label and the strongest feasible mechanism open to review.
+[FB-047](../feedback/register.json) records how a retired label passed
+local generation despite being rejected at the family boundary.

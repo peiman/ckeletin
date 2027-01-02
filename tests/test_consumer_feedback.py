@@ -86,3 +86,35 @@ def test_every_schema_level_gets_a_generator_control():
     for level, fields, signals in cases:
         assert fields["enforcement_level"] == level
         assert signals == ([] if level in {"compile-time", "structural"} else ["review-enforcement"])
+
+
+def test_ladder_and_enum_must_agree_before_probing_generators():
+    levels = [name for name, _, _ in feedback.level_cases()]
+    text = "; ".join(f"({n}) {name}" for n, name in enumerate(levels, 1))
+    assert feedback.ladder_levels(text, levels[::-1]) == levels
+    for changed in (levels[:-1], levels + [levels[-1]], [*levels[:-1], "design"]):
+        with pytest.raises(ValueError, match="ENF-002"):
+            feedback.ladder_levels(text, changed)
+    for changed in (text.replace("(2)", "(3)"), text.replace("test", "design"),
+                    text.replace("structural", "compile-time"), text + "; (9) extra"):
+        with pytest.raises(ValueError, match="ENF-002"):
+            feedback.ladder_levels(changed, levels)
+
+
+def test_ladder_credit_needs_current_prose_check_and_round_trips(tmp_path):
+    spec = {"content_sha256": "a" * 64, "requirements": [{"id": "CKSPEC-ENF-002", "level": "SHOULD"}]}
+    job = {"name": "Consumer (go)", "id": 29, "run_id": 71, "run_attempt": 2,
+           "status": "completed", "conclusion": "success"}
+    steps = [{"name": name, "conclusion": "success"} for name in (
+        "Confirm lifecycle and released updater cases", "Check automatic feedback signals",
+        "Record ENF-007 verification", "Record ENF-002 partial evidence")]
+    steps.append({"name": "Record ENF-007 violation", "conclusion": "skipped"})
+
+    def status(record):
+        observation = health.outcome([dict(job, steps=record)], job["name"], 71, 2)
+        return health.assess("go", tmp_path, spec, observation)["requirements"]["CKSPEC-ENF-002"]["status"]
+
+    assert status(steps) == "partial"
+    for index in range(len(steps)):
+        assert status(steps[:index] + steps[index + 1:]) == "unverified"
+    assert status(steps + [steps[3]]) == "unverified"

@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ### Changed
 
+- Family health can now show partial evidence for a documented test command, a replayed regression, an atomic change and the enforcement vocabulary. [Sample limits](research/development-samples.md) explain what still needs review. The human changelog decision remains separate.
+
 - The ARCH-004 controls now run the Go layering task and Python check command on clean, forbidden and restored imports. A disconnected check stops the trial even when its helper detects the import. [FB-023](feedback/register.json) records the limits of this evidence for ENF-006.
 
 - The family checks exercise every declared enforcement level and catch a launcher that reports success after a failed command. [FB-046](research/enforcement-choice.md) proposes how to compare safeguards. ENF-002 still requires review under 0.20.0.

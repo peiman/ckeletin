@@ -1,0 +1,30 @@
+{
+  "pin": "9866679dee9106942adf423edc87cfd8ebbef4ee",
+  "parent": "d0363b28b953a1ec88a0101ce1a75cd329c22b28",
+  "commit": "32bbb6cf8af49c8f8db71fa5a8d656c67b1a6652",
+  "files": {
+    "crates/cli/tests/entry_boundary.rs": "2faa56a92ecbbc32880984f2edc847f25ba189fc3e7cc27eb126d428b61bf6cc"
+  },
+  "probe_sha256": "2ed85bf27b6be4219334e73a12aeb0b6f67a83139c6a9f6acc569b5d1ced43cd",
+  "stages": {
+    "parent": {
+      "exit": 101,
+      "observed": [
+        "assertion failed: bootstrap_only(&entry)",
+        "test catches_work_inside_the_entry ... FAILED"
+      ]
+    },
+    "commit": {
+      "exit": 0,
+      "observed": [
+        "test catches_work_inside_the_entry ... ok"
+      ]
+    },
+    "current": {
+      "exit": 0,
+      "observed": [
+        "test catches_work_inside_the_entry ... ok"
+      ]
+    }
+  }
+}

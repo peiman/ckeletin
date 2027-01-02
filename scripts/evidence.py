@@ -7,6 +7,7 @@ import re
 from markdown_it import MarkdownIt
 
 from .aggregate_conformance import parse_report
+from .samples import CHANGES
 
 
 def finding(status, reason, **details):
@@ -50,14 +51,16 @@ def changelog_review(root):
 
 
 def _review_text(root, content):
-    missing = finding("unverified", "No current human review record for this changelog.")
     if not content:
-        return missing
+        return finding("unverified", "No readable changelog to match against a human review.")
+    digest = hashlib.sha256(content).hexdigest()
+    missing = finding("unverified", "No current human review of these bytes is recorded. "
+                      "Review the complete file after final release edits.",
+                      path="CHANGELOG.md", sha256=digest)
     try:
         record = parse_report((root / "changelog-review.json").read_bytes())
     except (OSError, ValueError):
         return missing
-    digest = hashlib.sha256(content).hexdigest()
     if not current_review(record, digest):
         return missing
     return finding("reviewed", f"Review recorded by {record['reviewer']} on {record['reviewed_on']} "
@@ -228,7 +231,8 @@ def enforcement_review(lang, root, pin, record):
                    path=path, pin=pin, sha256=digest)
 
 
-def assess(lang, root, spec, lifecycle, *, pin=None, authority=None, audit_review=None):
+def assess(lang, root, spec, lifecycle, *, pin=None, authority=None, audit_review=None,
+           guide_sample=False, change_sample=False):
     observations = changelog(root, lang, pin=pin, authority=authority)
     guide = universal_guide(root)
     observations["CKSPEC-AGENT-001"] = guide
@@ -242,6 +246,22 @@ def assess(lang, root, spec, lifecycle, *, pin=None, authority=None, audit_revie
     observations["CKSPEC-AGENT-004"] = finding(
         "unverified", "A reviewer needs to try a common task in a fresh checkout with AGENTS.md alone. "
         "Record prerequisites, recovery, actual scope and any outside help.")
+    if guide_sample and guide["status"] == "partial":
+        observations["CKSPEC-AGENT-004"] = finding(
+            "partial", "The documented full test command caught an injected failure missed by a subset "
+            "and passed after restoration. A fresh reader still needs to assess setup, recovery and "
+            "other tasks using the guide alone.", path="AGENTS.md")
+    if change_sample:
+        url = f"https://github.com/peiman/ckeletin-{lang}/commit/{CHANGES[lang][1]}"
+        probe = ("An external check exposed the literal key on the parent. The fix and current source "
+                 "rejected it and passed the separate Go unit test." if lang == "go" else
+                 "One regression failed for the expected reason on the parent and passed at the fix "
+                 "and current revision.")
+        observations["CKSPEC-TEST-001"] = finding(
+            "partial", probe + " Replay cannot establish authoring order or other changes.", url=url)
+        observations["CKSPEC-TEST-004"] = finding(
+            "partial", "One behavior change and its passing regression landed in the same commit. "
+            "Review other commits and their independent buildability.", url=url)
     if (lifecycle and lifecycle.get("status") == "success" and lifecycle.get("machine") == "verified"
             and lifecycle.get("recovery_confirmed") is True):
         observations["CKSPEC-AGENT-005"] = finding(
@@ -488,6 +508,10 @@ def assess(lang, root, spec, lifecycle, *, pin=None, authority=None, audit_revie
             "failed", "Publication wiring or a reference gate contradicted the release controls. "
             "See the job for the affected check.", url=lifecycle["url"])
     if lifecycle and lifecycle.get("feedback") == "verified" and lifecycle.get("cases_confirmed") is True:
+        if lifecycle.get("ladder_confirmed") is True:
+            observations["CKSPEC-ENF-002"] = finding(
+                "partial", "The ladder matched the schema and all eight levels survived report generation. "
+                "Review whether each label is accurate and each safeguard is the strongest feasible choice.", url=lifecycle["url"])
         observations["CKSPEC-ENF-007"] = finding(
             "verified", "The report flagged missing checks, weaker enforcement and missing violation tests. "
             "Structural and compile-time controls stayed quiet and restoring the mapping cleared the signals.",

@@ -127,9 +127,43 @@ and executes its tests. It never interprets Markdown as shell input.
 With a failing test outside a plausible subset, the subset should pass,
 the full command should fail with `GUIDE_TRIAL_004` and the restored
 suite should pass. Stop and investigate any other result. This comparison
-demonstrates scope for one task. It gives no conformance credit. See
-[FB-036](../feedback/register.json) for the open question about how much
-project knowledge the guide can assume.
+demonstrates scope for one task. A run alone earns no credit. To retain
+evidence, add `--record acceptance/consumer/samples/go-guide.json` (use
+`rust` or `py` in the filename for the other implementations). Check
+the exact guide instruction and the diagnostics before submitting.
+The recorded trial must match the pin, guide bytes, command line,
+subset, probe path and contents. Each runner has its own expected failure
+status and diagnostic. This earns **Partial** for the test instruction.
+It leaves setup, recovery and other tasks for a fresh reader. See
+[FB-036](../feedback/register.json).
+
+### Was the test written first and committed with the fix?
+
+Use a [bounded replay](change_sample.py) for TEST-001 and TEST-004.
+With the same tools as the implementation, run these from the spec root.
+For Python, set `CKELETIN_PYTHON` to an interpreter with the project's
+test dependencies installed.
+
+```sh
+python -m acceptance.change_sample go --record acceptance/consumer/samples/go-change.json
+python -m acceptance.change_sample rust --record acceptance/consumer/samples/rust-change.json
+python -m acceptance.change_sample py --record acceptance/consumer/samples/py-change.json
+```
+
+The [sample review](../research/development-samples.md) explains why the
+failure matters and what was checked in the commit. The recorder requires
+the specific behavior on the parent, the correction in a single commit
+and the same protection on the current pin. The health job checks the
+record, current files, GitHub commit paths, parent and ancestry. It never
+executes commands from a record. If the pin, probe or tested files change,
+repeat the trial and inspect the results before replacing the record.
+
+These are reviewed samples maintained by the spec project. A passing
+replay supplies **Partial** evidence of a meaningful regression and
+an atomic change. It cannot reconstruct when a developer wrote the
+test, prove that all commits build independently or establish a
+history-wide practice. Review the original development records for
+chronology and the actual diff for whether the test addresses the change.
 
 For AGENT-005, give a new reader a disposable, built demo, its generated
 AGENTS.md and a shell. Start with customer 123. Ask them to add customer
@@ -773,8 +807,11 @@ or direct manual uploads.
 The [ENF-007 check](feedback.py) runs each pinned reference generator in
 a disposable copy. It changes one automated requirement (ARCH-001) and
 checks the published feedback by ID. Each generator must round-trip every
-enforcement level in the [schema](../spec/_schema.yaml). This exercises the
-report vocabulary. It cannot establish that the label matches the mechanism
+enforcement level in the [schema](../spec/_schema.yaml). First compare the
+numbered ENF-002 labels against the raw enum. Missing or duplicate values
+must stop the probe before a missing value can remove its own test. A
+successful current attempt with both markers earns **Partial** for the
+vocabulary clause of ENF-002. This exercises the report vocabulary. It cannot establish that the label matches the mechanism
 or that a stronger one is feasible. An empty check list triggers
 `missing-check`. Below the equally strong structural and compile-time
 levels, `review-enforcement` asks whether stronger enforcement is feasible.
@@ -1450,7 +1487,10 @@ decision gives reviewed and false gives failed. A stale or incomplete
 decision leaves authority unverified. A change to the pin or file requires
 fresh evidence. This review gives no credit for wording.
 
-**CL-006 · Who reviewed the release text?** Before releasing, have a person read the final `CHANGELOG.md`. They may
+**CL-006 · Who reviewed the release text?** For a readable draft without
+current review, the HTML links to the file at the tested pin. The JSON
+includes its SHA-256 digest so a reviewer can identify the exact bytes.
+Neither counts as approval. Before releasing, have a person read the final `CHANGELOG.md`. They may
 approve it without edits. To include that review in family health, record
 it in `changelog-review.json` at the implementation root. Supply these
 fields only after the actual review.

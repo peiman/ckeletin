@@ -11,7 +11,7 @@ import tarfile
 import sys
 
 from scripts.aggregate_conformance import archive, parse_report, validate_publication, validate_sources
-from scripts import qualification
+from scripts import qualification, samples
 from scripts.evidence import assess, changelog_review
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -116,6 +116,7 @@ def outcome(jobs, name, run, attempt):
             "publication": marked_observation("Check published reports", "ENF-010"),
             "completeness": marked_observation("Check generator completeness", "ENF-005"),
             "release_gate": marked_observation("Check release gate and conformance subject", "ENF-009"),
+            "ladder_confirmed": confirmed("Record ENF-002 partial evidence"),
             "feedback": marked_observation("Check automatic feedback signals", "ENF-007"),
             "guides_confirmed": confirmed("Challenge universal guides and provider links")
                                 and confirmed("Record AGENT-002 partial evidence"),
@@ -147,7 +148,7 @@ def outcome(jobs, name, run, attempt):
             "boundary_confirmed": confirmed("Check statement coverage boundary")}
 
 
-def conformance(lang, report, spec, root=None, lifecycle=None, *, pin=None):
+def conformance(lang, report, spec, root=None, lifecycle=None, *, pin=None, fetch=None):
     try:
         validate_publication("ckeletin-" + lang, report)
         if (report["spec_version"] != spec["spec_version"]
@@ -158,7 +159,8 @@ def conformance(lang, report, spec, root=None, lifecycle=None, *, pin=None):
         validate_sources(report, spec, root)
         register = parse_report((ROOT / "feedback/register.json").read_bytes())
         authority = register.get("changelog_authority", {}).get(lang)
-        return assess(lang, root, spec, lifecycle, pin=pin, authority=authority,
+        trials = samples.recorded(lang, root, pin, lambda path: read(fetch, path)) if fetch else {}
+        return assess(lang, root, spec, lifecycle, pin=pin, authority=authority, **trials,
                       audit_review=register.get("enforcement_audit", {}).get(lang))
     except (AttributeError, KeyError, TypeError, ValueError) as error:
         return {"status": "failure", "label": "Invalid report", "reason": str(error)}
@@ -202,7 +204,7 @@ def implementation(lang, pins, spec, fetch, lifecycle):
             with archive(repo, pin) as root:
                 if content != (root / "conformance-report.json").read_bytes():
                     raise ValueError("Pinned publication differs from the source archive")
-                verdict = conformance(lang, parse_report(content), spec, root, lifecycle, pin=pin)
+                verdict = conformance(lang, parse_report(content), spec, root, lifecycle, pin=pin, fetch=fetch)
         except (OSError, tarfile.TarError) as error:
             verdict = {"status": "unknown", "label": "Source unavailable", "reason": str(error)}
         except (KeyError, ValueError, TypeError) as error:
